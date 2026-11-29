@@ -205,6 +205,18 @@ class TorrentFilesTests(FolderTestCase):
         magnet = "magnet:?xt=urn:btih:" + "a" * 40 + "&dn=Naki+no+Ryuu"
         self.assertEqual(unpack.torrent_files(self.folder, magnet=magnet), [path])
 
+    def test_without_a_file_list_only_files_the_download_wrote_are_its_own(self):
+        # A batch named "Comics" lands in a folder that already holds an archive
+        # from elsewhere: unpacking would replace that archive (review, 2026-11-29).
+        older = self.touch("Comics", "Volume 1.cbz")
+        os.utime(older, (1_000_000, 1_000_000))
+        newer = self.touch("Comics", "Volume 2.cbz")
+        magnet = "magnet:?xt=urn:btih:" + "a" * 40 + "&dn=Comics"
+        self.assertEqual(unpack.torrent_files(self.folder, magnet=magnet, since=os.path.getmtime(newer)), [newer])
+        single = self.touch("Comics v03.cbz")
+        os.utime(single, (1_000_000, 1_000_000))
+        self.assertEqual(unpack.torrent_files(self.folder, magnet="magnet:?dn=Comics+v03.cbz", since=2_000_000), [])
+
     def test_a_linked_torrent_folder_is_not_followed_outside(self):
         outside = tempfile.TemporaryDirectory()
         self.addCleanup(outside.cleanup)
@@ -313,10 +325,10 @@ class TorrentDownloadTests(FolderTestCase):
         session = TorrentSession({"name": "Naki no Ryuu"}, "magnet:?xt=urn:btih:" + "b" * 40)
         session._files_meta = TorrentMetadata("Naki no Ryuu", [TorrentFile(1, "v01.cbz", 1)])
         with patch("torrent_finder.constants.get_download_dir", return_value=self.folder):
-            self.assertEqual(main._unpack_torrent(session), "")
+            self.assertEqual(main._unpack_torrent(session, 0.0), "")
             self.assertEqual(self.tree("Naki no Ryuu"), ["v01.cbz"])  # off by default
             save_setting(unpack.SETTING, True)
-            self.assertIn("Unpacked 1 archive", main._unpack_torrent(session))
+            self.assertIn("Unpacked 1 archive", main._unpack_torrent(session, 0.0))
         self.assertEqual(self.tree("Naki no Ryuu"), ["v01/001.jpg"])
 
 

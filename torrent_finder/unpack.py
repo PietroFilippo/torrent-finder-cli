@@ -255,10 +255,15 @@ def _tool_reader(path: str) -> "_ToolReader | None":
     return None
 
 
-def torrent_files(download_dir: str, metadata=None, indexes=None, magnet: str = "") -> list:
+def torrent_files(download_dir: str, metadata=None, indexes=None, magnet: str = "", *,
+                  since: float | None = None) -> list:
     """The files one finished torrent download wrote that can be found: from
     its file list when known (only *indexes*, 1-based, when given), else
-    everything under the magnet's name. Never a path outside *download_dir*."""
+    everything under the magnet's name that was written from *since* (a
+    time.time() taken when the download started) on. The name alone does not
+    show what the download owns: a folder of that name may already hold other
+    archives, which unpacking would replace. Never a path outside
+    *download_dir*."""
     base = os.path.realpath(download_dir)
 
     def inside(path):
@@ -287,8 +292,18 @@ def torrent_files(download_dir: str, metadata=None, indexes=None, magnet: str = 
     if not inside(root):
         return []
     if os.path.isfile(root):
-        return [root]
-    return [os.path.join(here, file) for here, _folders, files in os.walk(root) for file in sorted(files)]
+        found = [root]
+    else:
+        found = [os.path.join(here, file) for here, _folders, files in os.walk(root) for file in sorted(files)]
+    if since is None:
+        return found
+
+    def written(path):
+        try:
+            return os.path.getmtime(path) >= since - 2  # FAT and exFAT keep 2-second times
+        except OSError:
+            return False
+    return [path for path in found if written(path)]
 
 
 def summary_lines(report: Report) -> list:

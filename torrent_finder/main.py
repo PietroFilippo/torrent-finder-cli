@@ -475,6 +475,7 @@ def _batch_aria2(provider, results: list, idxs: list[int]) -> str:
         return _batch_background(provider, picked, magnets, skipped)
 
     _print_background_tip()
+    started = time.time()
     ok = download_many_with_aria2(magnets)
     if ok:
         record_method_complete("aria")
@@ -491,7 +492,8 @@ def _batch_aria2(provider, results: list, idxs: list[int]) -> str:
         len(picked),
         skipped=skipped)
     if unpack.enabled():
-        paths = [path for magnet in magnets for path in unpack.torrent_files(get_download_dir(), magnet=magnet)]
+        paths = [path for magnet in magnets
+                 for path in unpack.torrent_files(get_download_dir(), magnet=magnet, since=started)]
         summary = "\n".join(filter(None, (summary, _unpack_downloaded(paths))))
     return download_complete_prompt(t('Batch download finished'), summary=summary)
 
@@ -648,15 +650,16 @@ def _unpack_downloaded(paths) -> str:
     return "\n".join(unpack.summary_lines(report))
 
 
-def _unpack_torrent(session) -> str:
-    """``_unpack_downloaded`` for the torrent just downloaded in the app."""
+def _unpack_torrent(session, started: float) -> str:
+    """``_unpack_downloaded`` for the torrent just downloaded in the app,
+    whose download began at *started* (time.time())."""
     from torrent_finder import unpack
     from torrent_finder.constants import get_download_dir
 
     if not unpack.enabled():
         return ""
     return _unpack_downloaded(unpack.torrent_files(get_download_dir(), session.files_meta,
-                                                   session.download_indexes, session.magnet))
+                                                   session.download_indexes, session.magnet, since=started))
 
 
 def _fetch_session_files(session) -> tuple[bool, object]:
@@ -915,6 +918,7 @@ def _browse_results(provider, results, note: str = "") -> str:
             elif method == "aria":
                 clear_screen()
                 _print_background_tip()
+                started = time.time()
                 ok = download_with_aria2(session.magnet, session.download_indexes)
                 if ok:
                     record_method_complete("aria")
@@ -922,11 +926,12 @@ def _browse_results(provider, results, note: str = "") -> str:
                     console.print(t('\n[muted]Press [key]any key[/key] to return to download options…[/muted]'))
                     readchar.readkey()
                     continue
-                if download_complete_prompt(t('Download finished'), summary=_unpack_torrent(session)) == "next":
+                if download_complete_prompt(t('Download finished'), summary=_unpack_torrent(session, started)) == "next":
                     return "next"
                 continue
             elif method == "p":
                 clear_screen()
+                started = time.time()
                 ok = download_with_peerflix(session.magnet, session.download_indexes)
                 if ok:
                     record_method_complete("peerflix_download")
@@ -934,11 +939,12 @@ def _browse_results(provider, results, note: str = "") -> str:
                     console.print(t('\n[muted]Press [key]any key[/key] to return to download options…[/muted]'))
                     readchar.readkey()
                     continue
-                if download_complete_prompt(t('Download finished'), summary=_unpack_torrent(session)) == "next":
+                if download_complete_prompt(t('Download finished'), summary=_unpack_torrent(session, started)) == "next":
                     return "next"
                 continue
             elif method == "d":
                 clear_screen()
+                started = time.time()
                 ok = download_with_webtorrent(session.magnet, session.download_indexes)
                 if ok:
                     record_method_complete("webtorrent_download")
@@ -946,7 +952,7 @@ def _browse_results(provider, results, note: str = "") -> str:
                     console.print(t('\n[muted]Press [key]any key[/key] to return to download options…[/muted]'))
                     readchar.readkey()
                     continue
-                if download_complete_prompt(t('Download finished'), summary=_unpack_torrent(session)) == "next":
+                if download_complete_prompt(t('Download finished'), summary=_unpack_torrent(session, started)) == "next":
                     return "next"
                 continue
             elif method == "s":
