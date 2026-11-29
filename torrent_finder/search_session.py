@@ -18,7 +18,8 @@ from torrent_finder.search_control import SearchControl, SearchInterrupted
 from torrent_finder.search_diagnostics import ACCESS_STATUSES, Diagnostic, RequestTrace
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_result import SearchResult, normalize_result
-from torrent_finder.result_view import digit_spelling, release_tag_hits, short_vowel_spelling, title_score
+from torrent_finder.result_view import (digit_spelling, release_tag_hits, short_vowel_spelling, title_score,
+                                        undated_title)
 import requests
 
 # Once the searches finish, wait at most this long for the Books author lookup.
@@ -539,11 +540,20 @@ class SearchSession:
             self._note(t("Some results could not be ranked (an internal error); they are listed last."))
             return 0
 
+    @staticmethod
+    def _undated(provider, query):
+        """*query* without a bracketed year after its title, keeping a typed
+        preset word ("Akira (1988) dublado" → "Akira dublado"); None if none."""
+        title = provider.typed_split(query)[0]
+        undated = undated_title(title)
+        return f"{undated} {query[len(title):].strip()}".strip() if undated else None
+
     def _other_spelling_tasks(self, control):
         """Searches for other spellings of titles that found nothing matching.
 
         When a title's sources answered but no row matches it, for every
-        provider: its spelled-out numbers in digits ("Twenty First Century Boys"
+        provider: the title without a bracketed year ("Akira (1988)" → "Akira"),
+        its spelled-out numbers in digits ("Twenty First Century Boys"
         → "21st Century Boys"), its romanized long vowels written short
         ("Mahjong Hishouden" → "Mahjong Hishoden"), and the catalog's names for
         the work ("Yokohama Shopping Log" → "Yokohama Kaidashi Kikou"). Names
@@ -558,7 +568,9 @@ class SearchSession:
             tasks = [t for t in self.tasks if t.group == group]
             if not any(t.diagnostic.status in {"results", "empty", "filtered"} for t in tasks):
                 continue  # the sources failed; other spellings would not help
-            spellings = [s for s in dict.fromkeys((digit_spelling(query), short_vowel_spelling(query))) if s]
+            undated = self._undated(provider, query)
+            base = undated or query
+            spellings = [s for s in dict.fromkeys((undated, digit_spelling(base), short_vowel_spelling(base))) if s]
             if any(self._score(provider.title_relevance, row, wanted_title) >= 1
                    for wanted_title in (query, *spellings) for t in tasks for row in t.rows):
                 continue  # found already, possibly under another spelling
@@ -566,6 +578,7 @@ class SearchSession:
         lookups = {}
         for provider, query, _spellings in wanted:
             title = provider.typed_split(query)[0]  # "Berserk português": the catalog knows "Berserk"
+            title = undated_title(title) or title  # nor a year typed in brackets
             if provider.looks_up_aliases and len(lookups) < 3:
                 lookups.setdefault((provider.alias_catalog or provider.slug, title), provider)
         found = {}
@@ -593,7 +606,7 @@ class SearchSession:
         for provider, query, spellings in wanted:
             title = provider.typed_split(query)[0]
             typed_word = query[len(title):].strip()  # kept, so the typed preset still applies
-            aliases = [f"{alias} {typed_word}".strip() for alias in by_title.get(title, ())]
+            aliases = [f"{alias} {typed_word}".strip() for alias in by_title.get(undated_title(title) or title, ())]
             names = [name for name in dict.fromkeys((*spellings, *aliases))
                      if (provider.slug, name) not in searched][:_MAX_OTHER_SPELLINGS]
             for name in names:
