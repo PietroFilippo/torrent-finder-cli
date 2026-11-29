@@ -85,6 +85,9 @@ class SpellingHelperTests(unittest.TestCase):
     def test_the_search_spelling_does_both(self):
         self.assertEqual(search_spelling("Mahjong Hishōden (1991)"), "Mahjong Hishouden")
         self.assertIsNone(search_spelling("Mahjong Hishouden"))
+        # Full-width brackets and digits are read before the year (review, 2026-11-29).
+        self.assertEqual(search_spelling("Akira （１９８８）"), "Akira")
+        self.assertEqual(search_spelling("Akira (1988) １０８０ｐ"), "Akira 1080p")
 
 
 class UndatedTitleTests(unittest.TestCase):
@@ -130,6 +133,23 @@ class UndatedTitleTests(unittest.TestCase):
     def test_a_catalog_qualifier_goes(self):
         _results, calls = self.run_search("Berserk (1997 TV series)", {})
         self.assertIn("Berserk", calls)
+
+    def test_extra_spaces_before_a_typed_preset_word_keep_the_title_whole(self):
+        calls = []
+
+        def search(_self, q, *_rest):
+            calls.append(q)
+            return []
+        with ExitStack() as stack:
+            for method in ("_search_nyaa", "_search_nyaa_in", "_search_apibay", "_search_knaben"):
+                stack.enter_context(patch.object(MangaProvider, method, search))
+            stack.enter_context(patch.object(madokami, "search", lambda q: calls.append(q) or []))
+            stack.enter_context(patch.object(titles, "known_aliases",
+                                             lambda catalog, q, limit=3: ("Monster Perfect Edition",) if q == "Monster" else ()))
+            stack.enter_context(patch.object(MangaProvider, "looks_up_aliases", True))
+            SearchSession([MangaProvider()], ["Monster    (manga) portugues"]).run()
+        self.assertIn("Monster portugues", calls)
+        self.assertIn("Monster Perfect Edition portugues", calls)
 
 
 class KnownAliasTests(unittest.TestCase):

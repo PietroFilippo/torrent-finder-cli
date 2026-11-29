@@ -540,14 +540,21 @@ class SearchSession:
             self._note(t("Some results could not be ranked (an internal error); they are listed last."))
             return 0
 
-    @staticmethod
-    def _respelled(provider, query):
+    def _respelled(self, provider, query):
         """*query* with its title as releases spell it (see search_spelling),
         keeping a typed preset word ("Akira (1988) dublado" → "Akira dublado");
         None when unchanged."""
-        title = provider.typed_split(query)[0]
+        title, typed_word = self._split_typed(provider, query)
         spelled = search_spelling(title)
-        return f"{spelled} {query[len(title):].strip()}".strip() if spelled else None
+        return f"{spelled} {typed_word}".strip() if spelled else None
+
+    @staticmethod
+    def _split_typed(provider, query):
+        """(title, the typed preset word or "") for *query*. typed_split joins
+        the title's words with single spaces, so its length is no offset into
+        *query* ("Monster    (manga) portugues")."""
+        title, preset = provider.typed_split(query)
+        return title, (query.split()[-1] if preset is not None else "")
 
     @staticmethod
     def _catalog_title(title):
@@ -612,8 +619,7 @@ class SearchSession:
         added = []
         searched = {(p.slug, q) for p, q in self.groups}
         for provider, query, spellings in wanted:
-            title = provider.typed_split(query)[0]
-            typed_word = query[len(title):].strip()  # kept, so the typed preset still applies
+            title, typed_word = self._split_typed(provider, query)  # kept, so the typed preset still applies
             aliases = [f"{alias} {typed_word}".strip() for alias in by_title.get(self._catalog_title(title), ())]
             names = [name for name in dict.fromkeys((*spellings, *aliases))
                      if (provider.slug, name) not in searched][:_MAX_OTHER_SPELLINGS]

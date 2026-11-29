@@ -530,7 +530,8 @@ def search_spelling(title: str) -> "str | None":
     """The title as releases spell it: undecorated, then in plain letters
     ("Mahjong Hishōden (1991)" → "Mahjong Hishouden"); release tags typed after
     it stay ("Akira (1988) 1080p" → "Akira 1080p"). None when unchanged."""
-    head, tags = title.rstrip(), ""
+    # Full-width first, or "Akira （１９８８）" would keep its year.
+    head, tags = unicodedata.normalize("NFC", title).translate(_FULL_WIDTH).rstrip(), ""
     while (match := re.search(r"\s+(\S+)$", head)) and _RELEASE_TAGS.fullmatch(match.group(1)):
         head, tags = head[:match.start()], match.group(0) + tags
     undecorated = undecorated_title(head) or head
