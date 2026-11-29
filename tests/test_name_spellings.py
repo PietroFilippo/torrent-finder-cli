@@ -18,7 +18,7 @@ from torrent_finder.providers.manga_provider import MangaProvider
 from torrent_finder.providers.movie_provider import MovieProvider
 from torrent_finder.resolvers import titles
 from torrent_finder.result_view import (reduced_title, same_spelling, same_title, short_vowel_spelling,
-                                        title_starts_with)
+                                        title_starts_with, undated_title)
 from torrent_finder.search_result import SearchResult
 from torrent_finder.search_session import SearchSession
 
@@ -60,6 +60,50 @@ class SpellingHelperTests(unittest.TestCase):
         self.assertEqual(reduced_title("Kaguya-sama wa Kokurasetai"), "Kaguya-sama")  # particles go too
         self.assertIsNone(reduced_title("Shojo Shumatsu Ryoko"))
         self.assertIsNone(reduced_title("Koi wa Ame"))  # "Ame" alone is too short to search
+
+
+    def test_a_bracketed_year_is_not_part_of_the_title(self):
+        for typed, undated in (("Naki no Ryuu: Hiryuu no Shou (1991)", "Naki no Ryuu: Hiryuu no Shou"),
+                               ("Akira [1988]", "Akira"), ("Akira ( 1988 ) ", "Akira"),
+                               ("Blade Runner 2049", None), ("1984", None), ("(1991)", None),
+                               ("Akira (1988) Remastered", None)):
+            with self.subTest(typed=typed):
+                self.assertEqual(undated_title(typed), undated)
+
+
+class UndatedTitleTests(unittest.TestCase):
+    """"Naki no Ryuu: Hiryuu no Shou (1991)" found nothing (user report,
+    2026-11-29): Nyaa needs every typed word and its only release, "[Orphan]
+    Naki no Ryuu - Hiryuu no Shou (LD)", has no year."""
+
+    def run_search(self, query, answers):
+        calls = []
+
+        def search(_self, q, *_rest):
+            calls.append(q)
+            return list(answers.get(q, []))
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(AnimeProvider, "_search_nyaa", search))
+            stack.enter_context(patch.object(AnimeProvider, "_search_knaben", lambda *_a: []))
+            stack.enter_context(patch.object(titles, "known_aliases", lambda catalog, q, limit=3: calls.append(("aliases", q)) or ()))
+            stack.enter_context(patch.object(AnimeProvider, "looks_up_aliases", True))
+            return SearchSession([AnimeProvider()], [query]).run(), calls
+
+    def test_the_title_is_searched_again_without_the_year(self):
+        orphan = "[Orphan] Naki no Ryuu - Hiryuu no Shou (LD)"
+        results, calls = self.run_search("Naki no Ryuu: Hiryuu no Shou (1991)",
+                                         {"Naki no Ryuu: Hiryuu no Shou": [row(orphan, "b" * 40)]})
+        self.assertIn("Naki no Ryuu: Hiryuu no Shou", calls)
+        self.assertIn(("aliases", "Naki no Ryuu: Hiryuu no Shou"), calls)  # the catalog has no year either
+        self.assertEqual([r.name for r in results], [orphan])
+        self.assertIn("Nothing matched “Naki no Ryuu: Hiryuu no Shou (1991)”, so “Naki no Ryuu: Hiryuu no Shou” was searched too.",
+                      results.notices)
+
+    def test_the_year_goes_but_long_vowels_are_also_tried_short_without_it(self):
+        _results, calls = self.run_search("Hiryuu no Shou (1991)", {})
+        self.assertIn("Hiryuu no Shou", calls)
+        self.assertIn("Hiryu no Sho", calls)
+        self.assertNotIn("Hiryu no Sho (1991)", calls)
 
 
 class KnownAliasTests(unittest.TestCase):

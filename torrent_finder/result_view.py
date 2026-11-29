@@ -463,6 +463,19 @@ def short_vowel_spelling(query: str) -> "str | None":
     return spelled if spelled != query else None
 
 
+_BRACKETED_YEAR = re.compile(r"\s*[(\[]\s*(?:19|20)\d{2}\s*[)\]]\s*$")
+
+
+def undated_title(query: str) -> "str | None":
+    """The query without a year in brackets after the title, as catalogs write
+    it ("Naki no Ryuu: Hiryuu no Shou (1991)" → "Naki no Ryuu: Hiryuu no Shou").
+    Release names rarely carry it, and sources need every typed word. None when
+    there is no such year. A bare year stays: it may be part of the title
+    ("Blade Runner 2049")."""
+    undated = _BRACKETED_YEAR.sub("", query)
+    return undated if undated != query and undated.strip() else None
+
+
 def _spelling_words(text: str) -> tuple[str, ...]:
     """Words as spelled, apostrophes ignored and hyphens inside words joined."""
     return _compact_words(re.sub(r"(?<=[^\W\d_])-(?=[^\W\d_])", "", text))
