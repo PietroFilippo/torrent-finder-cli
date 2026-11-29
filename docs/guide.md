@@ -288,6 +288,15 @@ When the sources answer but nothing matches the title, the app searches once
 more under other spellings, in every provider, and a notice names what it
 searched:
 
+- **The title as releases write it**, without what catalogs and encyclopedias
+  add: a year (`Naki no Ryuu: Hiryuu no Shou (1991)` or `... 1991` →
+  `Naki no Ryuu: Hiryuu no Shou`) or a kind in brackets (`Berserk (1997 TV
+  series)`, `Akira (1988 film)`, `Monster (manga)`), and in plain letters:
+  macrons as long vowels (`Shōjo Shūmatsu Ryokō` → `Shoujo Shuumatsu Ryokou`,
+  then short as below), other accents dropped, curly quotes straight
+  (`Kino’s Journey`) and full-width letters as ASCII. Sources need every word
+  and character you type. A year still to come stays part of the title
+  (`Blade Runner 2049`), and quality tags typed after the title stay.
 - **Digits** for spelled-out numbers: `Twenty First Century Boys` →
   `21st Century Boys`, `Mob Psycho Hundred` → `Mob Psycho 100`.
 - **Short vowels** for romanized long ones: `Shingeki no Kyoujin` →
