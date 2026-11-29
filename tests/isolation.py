@@ -11,7 +11,8 @@ appearance: the Simple design with the default painting, the Windows
 Terminal profile out of reach, and no full-screen view left open after it.
 Every test also runs in English, whatever the machine's language or
 ``TORRENT_FINDER_LANG`` say, and starts with no Madokami rows shared from an
-earlier test's search.
+earlier test's search. The shell's terminal variables (``NO_COLOR``, ``TERM``
+and the like) are cleared, so every machine draws the same frames.
 """
 
 import atexit
@@ -22,6 +23,14 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+# The shell's terminal settings change what Rich draws (NO_COLOR drops the
+# colours tests assert, TERM=dumb leaves a capture empty). Clear them before
+# any console exists; tests of those settings set them themselves.
+_TERMINAL_VARIABLES = ("NO_COLOR", "FORCE_COLOR", "TERM", "COLORTERM", "TTY_COMPATIBLE", "TTY_INTERACTIVE",
+                       "COLUMNS", "LINES")
+for _name in _TERMINAL_VARIABLES:
+    os.environ.pop(_name, None)
 
 from torrent_finder import apibay_cache, constants, credentials, madokami, store
 from torrent_finder.search_control import SharedResults
