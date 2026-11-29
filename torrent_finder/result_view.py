@@ -463,17 +463,79 @@ def short_vowel_spelling(query: str) -> "str | None":
     return spelled if spelled != query else None
 
 
-_BRACKETED_YEAR = re.compile(r"\s*[(\[]\s*(?:19|20)\d{2}\s*[)\]]\s*$")
+_TRAILING_BRACKET = re.compile(r"\s*[(\[]([^()\[\]]*)[)\]]\s*$")
+_TRAILING_YEAR = re.compile(r"(?<=\S)\s+((?:19|20)\d{2})\s*$")
+# Words catalogs and encyclopedias put in brackets after a title: "Berserk (1997
+# TV series)", "Akira (1988 film)", "Monster (manga)". Release names lack them.
+_QUALIFIER_WORDS = frozenset((
+    "tv series television miniseries mini web anime animated film movie ova ona oad special specials "  # i18n: ignore - title-match data
+    "manga manhwa manhua novel light visual video game comic comics japanese american").split())  # i18n: ignore
 
 
-def undated_title(query: str) -> "str | None":
-    """The query without a year in brackets after the title, as catalogs write
-    it ("Naki no Ryuu: Hiryuu no Shou (1991)" → "Naki no Ryuu: Hiryuu no Shou").
-    Release names rarely carry it, and sources need every typed word. None when
-    there is no such year. A bare year stays: it may be part of the title
-    ("Blade Runner 2049")."""
-    undated = _BRACKETED_YEAR.sub("", query)
-    return undated if undated != query and undated.strip() else None
+def undecorated_title(query: str) -> "str | None":
+    """The title without what catalogs add after it and releases leave out: a
+    year or a kind in brackets ("Naki no Ryuu: Hiryuu no Shou (1991)", "Berserk
+    (1997 TV series)") or a bare year ("Hunter x Hunter 2011"). A bare year that
+    is still to come is part of the title ("Blade Runner 2049"), as is a year
+    alone ("1984"). None when there is nothing to remove."""
+    title = query
+    match = _TRAILING_BRACKET.search(title)
+    if match:
+        inner = match.group(1).casefold().replace("-", " ").split()
+        if inner and all(word in _QUALIFIER_WORDS or re.fullmatch(r"(?:19|20)\d{2}s?", word) for word in inner):
+            title = title[:match.start()]
+    match = _TRAILING_YEAR.search(title)
+    if match and int(match.group(1)) <= datetime.now().year + 1:
+        title = title[:match.start()]
+    title = title.strip()
+    return title if title != query.strip() and re.search(r"\w", title) else None
+
+
+_TYPOGRAPHIC = str.maketrans({"‘": "'", "’": "'", "‛": "'", "ʼ": "'", "′": "'",
+                              "“": '"', "”": '"', "„": '"'})
+# Full-width ASCII and the ideographic space only: NFKC would also turn "½" into "1⁄2".
+_FULL_WIDTH = {**{code: code - 0xFEE0 for code in range(0xFF01, 0xFF5F)}, 0x3000: " "}
+_LONG_VOWEL = {"a": "aa", "i": "ii", "u": "uu", "e": "ee", "o": "ou"}
+
+
+def _plain_word(word: str) -> str:
+    """One word without accents. A macron is a romanized long vowel ("Hishōden"
+    → "Hishouden"), as is a circumflex in a romanized word ("Shôjo" → "Shoujo");
+    other accents just go ("Pokémon" → "Pokemon", "Hôtel" → "Hotel")."""
+    def spell(long_marks):
+        out = []
+        for char in unicodedata.normalize("NFD", word):
+            if unicodedata.combining(char):
+                if char in long_marks and out and out[-1].casefold() in _LONG_VOWEL:
+                    added = _LONG_VOWEL[out[-1].casefold()][1:]
+                    out[-1] += added.upper() if word.isupper() else added  # "ŌSAKA" → "OUSAKA"
+                continue
+            out.append(char)
+        return "".join(out)
+    long_form = spell("̄̂")
+    return long_form if _ROMAJI_WORD.fullmatch(long_form.casefold()) else spell("̄")
+
+
+def plain_spelling(query: str) -> "str | None":
+    """The query in the plain letters release names use: full-width forms as
+    ASCII ("ＡＫＩＲＡ"), curly quotes straight ("Kino’s Journey"), and no
+    accents (see _plain_word). Sources match only the characters they hold:
+    Nyaa finds nothing for "Shōjo Shūmatsu Ryokō". None when nothing changes."""
+    text = unicodedata.normalize("NFC", query).translate(_TYPOGRAPHIC).translate(_FULL_WIDTH)
+    text = re.sub(r"[^\W\d_]+", lambda m: _plain_word(m.group(0)), text)
+    return text if text != query else None
+
+
+def search_spelling(title: str) -> "str | None":
+    """The title as releases spell it: undecorated, then in plain letters
+    ("Mahjong Hishōden (1991)" → "Mahjong Hishouden"); release tags typed after
+    it stay ("Akira (1988) 1080p" → "Akira 1080p"). None when unchanged."""
+    head, tags = title.rstrip(), ""
+    while (match := re.search(r"\s+(\S+)$", head)) and _RELEASE_TAGS.fullmatch(match.group(1)):
+        head, tags = head[:match.start()], match.group(0) + tags
+    undecorated = undecorated_title(head) or head
+    plain = (plain_spelling(undecorated) or undecorated) + tags
+    return plain if plain != title else None
 
 
 def _spelling_words(text: str) -> tuple[str, ...]:

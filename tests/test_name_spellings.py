@@ -18,7 +18,7 @@ from torrent_finder.providers.manga_provider import MangaProvider
 from torrent_finder.providers.movie_provider import MovieProvider
 from torrent_finder.resolvers import titles
 from torrent_finder.result_view import (reduced_title, same_spelling, same_title, short_vowel_spelling,
-                                        title_starts_with, undated_title)
+                                        plain_spelling, search_spelling, title_starts_with, undecorated_title)
 from torrent_finder.search_result import SearchResult
 from torrent_finder.search_session import SearchSession
 
@@ -62,13 +62,29 @@ class SpellingHelperTests(unittest.TestCase):
         self.assertIsNone(reduced_title("Koi wa Ame"))  # "Ame" alone is too short to search
 
 
-    def test_a_bracketed_year_is_not_part_of_the_title(self):
-        for typed, undated in (("Naki no Ryuu: Hiryuu no Shou (1991)", "Naki no Ryuu: Hiryuu no Shou"),
-                               ("Akira [1988]", "Akira"), ("Akira ( 1988 ) ", "Akira"),
-                               ("Blade Runner 2049", None), ("1984", None), ("(1991)", None),
-                               ("Akira (1988) Remastered", None)):
+    def test_a_catalog_s_year_or_kind_is_not_part_of_the_title(self):
+        for typed, undecorated in (("Naki no Ryuu: Hiryuu no Shou (1991)", "Naki no Ryuu: Hiryuu no Shou"),
+                                   ("Akira [1988]", "Akira"), ("Akira ( 1988 ) ", "Akira"),
+                                   ("Naki no Ryuu Hiryuu no Shou 1991", "Naki no Ryuu Hiryuu no Shou"),
+                                   ("Berserk (1997 TV series)", "Berserk"), ("Akira (1988 film)", "Akira"),
+                                   ("Monster (manga)", "Monster"), ("Fate/Zero (2011-2012)", "Fate/Zero"),
+                                   ("Blade Runner 2049", None), ("1984", None), ("(1991)", None),
+                                   ("Akira (1988) Remastered", None), ("Gundam (0079)", None),
+                                   ("Steins;Gate 0", None), ("Ghost in the Shell (Arise)", None)):
             with self.subTest(typed=typed):
-                self.assertEqual(undated_title(typed), undated)
+                self.assertEqual(undecorated_title(typed), undecorated)
+
+    def test_plain_letters_as_release_names_write_them(self):
+        for typed, plain in (("Shōjo Shūmatsu Ryokō", "Shoujo Shuumatsu Ryokou"), ("Shôjo", "Shoujo"),
+                             ("ŌSAKA", "OUSAKA"), ("Pokémon", "Pokemon"), ("Hôtel Transylvania", "Hotel Transylvania"),
+                             ("Kino’s Journey", "Kino's Journey"), ("ＡＫＩＲＡ　２", "AKIRA 2"),
+                             ("Ranma ½", None), ("Hunter × Hunter", None), ("Lucky☆Star", None), ("Re:Zero", None)):
+            with self.subTest(typed=typed):
+                self.assertEqual(plain_spelling(typed), plain)
+
+    def test_the_search_spelling_does_both(self):
+        self.assertEqual(search_spelling("Mahjong Hishōden (1991)"), "Mahjong Hishouden")
+        self.assertIsNone(search_spelling("Mahjong Hishouden"))
 
 
 class UndatedTitleTests(unittest.TestCase):
@@ -104,6 +120,16 @@ class UndatedTitleTests(unittest.TestCase):
         self.assertIn("Hiryuu no Shou", calls)
         self.assertIn("Hiryu no Sho", calls)
         self.assertNotIn("Hiryu no Sho (1991)", calls)
+
+    def test_macrons_are_written_as_releases_spell_them_and_a_typed_preset_stays(self):
+        _results, calls = self.run_search("Mahjong Hishōden (1991) 1080p", {})
+        self.assertIn("Mahjong Hishouden 1080p", calls)
+        self.assertIn("Mahjong Hishoden 1080p", calls)
+        self.assertIn(("aliases", "Mahjong Hishouden"), calls)
+
+    def test_a_catalog_qualifier_goes(self):
+        _results, calls = self.run_search("Berserk (1997 TV series)", {})
+        self.assertIn("Berserk", calls)
 
 
 class KnownAliasTests(unittest.TestCase):
