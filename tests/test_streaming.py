@@ -472,6 +472,17 @@ class StreamKeyTests(unittest.TestCase):
             downloader._read_stream_keys(stop, seen.append)
         self.assertEqual([key for key in seen if key], ["v", "n", "b"])
 
+    def test_escape_sequences_inside_a_read_are_not_keys(self):
+        letters = downloader._typed_letters
+        self.assertEqual(letters("\x1b[B"), "")  # Down is not b
+        self.assertEqual(letters("v\x1b[B"), "v")  # v then Down in one read
+        self.assertEqual(letters("\x1b[Bn"), "n")  # Down then n keeps the n
+        self.assertEqual(letters("\x1b[1;5DN"), "n")  # Ctrl+Left, then N
+        self.assertEqual(letters("\x1bOBb"), "b")  # Down in SS3 form, then b
+        self.assertEqual(letters("\x1bb"), "")  # Alt+b
+        self.assertEqual(letters("\x1b[15~V"), "v")  # F5, then V
+        self.assertEqual(letters("\x1b["), "")  # a cut-off sequence
+
     @unittest.skipIf(sys.platform == "win32" or not hasattr(os, "openpty"), "needs a POSIX terminal")
     def test_a_posix_terminal_reads_keys_and_gets_its_mode_back(self):
         import termios
