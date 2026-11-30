@@ -128,7 +128,7 @@
   "Browse every file in the torrent and pick any subset. Downloads grab exactly what you pick; streams auto-skip non-video files.": "Explore os arquivos do torrent e selecione os que quiser. Downloads baixam só a seleção; ao assistir, arquivos sem vídeo são ignorados.",
   "\nNeeds aria2c to read the file list: {ARIA2_INSTALL_URL}": "\nExige aria2c para ler a lista de arquivos: {ARIA2_INSTALL_URL}",
   "Torrent info (from {info_source})": "Informações do torrent (de {info_source})",
-  "Fetch details from the source page: category, description, file list, comments, and whether subtitles are embedded in the video.": "Obter detalhes na página da fonte: categoria, descrição, arquivos, comentários e se há legendas embutidas no vídeo.",
+  "Fetch details from the source page: category, description, file list, and whether subtitles are embedded in the video.": "Obter detalhes na página da fonte: categoria, descrição, arquivos e se há legendas embutidas no vídeo.",
   "auto-detect from torrent": "detectar no torrent",
   "disabled": "desativadas",
   "file: ?": "arquivo: ?",

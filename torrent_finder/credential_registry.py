@@ -322,8 +322,8 @@ CREDENTIAL_REGISTRY: tuple[CredentialSpec, ...] = (
         ),
         verifier=_verify_madokami,
         limit=N_(
-            "Required — the Madokami provider authenticates every request and "
-            "returns nothing without an account."
+            "Required — Madokami authenticates every request and returns nothing "
+            "without an account. Manga › Madokami and General Manga's Madokami engine use it."
         ),
     ),
     CredentialSpec(
