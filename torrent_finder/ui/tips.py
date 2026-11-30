@@ -192,8 +192,8 @@ TIP_CATEGORIES: tuple[TipCategory, ...] = (
         (
             Tip(N_("webtorrent is the default streaming backend; try peerflix if it stalls."), ("streaming", "webtorrent", "peerflix")),
             Tip(N_("Stream to VLC expects VLC; without it, the stream opens in your default player."), ("streaming", "vlc", "player")),
-            Tip(N_("On Windows, press v while streaming to reopen VLC without losing torrent progress; it does nothing while that VLC window is still open."), ("streaming", "vlc", "hotkey")),
-            Tip(N_("On Windows, multi-episode streams take n for the next episode and b for the previous one."), ("streaming", "episodes", "hotkey")),
+            Tip(N_("Press v while streaming to reopen VLC without losing torrent progress; it does nothing while that VLC window is still open."), ("streaming", "vlc", "hotkey")),
+            Tip(N_("Multi-episode streams take n for the next episode and b for the previous one."), ("streaming", "episodes", "hotkey")),
             Tip(N_("Even without a picker selection, multi-episode torrents get n and b once aria2c has fetched the file list."), ("streaming", "episodes", "metadata")),
             Tip(N_("Pick non-video files such as .srt, .nfo, or .jpg in the browser; downloads grab them, streams skip them."), ("streaming", "downloads", "selection")),
             Tip(N_("If a stream selection contains only non-video files, the stream errors instead of silently choosing another file."), ("streaming", "selection", "video")),

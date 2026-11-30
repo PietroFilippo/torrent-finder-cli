@@ -445,5 +445,60 @@ class MetadataRetryTests(unittest.TestCase):
         self.assertEqual(session.files_meta_status, "unknown")
 
 
+class StreamKeyTests(unittest.TestCase):
+    """v, n and b during a stream, on Windows and in a POSIX terminal (2026-11-30:
+    macOS and Linux showed the keys but never read them)."""
+
+    def test_windows_keys_skip_the_second_byte_of_arrows(self):
+        keys = iter([b"\xe0", b"P", b"V", b"n", b"b"])  # Down arrow, then V, n, b
+        stop = threading.Event()
+        pending = [True]
+
+        def kbhit():
+            if pending[0]:
+                return True
+            stop.set()
+            return False
+
+        def getch():
+            key = next(keys, None)
+            if key is None:
+                pending[0] = False
+                return b""
+            return key
+        keyboard = Mock(kbhit=kbhit, getch=getch)
+        seen = []
+        with patch("platform.system", return_value="Windows"), patch.dict("sys.modules", {"msvcrt": keyboard}):
+            downloader._read_stream_keys(stop, seen.append)
+        self.assertEqual([key for key in seen if key], ["v", "n", "b"])
+
+    @unittest.skipIf(sys.platform == "win32" or not hasattr(os, "openpty"), "needs a POSIX terminal")
+    def test_a_posix_terminal_reads_keys_and_gets_its_mode_back(self):
+        import termios
+        leader, follower = os.openpty()
+        self.addCleanup(os.close, leader)
+        self.addCleanup(os.close, follower)
+        before = termios.tcgetattr(follower)
+        player = Mock()
+        advance, back = threading.Event(), threading.Event()
+        with patch.object(sys, "stdin", SimpleNamespace(fileno=lambda: follower)):
+            listener = downloader._start_vlc_hotkey_thread(player, advance, back)
+            try:
+                deadline = time.monotonic() + 5
+                while termios.tcgetattr(follower)[3] & termios.ICANON and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertFalse(termios.tcgetattr(follower)[3] & termios.ICANON)  # keys arrive unbuffered
+                os.write(leader, b"\x1b[B")  # the Down arrow is not b
+                time.sleep(0.3)
+                os.write(leader, b"V")
+                os.write(leader, b"n")
+                self.assertTrue(advance.wait(5))
+            finally:
+                listener.set()
+        self.assertEqual(player.launch.call_count, 1)
+        self.assertFalse(back.is_set())
+        self.assertEqual(termios.tcgetattr(follower), before)  # restored before set() returned
+
+
 if __name__ == "__main__":
     unittest.main()

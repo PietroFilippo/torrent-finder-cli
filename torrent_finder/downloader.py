@@ -272,23 +272,76 @@ def _start_vlc_hotkey_thread(
     """
     stop_event = threading.Event()
 
-    def listener():
-        while not stop_event.is_set():
-            if platform.system() == "Windows":
-                import msvcrt
-                if msvcrt.kbhit():
-                    key = msvcrt.getch()
-                    if key.lower() == b'v':
-                        player.launch()
-                    elif key.lower() == b'n' and advance_event is not None:
-                        advance_event.set()
-                    elif key.lower() == b'b' and back_event is not None:
-                        back_event.set()
-            time.sleep(0.2)
+    def handle(key: str) -> None:
+        if key == "v":
+            player.launch()
+        elif key == "n" and advance_event is not None:
+            advance_event.set()
+        elif key == "b" and back_event is not None:
+            back_event.set()
 
-    t = threading.Thread(target=listener, daemon=True)
-    t.start()
-    return stop_event
+    thread = threading.Thread(target=_read_stream_keys, args=(stop_event, handle), daemon=True)
+    thread.start()
+    return _KeyListener(stop_event, thread)
+
+
+class _KeyListener:
+    """Stops a key-reading thread. ``set()`` waits for it, so on macOS and Linux
+    the terminal is back in its normal mode before the next menu reads keys."""
+
+    def __init__(self, stop: threading.Event, thread: threading.Thread) -> None:
+        self._stop, self._thread = stop, thread
+
+    def set(self) -> None:
+        self._stop.set()
+        if self._thread is not threading.current_thread():
+            self._thread.join(timeout=1)
+
+    def is_set(self) -> bool:
+        return self._stop.is_set()
+
+
+def _read_stream_keys(stop: threading.Event, handle) -> None:
+    """Pass each letter typed during a stream to *handle*, lowercased, until *stop*.
+
+    Windows reads the console; macOS and Linux put the terminal in cbreak mode
+    (keys arrive at once, Ctrl+C still interrupts) and restore it on the way
+    out. Arrow and function keys are skipped whole: Down is ESC [ B, which
+    must not count as b. Without a terminal (piped input) nothing is read.
+    """
+    if platform.system() == "Windows":
+        import msvcrt
+        while not stop.is_set():
+            while msvcrt.kbhit() and not stop.is_set():
+                key = msvcrt.getch()
+                if key in (b"\x00", b"\xe0"):
+                    msvcrt.getch()  # the second byte of an arrow or function key
+                else:
+                    handle(key.decode("latin-1").lower())
+            stop.wait(0.2)
+        return
+    import select
+    import termios
+    import tty
+    try:
+        fd = sys.stdin.fileno()
+        old = termios.tcgetattr(fd)
+    except (AttributeError, OSError, ValueError, termios.error):
+        return
+    try:
+        tty.setcbreak(fd)
+        while not stop.is_set():
+            if not select.select([fd], [], [], 0.2)[0]:
+                continue
+            data = os.read(fd, 64)
+            if not data:
+                return  # the terminal went away
+            if data.startswith(b"\x1b"):
+                continue  # an escape sequence arrives in one read
+            for key in data.decode("utf-8", "ignore").lower():
+                handle(key)
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
 
 
 # Streams send the backend's error output here instead of discarding it, so a
