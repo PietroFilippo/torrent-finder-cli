@@ -154,7 +154,7 @@
   "Stops it and removes the unfinished file.": "Para o download e apaga o arquivo incompleto.",
   "This file is already downloading to this folder.": "Este arquivo já está sendo baixado nesta pasta.",
   "This version has {builds} builds, usually one per CPU type; this is the one F-Droid suggests (most phones). For another device type: {url}": "Esta versão tem {builds} builds, em geral uma por tipo de CPU; esta é a que o F-Droid sugere (a maioria dos celulares). Para outro tipo de aparelho: {url}",
-  "[muted]Tip: with Downloads run: in background (the download options, or Settings › Download folder), this keeps going while you search.[/muted]": "[muted]Dica: com Downloads rodam: em segundo plano (nas opções de download, ou em Configurações › Pasta de downloads), isto continua enquanto você busca.[/muted]",
+  "[muted]Tip: with Downloads run: in background (the download options, or the Download folder screen), this keeps going while you search.[/muted]": "[muted]Dica: com Downloads rodam: em segundo plano (nas opções de download, ou na tela Pasta de downloads), isto continua enquanto você busca.[/muted]",
   "direct download from {source}": "download direto de {source}",
   "the unfinished file was removed": "o arquivo incompleto foi apagado",
   "{n} direct download queued in Downloads": {

@@ -55,8 +55,8 @@ def background_tip() -> str:
     """A muted line for a download about to hold the screen, when it could run in the background instead."""
     if enabled():
         return ""
-    return t("[muted]Tip: with Downloads run: in background (the download options, or Settings › Download "
-             "folder), this keeps going while you search.[/muted]")
+    return t("[muted]Tip: with Downloads run: in background (the download options, or the Download folder "
+             "screen), this keeps going while you search.[/muted]")
 
 
 def revision() -> int:

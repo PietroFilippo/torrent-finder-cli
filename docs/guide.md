@@ -333,8 +333,8 @@ search, unless that provider was part of the same search.
 
 **Language words after a title.** Typing a language after the title
 (`Berserk português`) applies that language preset to the search, also searches
-the title alone, and says how many results carry the language. Anime and Manga
-have Portuguese, Spanish, French, Italian and Raw presets, which rank or require
+the title alone, and says how many results carry the language. General Manga
+has Portuguese, Spanish, French, Italian and Raw presets, which rank or require
 tagged releases and search the matching Nyaa category even when it is Off.
 
 ### Search by creator
@@ -632,7 +632,7 @@ selection).
   one running, its percentage too), and reads
   `↓ ✓1 new` once one has finished; a finished or failed download also says
   so on the message line. The switch is in a torrent's download options and
-  on the Download Folder screen (Settings). When it is off, a download that
+  on the main menu's Download folder screen. When it is off, a download that
   holds the screen reminds you of it. webtorrent, peerflix and streaming stay
   in the foreground; your torrent client and qBittorrent download on their own.
 - In a batch, **Open all** hands the torrents to your client and, with the
