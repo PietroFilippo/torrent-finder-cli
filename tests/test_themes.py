@@ -172,7 +172,8 @@ class ResolutionTests(ThemeCase):
         self.assertEqual((resolved, source, notice),
                          ({"theme": "iris", "focus": "fill", "density": "compact", "painting": "dore-satan",
                            "placement": "right", "companion": "", "fonts": appearance.DEFAULT_FONTS,
-                           "profile": appearance.DEFAULT_PROFILE},
+                           "profile": appearance.DEFAULT_PROFILE,
+                           "colours": {"athanor": "citrinitas", "simple": "iris"}},
                           "saved", ""))
         resolved, source, _ = appearance.resolve(None, {appearance.ENV: "ember"})
         self.assertEqual((resolved["theme"], resolved["focus"], source), ("ember", "fill", "env"))

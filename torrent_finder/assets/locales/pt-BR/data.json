@@ -99,6 +99,7 @@
   "Imported entries win conflicts; retain other entries. Profiles match by name; current active profile stays.": "Entradas importadas têm prioridade; as demais ficam. Perfis são comparados pelo nome; o perfil ativo fica.",
   "Invalid alternate-title history queries": "Buscas por títulos alternativos inválidas no histórico",
   "Invalid appearance font": "Fonte de aparência inválida",
+  "Invalid appearance colours": "Cores de aparência inválidas",
   "Invalid appearance font or size": "Fonte ou tamanho de aparência inválido",
   "Invalid appearance settings": "Configurações de aparência inválidas",
   "Invalid credential values": "Valores de credenciais inválidos",
