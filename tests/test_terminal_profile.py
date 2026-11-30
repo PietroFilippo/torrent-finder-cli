@@ -301,7 +301,11 @@ class FontTests(ProfileCase):
             fonts = terminal_profile.fonts(design)
             self.assertGreaterEqual(len(fonts), 4)
             self.assertEqual(fonts[0], terminal_profile.default_font(design))
-            self.assertTrue(all(font.pixel == (design == "athanor") for font in fonts))
+        # Athanor: its pixel fonts, then the ordinary ones; Simple: ordinary fonts only.
+        athanor = [font.pixel for font in terminal_profile.fonts("athanor")]
+        self.assertEqual(athanor, sorted(athanor, reverse=True))
+        self.assertTrue(any(athanor) and not all(athanor))
+        self.assertFalse(any(font.pixel for font in terminal_profile.fonts("simple")))
 
     def test_pixel_sizes_are_whole_and_half_multiples_of_the_cell(self):
         vga, xga = terminal_profile.FONTS["ibm-vga-8x16"], terminal_profile.FONTS["ibm-xga-12x20"]
@@ -335,14 +339,16 @@ class FontTests(ProfileCase):
         self.have("PxPlus IBM VGA 8x16")
         installed = terminal_profile.install_fonts()
         self.assertEqual([font.key for font in installed],
-                         [font.key for font in terminal_profile.fonts("athanor")][1:])
+                         [font.key for font in terminal_profile.fonts("athanor") if font.file][1:])
         self.assertEqual(terminal_profile.install_fonts(), [])
 
     def test_saved_fonts_are_kept_per_design_and_checked(self):
         fonts = appearance.normalize({"fonts": {"athanor": {"font": "consolas", "size": 2},
                                                 "simple": {"font": "cascadia-code", "size": 16}}})["fonts"]
-        self.assertEqual(fonts, {"athanor": {"font": "ibm-vga-8x16", "size": 2},  # Consolas is not Athanor's
+        self.assertEqual(fonts, {"athanor": {"font": "consolas", "size": 12},  # Athanor may use Consolas, in points
                                  "simple": {"font": "cascadia-code", "size": 16}})
+        fonts = appearance.normalize({"fonts": {"simple": {"font": "ibm-vga-9x16", "size": 2}}})["fonts"]
+        self.assertEqual(fonts["simple"], {"font": "cascadia-mono", "size": 12})  # pixel fonts are Athanor's alone
         fonts = appearance.normalize({"fonts": {"athanor": {"font": "ibm-vga-9x16", "size": 13}}})["fonts"]
         self.assertEqual(fonts["athanor"], {"font": "ibm-vga-9x16", "size": 1})
         self.assertEqual(fonts["simple"], appearance.DEFAULT_FONTS["simple"])
@@ -480,7 +486,8 @@ class AppearanceRowTests(ProfileCase):
     def test_font_and_size_rows_follow_the_design_on_screen(self):
         values = [item.value for item in self.capture()]
         self.assertIn(("font", "ibm-xga-12x20"), values)
-        self.assertNotIn(("font", "consolas"), values)
+        self.assertIn(("font", "consolas"), values)  # ordinary letters for Athanor too
+        self.assertLess(values.index(("font", "ibm-xga-12x20")), values.index(("font", "consolas")))
         self.assertEqual([value for value in values if isinstance(value, tuple) and value[0] == "size"],
                          [("size", size) for size in terminal_profile.PIXEL_SCALES])
 

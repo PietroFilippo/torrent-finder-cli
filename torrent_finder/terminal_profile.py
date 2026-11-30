@@ -54,7 +54,9 @@ class Font:
 
     Athanor's are pixel fonts bundled with the app (*file*), installed for
     the user; their sizes are multiples of the *cell*, so every font pixel
-    stays square. Simple's come with Windows or Windows Terminal.
+    stays square. Simple's come with Windows or Windows Terminal, and suit
+    Athanor too, for whoever prefers ordinary letters there (*design* is the
+    design a font is made for; ``suits`` says where it may be chosen).
     """
 
     key: str
@@ -67,6 +69,10 @@ class Font:
     @property
     def pixel(self) -> bool:
         return bool(self.cell[1])
+
+    def suits(self, design: str) -> bool:
+        """Whether *design* may use this font: its own, and any design for a font that isn't pixel art."""
+        return design == self.design or not self.pixel
 
     @property
     def sizes(self) -> tuple:
@@ -109,8 +115,9 @@ DEFAULT_FONTS = {"athanor": "ibm-vga-8x16", "simple": "cascadia-mono"}
 
 
 def fonts(design: str) -> list[Font]:
-    """The fonts that suit *design*, the default first."""
-    return [font for font in FONTS.values() if font.design == design]
+    """The fonts that suit *design*: its own first (the default leading), then the others it may use."""
+    return ([font for font in FONTS.values() if font.design == design]
+            + [font for font in FONTS.values() if font.design != design and font.suits(design)])
 
 
 def default_font(design: str) -> Font:

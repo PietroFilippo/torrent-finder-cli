@@ -22,7 +22,7 @@
   "Installed the pixel fonts for your account: a tab opened before now shows them once you open a new one.": "Fontes de pixels instaladas na sua conta: abra uma nova aba para vê-las se a atual já estava aberta.",
   "Saved. The torrent-finder profile uses it: add it at the end of this list.": "Salvo. O perfil torrent-finder usa esta opção: adicione-o no fim da lista.",
   "The torrent-finder profile in Windows Terminal draws the app in it; other terminals keep their own font.": "O perfil torrent-finder no Windows Terminal usa esta fonte; outros terminais mantêm a própria fonte.",
-  "the colourway's page, the painting, a pixel font": "página da paleta, pintura e fonte de pixels",
+  "the colourway's page, the painting, the font chosen above": "página da paleta, pintura e a fonte escolhida acima",
   "Windows Terminal's own page and font": "página e fonte do Windows Terminal",
   "The profile shows Athanor on its colourway's page, with the painting behind the text and the font and text size chosen above.": "O perfil mostra Athanor na página da paleta, com a pintura atrás do texto e a fonte e o tamanho escolhidos acima.",
   "The profile shows Athanor as any other tab does: the frame and colours on Windows Terminal's own page and font, without the painting.": "O perfil mostra Athanor como em qualquer aba: moldura e cores sobre a página e a fonte do Windows Terminal, sem a pintura.",
