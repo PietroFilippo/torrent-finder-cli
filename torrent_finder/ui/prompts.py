@@ -67,12 +67,14 @@ def _print_keys(target: Console, footer: str) -> None:
         target.print(line)
 
 def _keybar_wraps(footer: str, width: int, items: list[SelectItem] | None = None) -> bool:
-    """Measure the translated key segments using the renderer's spacing and margins."""
-    if items is not None and any(item.description or item.inspect for item in items):
-        from torrent_finder.ui.selector import _PANE_GAP
-        pane = theme.inspector_width(width)
-        if pane:
-            width -= pane + _PANE_GAP
+    """Measure the translated key segments using the renderer's spacing and margins.
+
+    A menu's keys span its work area (the list, plus the inspector beside it
+    when the window has room), so they wrap at that width, not the window's.
+    """
+    if items is not None:
+        from torrent_finder.ui.selector import columns
+        width = columns(items, False, width)[2]
     keys = theme.parse_footer(footer).keys
     cells = sum(cell_len(key.plain) for key in keys)
     cells += max(0, len(keys) - 1) * cell_len(theme.KEY_GAP)
@@ -1728,7 +1730,7 @@ def download_method_prompt(
                 is_action=True,
                 description=(
                     t("Fetch details from the source page: category, description, file "
-                    "list, comments, and whether subtitles are embedded in the video.")
+                    "list, and whether subtitles are embedded in the video.")
                 ),
             ))
 

@@ -220,14 +220,27 @@ class PromptLanguageTests(unittest.TestCase):
         self.assertIn("escolher categoria", seen[1]["help_footer"])
 
     def test_main_menu_measures_the_list_column_beside_the_inspector(self):
+        # The compact keys are chosen exactly when the full bar would wrap in
+        # the work area the selector draws (list plus inspector), not the window.
+        from rich.cells import cell_len
+        from torrent_finder.ui import selector
         i18n.use("qps")
-        screen = Console(file=io.StringIO(), width=200, height=50)
-        footers = []
-        with patch.object(prompts, "console", screen), \
-             patch.object(prompts, "arrow_select", side_effect=lambda items, **kw: footers.append(kw["footer"]())):
-            prompts.provider_select_prompt()
-        self.assertIn("\n", footers[0])
-        self.assertIn("Tab", footers[0])
+        for width in (100, 119, 120, 137, 160, 200):
+            with self.subTest(width=width):
+                screen = Console(file=io.StringIO(), width=width, height=50)
+                seen = []
+                with patch.object(prompts, "console", screen), \
+                     patch.object(prompts, "arrow_select", side_effect=lambda items, **kw: seen.append((items, kw))):
+                    prompts.provider_select_prompt()
+                items, kw = seen[0]
+                with patch.object(prompts, "console", screen):
+                    shown, full = kw["footer"](), kw["footer"](complete=True)
+                keys = theme.parse_footer(full).keys
+                cells = sum(cell_len(key.plain) for key in keys) + (len(keys) - 1) * cell_len(theme.KEY_GAP)
+                work = selector.columns(items, False, width)[2]
+                wraps = cells > max(8, work - 2 * cell_len(theme.MARGIN))
+                self.assertEqual("\n" in shown, wraps)
+                self.assertIn("Tab", shown)
 
     def test_provider_group_facets_and_notes_use_translated_metadata(self):
         i18n.use("pt-BR")
