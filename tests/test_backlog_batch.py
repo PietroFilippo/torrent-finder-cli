@@ -94,7 +94,8 @@ class BackupTests(IsolatedState):
 
     def test_backup_rejects_invalid_nested_font_and_profile_settings(self):
         choices = ["consolas", {"unknown": {"font": "consolas", "size": 12}},
-                   {"athanor": {"font": "consolas", "size": 12}},
+                   {"simple": {"font": "ibm-vga-8x16", "size": 1}},  # pixel fonts are Athanor's alone
+                   {"athanor": {"font": "consolas", "size": 2}},  # Consolas has point sizes
                    {"simple": {"font": "missing", "size": 12}},
                    {"simple": {"font": "consolas", "size": 13}},
                    {"athanor": {"font": "ibm-vga-8x16", "size": True}},
@@ -102,7 +103,9 @@ class BackupTests(IsolatedState):
                    {"simple": {"font": "consolas", "size": 12, "extra": 1}}]
         values = [{"fonts": fonts} for fonts in choices] + [
             {"profile": "plain"}, {"profile": {"look": "unknown"}},
-            {"profile": {"open_from_tabs": 1}}, {"profile": {"extra": True}}]
+            {"profile": {"open_from_tabs": 1}}, {"profile": {"extra": True}},
+            {"colours": "rubedo"}, {"colours": {"athanor": "quiet"}}, {"colours": {"unknown": "rubedo"}},
+            {"colours": {"simple": "neon"}}]
         for value in values:
             with self.subTest(value=value), self.assertRaises(ValueError):
                 backup.validate_payload({"settings": {"appearance": value}})

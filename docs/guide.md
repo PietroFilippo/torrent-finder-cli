@@ -898,6 +898,8 @@ which still take precedence after import.
 
 **Settings › Appearance** chooses the design and its colours. Each colour row previews
 its own colours; **Space** previews colours only (other rows ignore it), and **Enter** applies and saves.
+Each design remembers its colourway: switching to Simple and back returns
+Athanor to the colours it had.
 
 - **Athanor** (the default) frames each screen like a roguelike scriptorium: a
   double-line frame whose top edge names the screen (`torrent-finder » Movies &
@@ -939,10 +941,11 @@ not apps, so:
   the text (Windows Terminal 1.24 or later; older ones get colours and font
   only) and the design's **font** and **text size**: five bundled pixel fonts
   for Athanor, such as IBM VGA 8x16 and XGA 12x20 (whole-number sizes keep them
-  sharp), or Cascadia, Consolas or Lucida Console for Simple. With Windows
+  sharp), or Cascadia, Consolas or Lucida Console, which Simple uses and
+  Athanor may too. With Windows
   Terminal running, the profile appears at once and follows later choices,
   open tabs included, without a restart; otherwise it appears when Windows
-  Terminal next starts. Athanor's profile has a **full look** (page, painting, pixel font) or
+  Terminal next starts. Athanor's profile has a **full look** (page, painting, chosen font) or
   a **plain look** (Windows Terminal's own page and font). Removing the profile
   deletes its folder; the fonts stay installed.
 - **Painting side** puts a plate on the right (the default, like the plate
