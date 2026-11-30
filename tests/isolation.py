@@ -98,6 +98,7 @@ def restore_baseline() -> None:
     # v0.12); tests of background downloads turn the setting on themselves.
     downloads_ui.DEFAULT_ENABLED = False
     appearance._session["fonts"] = appearance.DEFAULT_FONTS
+    appearance._session["colours"] = appearance.DEFAULT_COLOURS
     appearance._session["profile"] = appearance.DEFAULT_PROFILE
     # The suite asserts English text, also on a Portuguese machine or with the variable set.
     os.environ.pop(i18n.ENV, None)

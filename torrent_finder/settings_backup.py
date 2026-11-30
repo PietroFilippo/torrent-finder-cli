@@ -70,7 +70,8 @@ def _validate_appearance(value):
     from torrent_finder import terminal_profile
     from torrent_finder.ui import appearance, theme
 
-    _object(value, {"theme", "focus", "density", "painting", "placement", "companion", "fonts", "profile"})
+    _object(value, {"theme", "focus", "density", "painting", "placement", "companion", "fonts", "profile",
+                    "colours"})
     for key in ("theme", "focus", "density", "painting", "placement", "companion"):
         if key in value and not isinstance(value[key], str):
             raise ValueError(t("Invalid appearance settings"))
@@ -81,9 +82,14 @@ def _validate_appearance(value):
         if not isinstance(choice.get("font"), str):
             raise ValueError(t("Invalid appearance font"))
         font = terminal_profile.FONTS.get(choice["font"])
-        if (font is None or font.design != design or type(choice.get("size")) not in (int, float)
+        if (font is None or not font.suits(design) or type(choice.get("size")) not in (int, float)
                 or choice["size"] not in font.sizes):
             raise ValueError(t("Invalid appearance font or size"))
+    colours = value.get("colours", {})
+    _object(colours, theme.DESIGNS)
+    for design, key in colours.items():
+        if not isinstance(key, str) or key not in theme.THEMES or theme.THEMES[key].design != design:
+            raise ValueError(t("Invalid appearance colours"))
     profile = value.get("profile", {})
     _object(profile, {"look", "open_from_tabs"})
     if ("look" in profile and profile["look"] not in appearance.LOOKS

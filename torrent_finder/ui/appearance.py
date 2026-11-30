@@ -32,9 +32,11 @@ DEFAULT_FONTS = {design: {"font": terminal_profile.default_font(design).key,
 # Terminal's own page and font, as in any other tab), and whether the command opens the profile's tab.
 LOOKS = ("full", "plain")
 DEFAULT_PROFILE = {"look": "full", "open_from_tabs": False}
+# Each design's colourway, last chosen: switching back to a design returns to it.
+DEFAULT_COLOURS = dict(theme.DEFAULT_THEMES)
 DEFAULTS = {"theme": theme.DEFAULT_THEME, "focus": "fill", "density": "comfortable", "painting": paintings.DEFAULT,
             "placement": paintings.DEFAULT_PLACEMENT, "companion": "", "fonts": DEFAULT_FONTS,
-            "profile": DEFAULT_PROFILE}
+            "profile": DEFAULT_PROFILE, "colours": DEFAULT_COLOURS}
 
 
 def theme_key(name: object) -> str | None:
@@ -52,10 +54,21 @@ def _font_choice(design: str, value: object) -> dict:
     """A valid {"font", "size"} for *design*: a font that suits it, at one of that font's sizes."""
     value = value if isinstance(value, dict) else {}
     font = terminal_profile.FONTS.get(value.get("font"))
-    if font is None or font.design != design:
+    if font is None or not font.suits(design):
         font = terminal_profile.default_font(design)
     size = value.get("size")
     return {"font": font.key, "size": size if size in font.sizes else font.default_size}
+
+
+def _colours(value: object, current: str) -> dict:
+    """Each design's last colourway: a palette of that design, *current* for its own."""
+    value = value if isinstance(value, dict) else {}
+    colours = {}
+    for design in theme.DESIGNS:
+        key = theme_key(value.get(design))
+        colours[design] = key if key and theme.THEMES[key].design == design else DEFAULT_COLOURS[design]
+    colours[theme.THEMES[current].design] = current
+    return colours
 
 
 def normalize(value: object) -> dict:
@@ -63,8 +76,10 @@ def normalize(value: object) -> dict:
     value = value if isinstance(value, dict) else {}
     fonts = value.get("fonts") if isinstance(value.get("fonts"), dict) else {}
     profile = value.get("profile") if isinstance(value.get("profile"), dict) else {}
+    current = theme_key(value.get("theme")) or DEFAULTS["theme"]
     return {
-        "theme": theme_key(value.get("theme")) or DEFAULTS["theme"],
+        "theme": current,
+        "colours": _colours(value.get("colours"), current),
         "focus": value.get("focus") if value.get("focus") in theme.FOCUS_STYLES else DEFAULTS["focus"],
         "density": value.get("density") if value.get("density") in theme.DENSITIES else DEFAULTS["density"],
         "painting": paintings.painting_key(value.get("painting")) or DEFAULTS["painting"],
@@ -117,7 +132,7 @@ def resolve(cli_theme: str | None = None, environ=None, base: dict | None = None
 
 
 _session = {"source": "saved", "painting": DEFAULTS["painting"], "placement": DEFAULTS["placement"],
-            "companion": "", "fonts": DEFAULT_FONTS, "profile": DEFAULT_PROFILE}
+            "companion": "", "fonts": DEFAULT_FONTS, "profile": DEFAULT_PROFILE, "colours": DEFAULT_COLOURS}
 
 
 def apply_startup(cli_theme: str | None = None, environ=None, saved_settings: bool = True) -> str:
@@ -133,6 +148,7 @@ def apply_startup(cli_theme: str | None = None, environ=None, saved_settings: bo
     _session["companion"] = appearance["companion"]
     _session["fonts"] = appearance["fonts"]
     _session["profile"] = appearance["profile"]
+    _session["colours"] = appearance["colours"]
     theme.apply(appearance["theme"], focus=appearance["focus"], density=appearance["density"])
     return notice
 
@@ -177,11 +193,12 @@ def open_from_tabs() -> bool:
 
 def save(theme_name: str, focus: str, density: str, painting_name: str | None = None,
          fonts: dict | None = None, profile: dict | None = None, placement_name: str | None = None,
-         companion_name: str | None = None) -> None:
+         companion_name: str | None = None, colours: dict | None = None) -> None:
     """Save an explicit appearance choice now; raises ``ValueError``/``OSError`` when that fails.
 
     Without *painting_name* the current painting is kept, without *placement_name*,
-    *fonts* and *profile* the current ones.
+    *fonts*, *profile* and *colours* the current ones. *theme_name* is always
+    remembered as its design's colourway.
     """
     from torrent_finder.state import commit_setting
     value = normalize({"theme": theme_name, "focus": focus, "density": density,
@@ -189,12 +206,14 @@ def save(theme_name: str, focus: str, density: str, painting_name: str | None = 
                        "placement": placement_name or _session["placement"],
                        "companion": _session["companion"] if companion_name is None else companion_name,
                        "fonts": fonts or _session["fonts"],
-                       "profile": profile or _session["profile"]})
+                       "profile": profile or _session["profile"],
+                       "colours": colours or _session["colours"]})
     _session["painting"] = value["painting"]  # in use this session even if saving fails
     _session["placement"] = value["placement"]
     _session["companion"] = value["companion"]
     _session["fonts"] = value["fonts"]
     _session["profile"] = value["profile"]
+    _session["colours"] = value["colours"]
     commit_setting(SETTING, value)
     _session["source"] = "saved"
 
@@ -321,7 +340,7 @@ FOLLOWS_LATER = N_("The Windows Terminal profile follows; it changes when Window
 NEW_FONTS = N_("Installed the pixel fonts for your account: a tab opened before now shows them once you open a new one.")
 FONT_SAVED = N_("Saved. The torrent-finder profile uses it: add it at the end of this list.")
 FONT_HELP = N_("The torrent-finder profile in Windows Terminal draws the app in it; other terminals keep their own font.")
-LOOK_HINTS = {"full": N_("the colourway's page, the painting, a pixel font"),
+LOOK_HINTS = {"full": N_("the colourway's page, the painting, the font chosen above"),
               "plain": N_("Windows Terminal's own page and font")}
 LOOK_HELP = {
     "full": N_("The profile shows Athanor on its colourway's page, with the painting behind the text and the font "
@@ -449,7 +468,8 @@ def appearance_menu() -> None:
     chosen = {"theme": palette.key, "focus": focus, "density": density, "painting": painting(),
               "placement": placement(), "companion": companion(),
               "fonts": {design: dict(choice) for design, choice in _session["fonts"].items()},
-              "profile": dict(_session["profile"])}
+              "profile": dict(_session["profile"]),
+              "colours": {**_session["colours"], palette.design: palette.key}}
     state = {"preview": palette.key, "notice": ""}
 
     def design_of(key: str) -> str:
@@ -548,7 +568,7 @@ def appearance_menu() -> None:
     def persist(kind: str) -> None:
         try:
             save(chosen["theme"], chosen["focus"], chosen["density"], chosen["painting"], chosen["fonts"],
-                 chosen["profile"], chosen["placement"], chosen["companion"])
+                 chosen["profile"], chosen["placement"], chosen["companion"], chosen["colours"])
             state["notice"] = ""
         except (OSError, ValueError) as error:
             state["notice"] = t("[error]Applied for this session, but not saved:[/error] {error}", error=escape(str(error)))
@@ -607,8 +627,11 @@ def appearance_menu() -> None:
         """The palette a design or colourway row stands for."""
         kind, key = value
         if kind == "design":
-            # Choosing the design you are in keeps its colourway; another design starts on its default.
-            return chosen["theme"] if design_of(chosen["theme"]) == key else theme.DEFAULT_THEMES[key]
+            # Choosing the design you are in keeps its colourway; another design returns to the
+            # colourway it last had (its default the first time).
+            if design_of(chosen["theme"]) == key:
+                return chosen["theme"]
+            return chosen["colours"].get(key) or theme.DEFAULT_THEMES[key]
         return key
 
     def choose(index: int, items: list) -> bool:
@@ -628,6 +651,7 @@ def appearance_menu() -> None:
             return True
         if kind in ("design", "theme"):
             chosen["theme"] = state["preview"] = target(value)
+            chosen["colours"][design_of(chosen["theme"])] = chosen["theme"]
         elif kind == "look":
             chosen["profile"]["look"] = key
         elif kind == "open":

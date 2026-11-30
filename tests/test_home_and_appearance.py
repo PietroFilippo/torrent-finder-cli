@@ -247,7 +247,8 @@ class AppearanceMenuTests(unittest.TestCase):
         self.assertEqual(theme.PALETTE.key, "iris")
         self.assertEqual(appearance.saved(), {"theme": "iris", "focus": "bar", "density": "comfortable",
                                               "painting": "dore-satan", "placement": "right", "companion": "", "fonts": appearance.DEFAULT_FONTS,
-                                              "profile": appearance.DEFAULT_PROFILE})
+                                              "profile": appearance.DEFAULT_PROFILE,
+                                              "colours": {"athanor": "citrinitas", "simple": "iris"}})
 
     def test_focus_and_density_rows_apply_and_save(self):
         # From Quiet Blue: five themes down, past the Focus heading to Filled row, then Compact.
@@ -255,7 +256,32 @@ class AppearanceMenuTests(unittest.TestCase):
         self.assertEqual(theme.current()[1:], ("fill", "compact"))
         self.assertEqual(appearance.saved(), {"theme": "quiet", "focus": "fill", "density": "compact",
                                               "painting": "dore-satan", "placement": "right", "companion": "", "fonts": appearance.DEFAULT_FONTS,
-                                              "profile": appearance.DEFAULT_PROFILE})
+                                              "profile": appearance.DEFAULT_PROFILE,
+                                              "colours": {"athanor": "citrinitas", "simple": "quiet"}})
+
+    def choose(self, *values):
+        """Run the menu, choosing the rows with these values in turn; the theme after each."""
+        applied = []
+
+        def fake(items, on_action, **_kw):
+            for value in values:
+                on_action(next(i for i, item in enumerate(items) if item.value == value), items)
+                applied.append(theme.PALETTE.key)
+        with patch.object(selector, "arrow_select", fake):
+            appearance.appearance_menu()
+        return applied
+
+    def test_switching_designs_returns_to_each_design_s_last_colourway(self):
+        # 2026-11-30: Athanor came back as Citrinitas whatever colourway it had.
+        self.assertEqual(self.choose(("theme", "iris"), ("design", "athanor"), ("theme", "rubedo"),
+                                     ("design", "simple"), ("design", "athanor")),
+                         ["iris", "citrinitas", "rubedo", "iris", "rubedo"])
+        self.assertEqual(appearance.saved()["colours"], {"athanor": "rubedo", "simple": "iris"})
+        self.assertEqual(self.choose(("design", "simple")), ["iris"])  # a later visit remembers too
+
+    def test_saved_colourways_are_checked(self):
+        colours = appearance.normalize({"theme": "albedo", "colours": {"athanor": "rubedo", "simple": "rubedo"}})["colours"]
+        self.assertEqual(colours, {"athanor": "albedo", "simple": "quiet"})  # the theme in use wins; Rubedo isn't Simple's
 
     def test_space_does_not_apply_focus_or_density(self):
         self.run_menu([K.DOWN] * 7 + [" "] + [K.DOWN] * 2 + [" ", K.ESC])
