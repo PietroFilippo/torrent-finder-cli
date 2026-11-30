@@ -1,6 +1,12 @@
 # Combined search with independent provider settings
 
-Status: Accepted
+Status: Accepted. Scheduling and waits superseded by
+[ADR-0014](0014-bounded-combined-search.md), and its scheduler in turn by
+[ADR-0017](0017-resumable-search-and-title-identification.md): one
+`SearchSession` runs every provider/query. Merging amended: a row several
+providers find is credited first to a provider another `defers_to`
+([ADR-0030](0030-empty-search-advice-and-credentialed-engines.md)), last to
+providers marked `broad`, then by registry order.
 
 ## Context
 

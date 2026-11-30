@@ -16,7 +16,8 @@ which `python scripts/i18n.py todo pt-BR` shows beside each message and
   "Filmes E Séries". Section labels are drawn in capitals by the app; write
   them in sentence case.
 - Portuguese runs about a third longer than English. Where a message has a
-  width budget, `todo` shows it; elsewhere still prefer the shorter word.
+  width budget, `todo` shows it; none carries one yet, so keep column headers
+  and badges at least as short as the English, and prefer the shorter word.
 
 ## Keys
 
@@ -24,7 +25,7 @@ which `python scripts/i18n.py todo pt-BR` shows beside each message and
   PgDn, Home, End, Backspace, Del**. They are the legends on Brazilian ABNT2
   keyboards, and the key bar reads them by name ("Space" included).
 - Hotkey letters never change with the language: `F filtros`, `H histórico`,
-  `S estatísticas`, `b favorito`. The letter stays even when the
+  `S estatísticas`, `b favoritar`. The letter stays even when the
   Portuguese word does not start with it.
 - Key bars use lowercase infinitives: `Enter selecionar  •  Esc voltar`,
   `↑/↓ navegar`, `Tab ações`, `? teclas`. The action must start with a plain
@@ -55,6 +56,8 @@ which `python scripts/i18n.py todo pt-BR` shows beside each message and
 | What's Next? | E agora? | |
 | Goodbye! | Até logo! | |
 | file / screen / user | arquivo / tela / usuário | ficheiro / ecrã / utilizador |
+| clipboard | área de transferência | |
+| press | pressione | prima, carregue |
 
 A **provider** is what the user is looking for, not who serves it: the main
 menu lists *Filmes e séries*, *Jogos*, *Anime*. "Provedor" reads like an
@@ -120,5 +123,10 @@ register in Portuguese; alchemical words are welcome (*atanor*, *cadinho*,
 - Numbers keep the decimal point for now ("1.5 GB"); a decimal comma is a
   later option.
 - Contexts in use: `engine mode`, `preset state`, `key bar` (an action word
-  on its own, as in `? keys`). Reuse them; a new context needs the same
-  string in the code's `ctx=` and the catalogue key (`"ctx::msg"`).
+  on its own, as in `? keys`), `setting`, `status line`, `tip category`,
+  `download state`, `download folder`, `credential status`, `subtitle mode`,
+  `name rule`, `keywords`, `appearance`, `appearance toggle`, `painting`,
+  `painting work`, `month`, `weekday`, `age` and `argparse`
+  (`python scripts/i18n.py extract` lists them). Reuse them; a new context
+  needs the same string in the code's `ctx=` and the catalogue key
+  (`"ctx::msg"`).

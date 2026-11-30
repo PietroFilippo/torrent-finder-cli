@@ -7,7 +7,11 @@ live resize) stand. The colour paragraph below is amended by
 Extended by [ADR-0023](0023-inspector-pane.md) (the inspector pane) and
 [ADR-0025](0025-tall-windows.md) (tall windows: the key bar on the bottom rows).
 Simple later gained a notice line above the key bar; section headings stay
-with their first row when a list scrolls.
+with their first row when a list scrolls. The bottom key bar and the tip's
+place are superseded by [ADR-0032](0032-work-blocks.md): a screen is one work
+block from the first row, and a short tip sits under its keys. The Quiet look
+is now the Simple design of [ADR-0022](0022-athanor-design.md); the default,
+Athanor, draws a frame.
 
 ## Context
 

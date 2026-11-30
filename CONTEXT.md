@@ -21,12 +21,21 @@ for, not where it comes from. One instance of a `BaseProvider` subclass
   fine (both game and manga "General").
 - **CLI choices come from the registry** — every Provider's canonical `slug`
   is accepted by `-t`; optional `cli_aliases` preserve older spellings
-  (`movie`, `game`). The `--by` choices are the unique union of registered
+  (`movie`, `game`, `book`). The `--by` choices are the unique union of registered
   Providers' `creator_facets`. See
   [ADR-0004](docs/adr/0004-provider-registry-drives-cli-choices.md).
 - A provider declares capabilities as class attributes (`supports_subtitles`,
   `supports_episode_picker`, `supports_streaming`), default filters, presets,
   and optional creator-search facets.
+- Search behaviour is declared the same way: `typed_presets` maps words typed
+  after a title to a preset for that search (`typed_split`: "Berserk português"
+  is the title "Berserk" plus Portuguese; General Manga, Desktop, Mobile);
+  `looks_up_aliases` / `alias_catalog` let an empty search retry under the
+  catalog's names (Anime, Manga, Madokami); `looks_up_authors` (Books) and
+  `nyaa_title_discovery` (Anime) add their lookups; `prefer_title_matches`
+  ranks by title. In a combined search a row several providers find is
+  credited first to a provider another `defers_to` (General Manga defers to
+  Madokami), last to `broad` ones (Movies & Series, General Games).
 
 **ProviderGroup** is display-only nesting on the Select Provider screen
 (Games, Software, Manga umbrellas). It changes menu shape, never identity —
@@ -69,6 +78,15 @@ session reference (`CombinedResults` remains a compatibility alias). The result
 table can show an empty list while keeping diagnostics and retry available.
 See [ADR-0014](docs/adr/0014-bounded-combined-search.md) for the latency correction
 to ADR-0013's original coordinator scheduling.
+
+**Other spellings.** When a group's sources answer but no row matches its
+title, `SearchSession._other_spelling_tasks` runs one more round, once:
+the title as releases spell it (`result_view.search_spelling`: no catalog year
+or bracketed kind, plain letters), digits for spelled-out numbers, short
+romanized vowels, and the catalog names of providers that look up aliases
+(they serve every provider of a combined search). At most four names per title
+and three catalog lookups; a notice names each one searched. See
+[ADR-0033](docs/adr/0033-other-spellings-retry.md).
 
 ## Engine
 
@@ -177,7 +195,9 @@ named after it (`madokami.download_folders`; batch items through
 `acquisition.batch_download_dir`). With the `unpack_page_archives` setting on,
 `unpack.py` turns downloaded archives that hold only images into folders of
 pages after Madokami downloads and in-app torrent downloads (`torrent_files`
-finds what a torrent wrote from its file list or the magnet's name). Unpacking
+finds what a torrent wrote from its file list, or else the files under the
+magnet's name modified since the download started; see
+[ADR-0034](docs/adr/0034-unpack-only-what-a-download-wrote.md)). Unpacking
 works in a scratch folder and deletes the archive only once the pages are in
 place; any other archive is left alone.
 
@@ -229,7 +249,11 @@ Each streamed episode owns the VLC window it opens (`_StreamPlayer` in
 `downloader.py`): leaving the episode (`n`/`b`, Ctrl+C, the backend exiting)
 closes only that window, `v` reopens only it, and no delayed launch happens
 after the episode ends. Other VLC playback is never
-looked up or closed by process name. Stream adapters return `ended`, `failed`,
+looked up or closed by process name. Keys during a stream are read by
+`_read_stream_keys`: the Windows console, or the POSIX terminal in cbreak mode,
+restored before `_KeyListener.set()` returns so the next menu reads keys
+normally; arrow and function keys are skipped whole. The child gets
+`stdin=DEVNULL`. Stream adapters return `ended`, `failed`,
 `cancelled` or `unavailable`. The backend's stderr goes to a small log in the
 temp folder, so a nonzero exit is reported with its last lines.
 
@@ -586,7 +610,8 @@ for terminals without VT processing or `TERM=dumb`, with the `winget` and
 
 **Providers and search.** `providers/`: the registry with `ProviderGroup` and
 CLI choices (`__init__.py`), `base.py` (`BaseProvider`, `SearchEngine`, engine
-modes, preset query shaping, and the APIBay, Nyaa RSS and SolidTorrents calls),
+modes, preset query shaping, the APIBay, Nyaa RSS, Knaben and SolidTorrents
+calls, and the Nyaa/Knaben paging hooks),
 `movie_provider.py`, `game_provider.py`, `online_fix_provider.py`,
 `fitgirl_provider.py`, `software_provider.py`, `mobile_provider.py`,
 `rutracker_provider.py`, `anime_provider.py`, `manga_provider.py`,
@@ -612,7 +637,8 @@ has_more)`. `anilist.py` (anime director and studio, manga writer), `jikan.py`
 `openlibrary.py` (authors, works by edition count), `tmdb.py`, `igdb.py`, and
 `movies.py` / `games.py`, which pick TMDB or IGDB when configured and Wikidata
 otherwise. `titles.py` and `topics.py` serve alternate titles and discovery;
-`creator_search.py` runs the picked works through the search session.
+the package-level `creator_search.py` runs the picked works through the
+search session.
 
 **Acquisition and downloads.** `acquisition.py`, `torrent_session.py`,
 `torrent_meta.py` (file list through aria2c, episode numbers, video and

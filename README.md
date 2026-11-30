@@ -3,7 +3,7 @@
 Search torrents and direct downloads across movies and series, games,
 software, anime, manga and books from one keyboard-driven terminal app, then
 hand the pick to your torrent client, download it in the terminal, or stream it
-to VLC with subtitles. Each category searches several sources at once and puts
+to VLC with subtitles. Most categories search several sources at once and put
 the title you asked for first. Torrent Finder is written in Python with
 [Rich](https://github.com/Textualize/rich).
 
@@ -40,7 +40,10 @@ pip install -e .
 |---|---|---|
 | [aria2](https://aria2.github.io/) | Browsing a torrent's files, picking episodes, subtitles found inside torrents, episode navigation with peerflix, fast multi-file and batch downloads | `winget install aria2.aria2`, `brew install aria2`, `apt install aria2` or `dnf install aria2` |
 | webtorrent-cli, peerflix (Node.js) | Streaming, and terminal downloads without aria2 | `npm install -g webtorrent-cli peerflix` |
-| [VLC](https://www.videolan.org/vlc/) | Streaming | |
+| [VLC](https://www.videolan.org/vlc/) | Streaming with subtitles attached (without it, streams open in your default player) | |
+| 7-Zip, UnRAR or the system's `tar` | Unpacking RAR and 7z page archives (Windows 10/11 and macOS have `tar`) | |
+| ffmpeg (`ffprobe`) | Confirming embedded subtitles in a downloaded video (Torrent info) | |
+| xclip | Copy magnet link on Linux | `apt install xclip` |
 
 The interface needs a terminal that understands ANSI escape codes; any modern
 one does. On Windows 10's legacy console the app prints how to fix that, best
@@ -73,8 +76,8 @@ open the download menu.
   Android, RuTracker) and **Manga** (General, Madokami). See the
   [provider table](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/guide.md#providers-and-sources).
 - **Several engines per provider**, searched in parallel and merged without
-  duplicates. Each engine is **On**, **Auto** (only when the others find
-  nothing) or **Off**.
+  duplicates. Each engine is **On** or **Off**; Knaben (and Mobile's APIBay)
+  can also be **Auto**, searched only when the others find nothing.
 - **Search across providers** with saved, named profiles, each with its own
   providers, engines, presets, name rules and result order.
 - **Several titles at once** (**Ctrl+N**), merged with a column showing which
@@ -161,8 +164,9 @@ torrent --version
 ```
 
 - `-t`: `movie`, `game`, `online-fix`, `fitgirl`, `software`, `mobile`,
-  `rutracker`, `anime`, `manga`, `madokami`, `books` or `all`. Without `-t`, a
-  `-q` search uses Movies & Series.
+  `rutracker`, `anime`, `manga`, `madokami`, `books` or `all` (`movies`,
+  `games` and `book` work too). Without `-t`, a `-q` search uses Movies &
+  Series.
 - `--by` roles: `director` and `studio` (anime, movie), `writer` and `magazine`
   (manga), `developer` and `publisher` (game), `author` (books). The app then
   asks which creator and which works.
@@ -170,8 +174,10 @@ torrent --version
   `iris`, `lagoon`, `ember`, `mono`, `paper`.
 - `--lang`: `auto`, `en` or `pt-BR`.
 - `--profile` and `--providers` affect only that session.
-- From a source clone without installing, use `python -m torrent_finder`
-  instead of `torrent`.
+- `-f WORD` keeps results containing a word and `-x WORD` drops them (both
+  repeatable; several `-f` words keep a result with any of them).
+- From a source clone without installing, run `pip install -r requirements.txt`
+  once, then use `python -m torrent_finder` instead of `torrent`.
 
 Environment variables: `TORRENT_SKIP_WARNING=1` skips the network check,
 `TORRENT_FINDER_THEME=NAME` sets a theme and `TORRENT_FINDER_LANG=CODE` a
@@ -209,14 +215,16 @@ settings. Never commit real values.
 | Linux | `$XDG_DATA_HOME/torrent-finder-cli/` (or `~/.local/share/torrent-finder-cli/`) |
 
 It holds `filter_state.json` (settings, history, stats, bookmarks),
-`subtitle_credentials.json` and `update.log`. Data from older versions' locations is
-copied in on first run. Details: [Your data](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/guide.md#your-data).
+`subtitle_credentials.json`, `apibay_cache.json`, `update.log` and background
+downloads' aria2 files. Downloads go to a `downloads` folder: on Windows in
+`%LOCALAPPDATA%\torrent-finder-cli\`, elsewhere in the folder above. Data from
+older versions' locations is copied in on first run. Details: [Your data](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/guide.md#your-data).
 
 ## Updating
 
 The app checks for updates once a day and shows a notice. Press **U** on the
 main menu to update in place: pip and pipx installs upgrade and restart in the
-same window, a source clone runs `git pull`, and a standalone binary opens the
+same window, a source clone runs `git pull --ff-only`, and a standalone binary opens the
 Releases page. To update by hand, close every Torrent Finder window and run
 `pipx upgrade torrent-finder-cli` in a separate terminal. More in
 [Updating](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/guide.md#updating).

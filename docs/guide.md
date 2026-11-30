@@ -31,8 +31,9 @@ as it was when you quit.
 - **CONTINUE** reopens your newest search. A plain keyword search reopens the
   search field with its query.
 - **SEARCH** lists the providers. **Games**, **Software** and **Manga** open a
-  submenu of their sources. Each row shows the engines it will search and its
-  preferred or required presets.
+  submenu of their sources. A provider's row shows the engines it will search
+  and its preferred or required presets; a group's row lists its sources, and
+  Search across providers shows its providers and profile.
 - **TOOLS**: **Install update** (only when one is available), **Quick
   actions**, **Credentials** (with how many are set), **Download folder** (with
   its path), **Downloads** (once a background download was started this
@@ -162,8 +163,8 @@ not independent catalogs.
   the referring page, not a login). A pick saves the `.torrent` into your
   download folder, opens it in your torrent client and shows the archive
   password (`online-fix.me`). Online-Fix matches title text literally: when a
-  title with several words finds nothing, the app suggests one distinctive word
-  to try (`Starve` for Don't Starve Together).
+  title of several words finds nothing, a notice advises searching one
+  distinctive word of it (`Starve` for Don't Starve Together).
 - **FitGirl** searches the official [fitgirl-repacks.site](https://fitgirl-repacks.site),
   the one trustworthy source for FitGirl repacks: fake "FitGirl" uploads on
   public trackers are a known malware vector. The magnet comes from the post
@@ -244,8 +245,9 @@ timed out, blocked…), plus providers finished, results ready, elapsed time and
 what is still pending. **Enter** shows the results received so far; **Esc**
 cancels back to the prompt.
 
-Keyword, combined, alternate-title and creator searches stop waiting after
-**30 seconds** and run at most six engine requests at once. They keep every
+Keyword, combined, alternate-title, topic-discovery and creator searches stop
+waiting after **30 seconds** and run at most six engine requests at once. Each
+engine gets **12 seconds** and shows *timed out* after that. They keep every
 result already received; notices name the providers that did not finish. A
 time-limited search can miss slow sources: search that provider on its own, or
 press **r** in the results to [retry](#diagnostics-and-retry).
@@ -253,8 +255,9 @@ press **r** in the results to [retry](#diagnostics-and-retry).
 ### How results are ordered
 
 Movies & Series, Anime, Books, Desktop, Mobile and Madokami put the searched
-title first; the other providers sort by seeders. Then
-[preferred presets](#require-or-prefer) break ties.
+title first, and [preferred presets](#require-or-prefer) break ties. The
+other providers list releases matching a preferred preset first, then sort by
+seeders.
 
 - **Movies** rank the film above sequels and remakes (`Blade Runner` before
   `Blade Runner 2049`), read translated `Матрица / The Matrix` listings, and
@@ -303,8 +306,9 @@ searched:
   `Shingeki no Kyojin`, `Mahjong Hishouden` → `Mahjong Hishoden`. A source finds
   only the spelling it lists.
 - **AniList names** (Anime, General Manga, Madokami): only when AniList lists
-  what you typed as one of its names (long vowels and hyphens aside) or its top
-  match's title begins with it. The names searched are the romaji title as
+  what you typed as one of its names (long vowels and hyphens aside) or, for
+  two words or more, its top match's title begins with it. The names searched
+  are the romaji title as
   releases write it, the English title, and short names the romaji contains.
   `Yokohama Shopping Log` finds `Yokohama Kaidashi Kikou`; `Mahjong Hishoden:
   Naki no Ryuu` (or just `Mahjong Hishoden`) finds `Mahjong Hishouden Naki no
@@ -352,7 +356,7 @@ Search by the people and companies behind the work instead of a title:
 Type a name, choose the right match, then tick which of the creator's works to
 include (a paged checklist, 100 per page, **n**/**p** to page). The app runs a
 normal search for each title and merges the results, so every download, stream
-and episode option still applies. Games results include Online-Fix. From the
+and episode option still applies. Games results include Online-Fix and FitGirl. From the
 command line: `torrent -t anime --by director --name "Hayao Miyazaki"`.
 
 ### Alternate titles
@@ -424,7 +428,7 @@ Keys in the menu: **Space** cycles a preset or engine mode; **a** sets engines
 On and presets Require; **i** toggles engines On/Off and presets Require/Off
 (Prefer becomes Off); **c** clears presets; **v** drops an anchor and
 **Shift+V** toggles everything between it and the cursor; **w** saves. **Clear
-filters** clears required and preferred presets and keeps engine modes.
+preset filters** clears required and preferred presets and keeps engine modes.
 
 ### Name rules
 
@@ -439,7 +443,9 @@ sent to the search engines and do not find topics. A search across providers
 has its own shared rules too, beside each provider's.
 
 From the command line, `-f WORD` keeps results containing a keyword and
-`-x WORD` drops them; both can be repeated.
+`-x WORD` drops them; both can be repeated. Several `-f` words keep a result
+that has any one of them, and both also match the source's name (`-f fitgirl`
+keeps FitGirl rows).
 
 ### Anime and manga sources
 
@@ -482,7 +488,7 @@ as Anime + Manga, and merges the results.
 
 1. Choose **Search across providers** on the main menu.
 2. At the search prompt press **Ctrl+F** and open **Providers**: **c** clears the
-   selection, **Space** toggles providers (say **Anime** and **Manga · General**),
+   selection, **a** selects all, **Space** toggles providers (say **Anime** and **Manga · General**),
    **w** confirms. Add **Manga · Madokami** if you have its login.
 3. Optionally set **All providers: include/exclude name phrases**, or open
    **Provider engines and presets** to configure each source. Every provider
@@ -602,10 +608,10 @@ torrent** goes to What's Next.
 
 | Section | Rows |
 |---|---|
-| Torrent & files | Browse torrent files…; Torrent info (when the source has a page) |
+| Torrent & files | Browse torrent files…; Torrent info (results from Nyaa, The Pirate Bay and YTS) |
 | Subtitles | Subtitles: auto-detect from torrent (or your chosen source); Search & download subtitles |
 | Stream to VLC | Stream with webtorrent; Stream with peerflix (video providers) |
-| Download | Open in your torrent client (recommended, and the only one that seeds); Send to qBittorrent WebUI (when configured); Download with aria2c, webtorrent or peerflix |
+| Download | Open in qBittorrent, or whichever client the app finds (recommended, and the only one that seeds); Send to qBittorrent WebUI (when configured); Download with aria2c, webtorrent or peerflix |
 | Other | Copy magnet link; Open torrent page (when available) |
 | Settings | Save to: folder; Quiet mode: ON/OFF; Downloads run: in this screen/in background; Unpack page archives |
 
@@ -615,8 +621,9 @@ selection).
 - **Open in client** hands the magnet to your system's default torrent client
   (qBittorrent, Transmission…). With files picked, untick the rest in its dialog.
 - **aria2c** is the fastest terminal download: it resumes and downloads only
-  the files you picked. **webtorrent** and **peerflix** are slower; they ignore
-  file picks and download the whole torrent, and the menu warns you.
+  the files you picked. **webtorrent** and **peerflix** are slower: webtorrent
+  tries your picks one file at a time but may still download the whole
+  torrent, peerflix always downloads all of it, and the menu warns you.
 - **Quiet mode** replaces the full-screen progress of aria2c, webtorrent and
   peerflix with a single spinner, and is saved. Episode info, VLC key hints and
   Ctrl+C still work.
@@ -625,8 +632,9 @@ selection).
   acknowledge it.
 - **Downloads run: in background** (saved, **on** by default) lets
   downloads keep going while you search: aria2c torrents, single and batch,
-  and direct downloads from Madokami, Libgen and F-Droid. They run two at a
-  time, and the screen confirms with Continue, Back (to the download options,
+  and direct downloads from Madokami, Libgen and F-Droid. Two torrents and two
+  direct downloads run at a time, the rest wait in the queue, and the screen
+  confirms with Continue, Back (to the download options,
   or to the results for a direct download) or Open Downloads. The status line
   (Simple: the header) counts them, `↓ 2 running · 1 queued · 3.1 MB/s` (with
   one running, its percentage too), and reads
@@ -676,8 +684,11 @@ by aria2c and copying.
 For **Open all in your client**, a partial handoff adds **Retry the N that
 failed**, which opens only those again (or **Continue with the N left** when
 you stopped partway). The other rows still act on the whole selection, and
-**Done with this selection** goes to What's Next. The aria2c batch returns to
-download options on failure; it has no per-item retry row.
+**Done with this selection** goes to What's Next. With downloads in the
+background, each torrent of an aria2c batch is its own row in Downloads, with
+its own Retry; in this screen, a failed aria2c batch returns to the download
+options, with no per-item retry. **Open all** asks first when more than eight
+torrents are ticked.
 
 ### Choosing files
 
@@ -691,14 +702,15 @@ once found is kept for that torrent.
 Keys: **Space** ticks, **a** all, **i** invert, **c** clear, **v** drops an
 anchor and **Shift+V** toggles the range to the cursor, **w** saves. Reopening
 shows your ticks; saving with nothing ticked clears the selection; **Esc**
-keeps the previous one. Checklists of 500+ files scroll with the action rows
-kept in view.
+keeps the previous one. Long checklists keep the action rows in view while the
+files scroll, when the window has room.
 
 ### Torrent info
 
 **Torrent info**, for results from Nyaa, The Pirate Bay and YTS, fetches details
-from the source page: category, uploader, date, description, comments and the
-full file list.
+from the source: category, uploader, date, seeders and leechers, size, info
+hash, description and the file list (YTS gives genres, the year and a summary
+instead of an uploader and files).
 It also guesses **whether subtitles are embedded** from names and metadata (an
 anime "English-translated" category, a `[Subbed]` tag) and confirms it with
 `ffprobe` when ffmpeg is installed and the video is already downloaded, which
@@ -706,9 +718,10 @@ tells a soft-subbed MKV from a raw release.
 
 ### Direct downloads
 
-Libgen, Madokami, F-Droid and Online-Fix `.torrent` files download straight to
-your download folder with a progress bar; **Esc** leaves the wait before one
-starts. A file arrives under its final name only when complete, never
+Libgen, Madokami and F-Droid files download straight to your download folder:
+in **Downloads** when downloads run in the background, or here with a progress
+bar; **Esc** leaves the wait before one starts. An Online-Fix `.torrent` is
+saved there too, then opened in your torrent client. A file arrives under its final name only when complete, never
 replaces an existing file (a taken name becomes `Name (1).ext`), and
 server-provided names are made safe.
 
@@ -724,7 +737,7 @@ server-provided names are made safe.
 
 **Download folder** on the main menu, or **Save to** in the download menu,
 sets where aria2c, webtorrent and peerflix downloads, subtitles and direct
-downloads go: the default (`downloads` in the app's [data folder](#your-data)),
+downloads go: the default (a `downloads` folder; [Your data](#your-data) says where),
 `~/Downloads`, or a path you type (created if missing). If the folder can't be used when a download starts (a disconnected
 drive, say), the app says why and lets you choose another, keeping your torrent
 and files. Streams and client handoffs use their own paths.
@@ -738,7 +751,9 @@ deleted once the pages are in place. It covers Madokami files and torrents
 downloaded in the app, not a client you hand a magnet to, nor files already in
 the folder. Other archives (games, software, documents) are left alone. ZIP and
 CBZ always work; RAR and 7z need the `tar` built into Windows 10/11 and macOS,
-7-Zip or UnRAR, otherwise they stay packed with a note saying why.
+7-Zip or UnRAR, otherwise they stay packed; Madokami files and comic archives
+(`.cbz`, `.cbr`, `.cb7`) get a note saying why. Settings backups leave this
+setting out.
 
 ### qBittorrent WebUI
 
@@ -763,12 +778,15 @@ batch menus then offer **Send to qBittorrent WebUI**:
 ### Stream to VLC
 
 **Stream with webtorrent** (the default) or **peerflix** (try it when
-webtorrent stalls). Both need VLC.
+webtorrent stalls). Both play in VLC; without it, the stream opens in your
+default player, without the subtitles the app attaches.
 
 - peerflix serves the stream to this computer only. webtorrent's own server
   cannot be told so: it listens on every network the computer is on, so
   others on your network could reach the file while it streams if your
-  firewall lets them. On a shared network, prefer peerflix.
+  firewall lets them. On a shared network, prefer peerflix. webtorrent serves
+  on port 8080 and peerflix on 8888, or on a free port the system picks when
+  that one is taken.
 
 - Each stream opens its own VLC window, on Windows even when VLC allows only
   one instance. Close it and press **v** to reopen it without losing progress.
@@ -792,15 +810,15 @@ jump to the next and previous episode. Single-file movies just play.
 
 The **Subtitles** row chooses how VLC gets them:
 
-- **auto-detect from torrent** (default): finds `.srt`, `.ass`, `.ssa`, `.vtt`
-  and `.sub` files for each video (same name, a language tag like `.en.srt`, or
+- **auto-detect from torrent** (default): finds `.srt`, `.ass`, `.ssa`, `.vtt`,
+  `.sub` and `.idx` files for each video (same name, a language tag like `.en.srt`, or
   a `Subs/` folder with episode-numbered files like `01.ass`). Those for the
   episodes you stream download with aria2c in one batch before playback, so
   changing episode never waits; later streams fetch only missing ones. English
   is the main track when available.
-- **external file**: a recent `.srt` or `.ass` from your download folder, or a
-  path you type, attached to every episode in the session.
-- **off**.
+- **external file**: one of the 15 newest subtitle files in your download
+  folder, or a path you type, attached to every episode in the session.
+- **No subtitles** (the row then says *disabled*).
 
 ### Subtitle download
 
@@ -859,8 +877,8 @@ file. A normal export holds provider choices, profiles, the download folder,
 stream preferences and where aria2c downloads run; history is optional. Credentials, bookmarks, stats and
 machine-specific launcher and update state are left out. Appearance, font and
 language choices travel; the Windows Terminal profile's look and "open from
-other tabs" stay with each computer. Exports always use a new file name,
-never overwriting one.
+other tabs" stay with each computer. An export refuses a file name that
+already exists; it never overwrites one.
 
 Import checks the file and previews it before **Apply import**:
 
@@ -884,8 +902,8 @@ its own colours; **Space** previews colours only (other rows ignore it), and **E
 - **Athanor** (the default) frames each screen like a roguelike scriptorium: a
   double-line frame whose top edge names the screen (`torrent-finder » Movies &
   Series › dune`), a message line above saying what just happened, and a status
-  line below (searches, picks, bookmarks, keys pressed, the date, the VPN check
-  and the version). Colourways: **Citrinitas** (default, lamplight amber),
+  line below (downloads under way, searches, picks, bookmarks, the date, the
+  VPN check and the version). Colourways: **Citrinitas** (default, lamplight amber),
   **Rubedo**, **Albedo**, **Viriditas**, **Nigredo**.
 - **Simple** is the quiet look: one header line naming the screen with what it
   is about on the right, thin rules, no boxes or emoji; what just happened shows
@@ -921,9 +939,10 @@ not apps, so:
   the text (Windows Terminal 1.24 or later; older ones get colours and font
   only) and the design's **font** and **text size**: five bundled pixel fonts
   for Athanor, such as IBM VGA 8x16 and XGA 12x20 (whole-number sizes keep them
-  sharp), or Cascadia, Consolas or Lucida Console for Simple. The profile
-  appears at once and follows later choices, open tabs included, without a
-  restart. Athanor's profile has a **full look** (page, painting, pixel font) or
+  sharp), or Cascadia, Consolas or Lucida Console for Simple. With Windows
+  Terminal running, the profile appears at once and follows later choices,
+  open tabs included, without a restart; otherwise it appears when Windows
+  Terminal next starts. Athanor's profile has a **full look** (page, painting, pixel font) or
   a **plain look** (Windows Terminal's own page and font). Removing the profile
   deletes its folder; the fonts stay installed.
 - **Painting side** puts a plate on the right (the default, like the plate
@@ -1006,10 +1025,11 @@ main menu's header says **VPN** or **IP visible**.
 ### Terminals that can't draw the interface
 
 On Windows 10's legacy console (or with `TERM=dumb`) the interface would come out
-garbled. The app detects this and prints fixes to copy: best, install
-[Windows Terminal](https://aka.ms/terminal) (`winget install -e --id
-Microsoft.WindowsTerminal`); otherwise, a `reg add` command that turns on ANSI
-colours in the console.
+garbled. The app detects this. On the legacy console it prints fixes to copy:
+best, install [Windows Terminal](https://aka.ms/terminal) (`winget install -e
+--id Microsoft.WindowsTerminal`); otherwise, a `reg add` command that turns on
+ANSI colours in the console. With `TERM=dumb` it asks you to use a regular
+terminal.
 
 ## Credentials
 
@@ -1103,25 +1123,30 @@ in the folder above on macOS and Linux.
   emptied by clearing, wins. An unreadable credential file produces a warning
   and blocks saving rather than overwriting it. Credentials in environment
   variables must be set on each machine.
-- **`apibay_cache.json`**, in the same folder, holds up to 128 recent APIBay
-  results (public listing data). Deleting it only forgets those; settings and
+- **`apibay_cache.json`**, in the same folder, holds the results of up to 128
+  recent APIBay searches (public listing data), reused when APIBay answers a
+  repeat search with nothing. Deleting it only forgets those; settings and
   history are untouched.
-- **`update.log`** holds the output of the last in-app update.
+- **`update.log`** holds the output of the last in-app update, and
+  **`aria2-background.log`** (with aria2's DHT files) belongs to background
+  downloads.
 
 ## Updating
 
 The app checks for a new version at startup (at most once a day, silently on
-failure): against PyPI for pip and pipx installs, `origin` for a git clone and
-the latest Release for a standalone binary. When there is one, it shows a
-yellow notice. Press **U** on the main menu, choose
+failure): against PyPI for pip and pipx installs and standalone binaries, and
+against the branch a git clone tracks. When there is one, the header says so
+(Athanor also announces it on the message line; Simple shows a yellow notice).
+Press **U** on the main menu, choose
 **Install update** there, or **Tab → Install update** at a search prompt:
 
 - **pip or pipx**: runs `pip install -U torrent-finder-cli` for the app's own
-  Python, then `pipx upgrade torrent-finder-cli` so pipx's records stay right
-  (pipx does it all when it installed the app from a file, URL or git). A failed
-  install is reported as a failure.
+  Python; for a pipx install, `pipx upgrade torrent-finder-cli` follows so
+  pipx's records stay right (pipx does it all when it installed the app from a
+  file, URL or git). A failed install is reported as a failure.
 - **Standalone binary**: opens the Releases page so you can download the new file.
-- **Source clone**: runs `git pull`.
+- **Source clone**: runs `git pull --ff-only`; a clone with local commits must
+  be updated by hand.
 
 The update runs in the same window. Its screen shows each step (preparing,
 downloading, installing, finishing), a bar with the download percentage and
