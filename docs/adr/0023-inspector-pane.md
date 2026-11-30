@@ -2,7 +2,10 @@
 
 Status: accepted (2026-10-05). Extends ADR-0020's layout rules; applies to both
 designs of ADR-0022. Extended by [ADR-0025](0025-tall-windows.md): tall windows
-without room for the pane show its details below the list.
+without room for the pane show its details below the list. Superseded in part
+by [ADR-0032](0032-work-blocks.md): the pane shows from 120 columns, 40 to 56
+cells wide (30% of the window), right beside the list; `theme.inspector_width`
+is gone.
 
 ## Context
 

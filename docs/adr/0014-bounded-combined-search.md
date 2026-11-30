@@ -1,6 +1,12 @@
 # Bounded combined search with partial results and progress
 
 Status: Accepted; supersedes the scheduling and wait behavior in ADR-0013.
+Its scheduling is superseded by
+[ADR-0017](0017-resumable-search-and-title-identification.md): one
+`SearchSession` with six workers interleaves every provider/query group,
+instead of a coordinator per provider running its titles in turn. The
+30-second wait, the 12-second engine budget and the 3/6-second request caps
+stand.
 
 ## Context
 

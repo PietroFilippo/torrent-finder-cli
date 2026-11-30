@@ -16,7 +16,8 @@ They are licensed under the Creative Commons Attribution-ShareAlike 4.0
 International licence, whose text is in `LICENSE.TXT`
 (<https://creativecommons.org/licenses/by-sa/4.0/>).
 
-The Windows Terminal profile (Settings › Appearance › Windows Terminal) installs
-them for the current user, and Settings › Appearance › Font picks the one it
-uses. The Simple design's fonts (Cascadia Mono and Code, Consolas, Lucida
+They are used only on Windows: the Windows Terminal profile (Settings ›
+Appearance › Windows Terminal) installs them for the current user, and
+Settings › Appearance › Font picks the one it uses. Removing the profile
+leaves the fonts installed. The Simple design's fonts (Cascadia Mono and Code, Consolas, Lucida
 Console) come with Windows and Windows Terminal; none is bundled.

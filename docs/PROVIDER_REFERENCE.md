@@ -3,7 +3,10 @@
 This document describes **each provider as tested in v0.7.0**: its sources,
 default settings, observed results, useful search patterns, limitations and
 recommended changes. Dated **Status** notes under each provider record the
-changes released since, in v0.8.0 and v0.8.1 (v0.9.0 changed no sources).
+changes released since: v0.8.0 and v0.8.1 per provider, and v0.10.1 (Knaben
+On), v0.10.2 and v0.11.0 (Madokami in General Manga) and v0.12.1 (titles as
+releases spell them) [below](#changes-since-v081). v0.9.0 and v0.12.0 changed
+no sources.
 Tables show the defaults that were tested; a note follows where a default has
 changed. It is a dated evidence-based reference, not a promise of permanent
 source availability. The [full audit](audits/2026-10-03/README.md) contains the
@@ -18,8 +21,11 @@ same engine; those are not independent catalogs.
 
 - **On:** searched normally. **Auto:** fallback when the active primary engines
   return no raw rows (Books and Mobile also when no raw row matches the title;
-  see their Status notes). **Off:** available but disabled by default. Required
-  presets can affect which engines run for a particular search.
+  see their Status notes). **Off:** available but disabled by default. Since
+  v0.10.1 the only engine Auto by default is Mobile's APIBay; Knaben is On
+  everywhere and can still be set to Auto. Required or preferred presets, and a
+  preset word typed after the title, can add engines to a search, even engines
+  saved Off.
 - Each provider received 32 queries: 24 titles/products/artists, seven variants
   and one synthetic negative. Counts below use the **31 nonnegative queries**;
   multiple queries can refer to one work.
@@ -43,6 +49,38 @@ and candidate-source probes. Of 1,056 initial matrix cells, 812 were live, 40
 reused an identical shared-source query and 204 stayed unknown after source
 failures. The audit's deterministic suite passed 409 tests; offline evidence
 reproduction and private-file preservation were verified.
+
+## Changes since v0.8.1
+
+These apply across providers; the dated Status lines under each provider point
+here.
+
+- **v0.10.1 (2026-10-13): Knaben On by default** for Movies & Series, General
+  Games, Anime, General Manga and Books, beside the other engines (Desktop and
+  Mobile had it since v0.8.0). Saved choices are migrated once: a saved Knaben
+  Auto there was almost always the old default, so it turns On; an Auto chosen
+  afterwards is kept. The raw-row and score-3 Auto rules described below apply
+  only when Knaben is set back to Auto.
+- **v0.10.2: Madokami in General Manga.** With a Madokami login saved, General
+  Manga also searches the Madokami library (direct downloads); without one the
+  engine is left out quietly and the empty-search advice says how to add it. A
+  row both manga providers find is listed under Madokami. Empty searches also
+  name the sources left out: General Manga's Nyaa (Raw) and Nyaa
+  (Non-English), Mobile's F-Droid, and each dedicated provider's General or
+  Desktop search (shown on the results screen since v0.11.0). Since v0.11.0 a
+  seed minimum no longer removes rows without a swarm (Madokami, FitGirl,
+  Online-Fix), and Madokami results are not reused after a login change.
+- **v0.12.1 (2026-11-29): titles as releases spell them**
+  ([ADR-0033](adr/0033-other-spellings-retry.md)). When the sources answer but
+  no row matches, one round, in every provider, also searches the title without
+  a catalog's year or kind (`(1991)`, `[1991]`, a bare past year,
+  `(1997 TV series)`, `(manga)`; a year still to come stays) and in plain
+  letters (macrons and romanized circumflexes as long vowels, other accents
+  dropped, curly quotes straight, full-width as ASCII), then in digits and with
+  short vowels, then under AniList's names. Release tags and a typed preset word
+  stay on the search; AniList is asked for the plain title alone. At most four
+  names per title and three catalog lookups. A qualifier that still finds some
+  matching releases (`Berserk (TV)`) is not retried.
 
 ## Overview
 
@@ -112,8 +150,12 @@ this sample alone.
 - PT-BR releases are usually named with the Portuguese title ("Procurando
   Nemo"). Searching that, or adding it through Identify title, stays the way to
   find them.
-- The raw-row Auto rule stays for Movies: in the audit, the primary engines'
-  rows already matched whenever they existed.
+- The raw-row Auto rule stays for Movies when Knaben is set to Auto: in the
+  audit, the primary engines' rows already matched whenever they existed.
+
+**Status (2026-10-13, v0.10.1): Knaben On.** Knaben now searches beside the other
+engines by default; a saved Auto from before turned On once, and Auto chosen
+later is kept. See [Changes since v0.8.1](#changes-since-v081).
 
 ## General Games
 
@@ -148,6 +190,10 @@ this is not a normal interactive performance estimate.
 **Decision:** fix Online-Fix once at the shared-source level. Prefer reviewed
 canonical names to adding source/platform words to the title. Additional general
 game indexes are not a demonstrated priority.
+
+**Status (2026-10-13, v0.10.1): Knaben On.** Knaben now searches beside the other
+engines by default; a saved Auto from before turned On once, and Auto chosen
+later is kept. See [Changes since v0.8.1](#changes-since-v081).
 
 **Status (2026-10-04): the dedicated engines search the title; FitGirl shares requests.**
 - FitGirl and Online-Fix drop source and platform words (`fitgirl`, `repack`,
@@ -454,6 +500,10 @@ no reason for a blanket expansion or a change of Anime's primary engine.
   Knaben's TV category includes it. A release both find is now listed under
   Anime; before, it showed as Movies & Series.
 
+**Status (2026-10-13, v0.10.1): Knaben On.** Knaben now searches beside the other
+engines by default; a saved Auto from before turned On once, and Auto chosen
+later is kept. See [Changes since v0.8.1](#changes-since-v081).
+
 ## General Manga
 
 **Scope:** manga listings across translated, raw and non-English source views.
@@ -537,7 +587,17 @@ currently supported by a measured unique target.
     too, and `Shingeki no Kyoujin` on Madokami returns 100.
   - Still empty: `Shumatsu no Valkyrie` as manga, because AniList's manga
     search doesn't list that spelling, and `Shojo Shumatsu Ryoko`, whose every
-    word may hide a long vowel.
+    word may hide a long vowel. Since v0.12.1, `Shōjo Shūmatsu Ryokō` typed
+    with macrons finds releases; the short ASCII spelling still can't be
+    lengthened.
+
+**Status (2026-10-13, v0.10.1): Knaben On.** Knaben now searches beside the other
+engines by default; a saved Auto from before turned On once, and Auto chosen
+later is kept. See [Changes since v0.8.1](#changes-since-v081).
+
+**Status (2026-11-04, v0.10.2): Madokami engine.** With a Madokami login saved,
+General Manga also searches Madokami (On); a row both manga providers find is
+listed under Madokami. See [Changes since v0.8.1](#changes-since-v081).
 
 ## Madokami
 
@@ -594,7 +654,8 @@ broken source or automatically expand to unrelated catalogs.
   `One Piece/One Piece [Viz]/`, `Naki no Ryuu [Raws]/`); a later single file
   joins that folder when it exists. The optional "Unpack page archives"
   setting turns each chapter or volume archive into a folder of pages; RAR
-  chapters such as `Naki no Ryuu Chapter 1.rar` open with Windows' own tar.
+  chapters such as `Naki no Ryuu Chapter 1.rar` open with the system's tar
+  (Windows 10/11, macOS), or with 7-Zip or unrar when installed.
 
 ## Books
 
@@ -643,10 +704,15 @@ approximate matches and useful editions while improving ranking.
 - Replaying the audit's rows: Austen's original editions now lead "Pride and
   Prejudice", ahead of "Variation" spin-offs. For "Tomorrow and Tomorrow and
   Tomorrow", Libgen's 16 rows score 0 and Apibay was empty, so Knaben runs, and
-  its first row is Zevin's novel.
+  its first row is Zevin's novel. (Since v0.10.1 Knaben is On by default and
+  always runs; this rule applies when it is set to Auto.)
 - Known limits: same-title different books ("The Name of the Rosé") and works
   named after the original can tie with it. Other providers except Mobile
   keep the raw-row Auto rule.
+
+**Status (2026-10-13, v0.10.1): Knaben On.** Knaben now searches beside the other
+engines by default; a saved Auto from before turned On once, and Auto chosen
+later is kept. See [Changes since v0.8.1](#changes-since-v081).
 
 **Status (2026-10-04): author-aware ranking (P13).**
 - When the requested work's author is known, an exact title by that author
@@ -674,7 +740,8 @@ incremental value does not justify prioritizing a general integration.
 
 **APIBay:** its 224 initial cells generated 1,292 HTTP observations through
 requests/retries/fallbacks. This supported testing source order in Software,
-Mobile and Manga (done for Desktop and Mobile in v0.8.0), not removing the engine. Audit latency includes deliberate
+Mobile and Manga (done for Desktop and Mobile in v0.8.0, and Knaben On beside it
+for Manga in v0.10.1), not removing the engine. Audit latency includes deliberate
 pacing and must not be sold as normal UI performance.
 
 **SolidTorrents:** across its 192 initial provider cells, 12 returned results,
@@ -725,8 +792,7 @@ found and fixed these:
   (`Android Studio … Windows`, `[Android + iOS]`).
 - Author matching accepts either name order and ignores "Jr.".
 
-The audit's suggested order, and where it stands after v0.8.1 (unchanged in
-v0.9.0):
+The audit's suggested order, and where it stands after v0.12.1:
 
 1. **Done:** Online-Fix error/result parsing and shared pacing; clearer blocked
    access/rate-limit diagnostics, with bounded retries and partial results.
@@ -734,8 +800,9 @@ v0.9.0):
    known-title discovery is partly done (query cleanup, a one-word suggestion);
    automatic shorter-title and deeper searches remain open.
 3. **Done:** Knaben v2 migration.
-4. **Done for Desktop and Mobile:** Knaben-first and the optional F-Droid
-   engine. A Knaben-first trial for Manga remains open.
+4. **Done:** Knaben On beside the other engines for every public-tracker
+   provider (Desktop and Mobile in v0.8.0, the rest in v0.10.1), and the
+   optional F-Droid engine.
 5. **Lower priority:** Gutenberg if a direct classics route is desired. Defer
    general Internet Archive and broad indexer additions without unique evidence.
 

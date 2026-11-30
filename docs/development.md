@@ -13,17 +13,28 @@ the code, and [the ADRs](adr/) for decisions with history.
 ## Tests
 
 The suite is headless and never touches public network services or your real
-settings (`tests/isolation.py` redirects saved data to a temporary folder; when
-aria2c is installed, one test downloads from a local HTTP server):
+settings (`tests/isolation.py` redirects saved data to a temporary folder; the
+qBittorrent tests talk to a local HTTP server, and when aria2c is installed one
+test downloads from one). Run it from the repository root, since some tests
+import `scripts`; pytest is not a dependency (`pip install pytest`):
 
 ```bash
 python -m unittest discover -s tests
 python -m pytest
 ```
 
-The release workflow runs unittest on Linux with the newest versions of the
-unpinned dependencies, so run both runners locally; before a release, also try
-the newest Rich.
+The release workflow, the only CI, runs on tag pushes and manual runs. It runs
+unittest on Linux under Python 3.10 and the newest Python, with the newest
+versions of the unpinned dependencies. Keep code 3.10-compatible, run both
+runners locally, and before a release also try the newest Rich and Python 3.10.
+
+Every `tests/test_*.py` imports `isolation` first (`conftest.py` covers pytest
+only). It starts each test from one baseline: the Simple design, English, no
+terminal variables such as `NO_COLOR` or `TERM`, and downloads that hold the
+screen. `isolate_store` gives a test its own settings file;
+`tests/fake_downloads.py` has a fake background download manager. The
+`tests/capture_*.py` and `tests/credentials_i18n_snapshots.py` scripts are
+manual snapshot tools, not tests.
 
 ## Live source checks
 
@@ -68,7 +79,10 @@ saved evidence.
   to `dist/update-preview/index.html`. Both use the real renderer and change
   nothing.
 - `python scripts/build_paintings.py` rebuilds the Athanor paintings from
-  Wikimedia Commons (needs Pillow and the network).
+  Wikimedia Commons (needs Pillow and the network). It also rewrites
+  `catalog.json` and `CREDITS.md` in `torrent_finder/assets/paintings/`, so
+  edit the script's catalogue, not those files; `--credits` rewrites only the
+  credits.
 
 ## Translating
 
@@ -86,9 +100,12 @@ def footer(count, name):
         t("Saved {name}", name=name),                 # named placeholders only
         tn("{n} result", "{n} results", count),
         t("Off", ctx="engine mode"),                  # one English word, two meanings
-        t("Age", ctx="column"),  # i18n: budget=5
+        t("Age", ctx="column"),  # i18n: budget=5     (illustrative: a width limit)
     ])
 ```
+
+No message carries a width budget yet, so keep column headers and badges at
+least as short as the English.
 
 Never call `t()` at import time (module level, class body, default values):
 the check fails. Comparisons and saved values keep English or a key.
@@ -102,10 +119,10 @@ Converting a module:
    literal in it fails the tests.
 3. `python scripts/i18n.py todo pt-BR --files torrent_finder/ui/x.py` lists
    the new messages with the code around them, any width budget, the glossary
-   terms they contain and a JSON skeleton. Translate into
-   `torrent_finder/assets/locales/pt-BR/ui-x.json` (one file per module, so
-   parallel work never edits the same file; shared words in `common.json`),
-   following [the style guide](i18n/pt-BR.md).
+   terms they contain and a JSON skeleton. Translate into a `.json` file in
+   `torrent_finder/assets/locales/pt-BR/`: every file there is merged, so a new
+   file for a piece of work avoids edit conflicts; shared words go in
+   `common.json`. Follow [the style guide](i18n/pt-BR.md).
 4. `python scripts/i18n.py check pt-BR` must say "No problems"; so must the
    tests, which run the same checks. `python scripts/i18n.py stats` counts
    messages and translations per module.
@@ -117,9 +134,12 @@ needs room for longer text.
 
 Adding a language: add its code and its own name to `i18n.LANGUAGES`
 (`"es": "Español"`), create `torrent_finder/assets/locales/<code>/`, write
-`docs/i18n/<code>.md` and `<code>.glossary.json`, and give `i18n._plural` its
-plural rule if "one for 1, other otherwise" does not fit. `check` then
-reports every message the language lacks.
+`docs/i18n/<code>.md` and `<code>.glossary.json` (a missing glossary is read
+as empty), and give `i18n._plural` its plural rule if "one for 1, other
+otherwise" does not fit. Add its spellings to `i18n._ALIASES` and its own words
+to `i18n.OWN_WORDS`; yes/no prompts accept a language's own letters only where
+the code lists them (Portuguese S/sim in `ui/prompts.py` and
+`ui/credentials.py`). `check` then reports every message the language lacks.
 
 ## Releasing
 
