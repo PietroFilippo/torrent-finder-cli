@@ -65,7 +65,7 @@ jobs:
 
   pypi:
     # Tag pushes only — the real release.
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -82,7 +82,7 @@ jobs:
     # and attach it to the GitHub Release. The collect-all / copy-metadata flags
     # are what make subliminal's entry-point subtitle providers work when frozen;
     # collect-data torrent_finder brings the package's assets (the paintings).
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     permissions:
       contents: write          # upload assets to the Release
