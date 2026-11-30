@@ -262,7 +262,7 @@ def _start_vlc_hotkey_thread(
     player: _StreamPlayer,
     advance_event: threading.Event | None = None,
     back_event: threading.Event | None = None,
-) -> threading.Event:
+) -> "_KeyListener":
     """Listen for 'v' (reopen VLC), 'n' (next episode), and 'b' (previous episode).
 
     'v' reopens this episode's own VLC window when the user closed it; it never
@@ -307,7 +307,8 @@ def _read_stream_keys(stop: threading.Event, handle) -> None:
     Windows reads the console; macOS and Linux put the terminal in cbreak mode
     (keys arrive at once, Ctrl+C still interrupts) and restore it on the way
     out. Arrow and function keys are skipped whole: Down is ESC [ B, which
-    must not count as b. Without a terminal (piped input) nothing is read.
+    must not count as b (see :func:`_typed_letters`). Without a terminal (piped
+    input) nothing is read.
     """
     if platform.system() == "Windows":
         import msvcrt
@@ -336,12 +337,42 @@ def _read_stream_keys(stop: threading.Event, handle) -> None:
             data = os.read(fd, 64)
             if not data:
                 return  # the terminal went away
-            if data.startswith(b"\x1b"):
-                continue  # an escape sequence arrives in one read
-            for key in data.decode("utf-8", "ignore").lower():
+            for key in _typed_letters(data.decode("utf-8", "ignore")):
                 handle(key)
+    except OSError:
+        return  # the terminal hung up
     finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        try:
+            termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        except (OSError, termios.error):
+            pass  # a terminal that is gone has no mode to restore
+
+
+def _typed_letters(data: str) -> str:
+    """The keys in one terminal read, lowercased, without escape sequences.
+
+    A read can hold a letter and an arrow key together (``v`` then Down is
+    ``v ESC [ B``); the sequence's own letters (the ``B``) are not keys. CSI
+    sequences run to their final byte; SS3 (``ESC O x``) is three characters
+    and Alt+key two.
+    """
+    letters, i = [], 0
+    while i < len(data):
+        if data[i] != "\x1b":
+            letters.append(data[i].lower())
+            i += 1
+            continue
+        i += 1
+        if data[i:i + 1] == "[":
+            i += 1
+            while i < len(data) and not "\x40" <= data[i] <= "\x7e":
+                i += 1
+            i += 1  # the final byte
+        elif data[i:i + 1] == "O":
+            i += 2
+        else:
+            i += 1  # Alt+key, or a lone Esc
+    return "".join(letters)
 
 
 # Streams send the backend's error output here instead of discarding it, so a
