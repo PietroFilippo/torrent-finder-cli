@@ -627,8 +627,9 @@ before its contents). Search runs in `search_session.py`, `search_control.py`
 rows are `search_result.py`; `search_profiles.py` holds named profiles. Source
 clients: `knaben.py`, `apibay_cache.py`, `nyaa.py` (catalog supplement),
 `fitgirl.py`, `online_fix.py`, `rutracker.py`, `torznab.py` (the user's
-Jackett/Prowlarr, which Software › RuTracker searches through instead of the
-Cloudflare-blocked site; [ADR-0035](docs/adr/0035-rutracker-through-jackett-or-prowlarr.md)),
+Jackett/Prowlarr, which the RuTracker provider searches through instead of
+the Cloudflare-blocked site, and which providers with `torznab_categories` add
+as an engine for their own Torznab categories; [ADR-0035](docs/adr/0035-rutracker-through-jackett-or-prowlarr.md)),
 `madokami.py`, `libgen.py`
 (mirror failover, keyed download link, chunked download), `fdroid.py`.
 Filtering and ranking: `filters.py`, `language_tags.py`, `name_rules.py`,

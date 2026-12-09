@@ -71,9 +71,11 @@ open the download menu.
 
 ### Searching
 
-- **Eleven providers**: Movies & Series, Anime, Books, and three groups:
-  **Games** (General, Online-Fix, FitGirl), **Software** (Desktop, Mobile for
-  Android, RuTracker) and **Manga** (General, Madokami). See the
+- **Eleven providers**: Movies & Series, Anime, Books, RuTracker (a general
+  tracker, searched through your own Jackett or Prowlarr, which can also add it
+  to every category), and three groups: **Games** (General, Online-Fix,
+  FitGirl), **Software** (Desktop, Mobile for Android) and **Manga** (General,
+  Madokami). See the
   [provider table](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/guide.md#providers-and-sources).
 - **Several engines per provider**, searched in parallel and merged without
   duplicates. Each engine is **On** or **Off**; Knaben (and Mobile's APIBay)
