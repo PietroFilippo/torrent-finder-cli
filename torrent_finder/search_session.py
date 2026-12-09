@@ -15,7 +15,7 @@ import time
 from torrent_finder.filters import apply_filters
 from torrent_finder.i18n import N_, t, tn
 from torrent_finder.search_control import SearchControl, SearchInterrupted
-from torrent_finder.search_diagnostics import ACCESS_STATUSES, Diagnostic, RequestTrace
+from torrent_finder.search_diagnostics import ACCESS_STATUSES, Diagnostic, RequestTrace, main_failure
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_result import SearchResult, normalize_result
 from torrent_finder.result_view import (digit_spelling, release_tag_hits, short_vowel_spelling, title_score,
@@ -243,16 +243,22 @@ class SearchSession:
                     operation = lambda: task.engine.page_fn(task.query, task.page)
                 raw = control.run_engine(provider.slug, task.engine.name, operation, slots)
                 more = getattr(raw, "has_more", None)
-                rows = [SearchResult.from_mapping(dict(normalize_result(r))) for r in raw or []]
-                rows = [r for r in rows if r.info_hash]
+                listed = [SearchResult.from_mapping(dict(normalize_result(r))) for r in raw or []]
+                rows = [r for r in listed if r.info_hash]
                 fetched = datetime.now(timezone.utc).isoformat()
                 for row in rows:
                     row.setdefault("fetched_at", row.get("apibay_cached_at") or fetched)
                 status = "results" if rows else "empty"
                 if trace.failures:
-                    status, message = trace.failures[-1]
+                    status, message = main_failure(trace.failures)
                     if rows:
                         message = t("{message} Received rows are retained; this search may be incomplete.", message=message)
+                elif listed and not rows:
+                    # Every row lacked a usable hash: the source answered in a shape the app no longer reads.
+                    status, message = "error", t("{engine} sent rows the app could not read; its format may have changed.",
+                                                 engine=task.engine.name)
+                elif trace.skipped and not rows:
+                    status, message = "skipped", trace.skipped
             except SearchInterrupted:
                 status = "interrupted" if control.stopped() else "timeout"
                 message = t("Stopped waiting; received results are retained.")
@@ -265,7 +271,8 @@ class SearchSession:
             except requests.Timeout:
                 status, message = "timeout", t("Source request timed out.")
             except Exception:
-                status, message = trace.failures[-1] if trace.failures else ("error", t("Source search failed; try again later."))
+                status, message = (main_failure(trace.failures) if trace.failures
+                                   else ("error", t("Source search failed; try again later.")))
         try:
             kept, removed = provider.filter_with_reasons(rows, self.cli_filters, self.result_filter)
         except Exception:  # only the diagnostic counts depend on it; snapshot() filters the rows

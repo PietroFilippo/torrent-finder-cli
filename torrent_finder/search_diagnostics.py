@@ -15,6 +15,10 @@ _trace = ContextVar("search_diagnostic_trace", default=None)
 class RequestTrace:
     failures: list[tuple[str, str]] = field(default_factory=list)
     requests: int = 0
+    # Error responses already recorded: their HTTPError must not replace the reason.
+    failed_responses: list = field(default_factory=list)
+    # The engine chose not to search this query (see mark_skipped).
+    skipped: str = ""
 
     def __enter__(self):
         self.token = _trace.set(self)
@@ -37,12 +41,15 @@ def challenge(response) -> str:
     code = getattr(response, "status_code", 200)
     try:
         text = response.text if code in (403, 429, 503) else ""
-    except Exception:  # an unreadable body is no evidence either way
-        text = ""
-    if headers.get("cf-mitigated") == "challenge" or (
-            code in (403, 429, 503) and ("Just a moment" in text or "cf-chl" in text)):
+        mitigated, server = headers.get("cf-mitigated"), headers.get("server")
+    except Exception:  # an unreadable answer is no evidence either way
+        text, mitigated, server = "", None, None
+    # Only text counts: a search must never fail on the evidence about it.
+    text = text if isinstance(text, str) else ""
+    server = server.lower() if isinstance(server, str) else ""
+    if mitigated == "challenge" or (code in (403, 429, 503) and ("Just a moment" in text or "cf-chl" in text)):
         return "Cloudflare"  # i18n: ignore — service identity
-    if code in (403, 429, 503) and ("ddos-guard" in (headers.get("server") or "").lower() or "DDoS-Guard" in text):
+    if code in (403, 429, 503) and ("ddos-guard" in server or "DDoS-Guard" in text):
         return "DDoS-Guard"  # i18n: ignore — service identity
     return ""
 
@@ -60,20 +67,46 @@ def forget_failures(mark: int) -> None:
         del trace.failures[mark:]
 
 
+def mark_skipped(reason: str) -> None:
+    """Say the current engine did not search this query on purpose (a tag F-Droid
+    can't use, a blank query), and *reason* why: the attempt reads "skipped", not
+    "empty". Reused shared rows also send no request, so a request count can't
+    tell the two apart. Rows returned anyway, or a failure, still win."""
+    trace = _trace.get()
+    if trace is not None:
+        trace.skipped = reason
+
+
+# Errors that stop a request before it is sent; requests also makes them ValueErrors.
+_UNSENT = (requests.exceptions.InvalidURL, requests.exceptions.MissingSchema,
+           requests.exceptions.InvalidSchema, requests.exceptions.InvalidHeader)
+
+
 def record_failure(error=None, *, message=""):
     trace = _trace.get()
     if trace is None:
         return
     if type(error).__name__ == "SearchInterrupted":
         return  # search_request already recorded the reason before unwinding
+    if isinstance(error, requests.HTTPError) and any(
+            response is error.response for response in trace.failed_responses):
+        return  # observe_response named this response already (a browser check, HTTP 503)
     # Never expose exception URLs, request bodies, headers, or credentials.
     if isinstance(error, requests.Timeout):
         failure = ("timeout", t("Request timed out; this does not establish source availability."))
+    elif isinstance(error, ValueError) and not isinstance(error, _UNSENT):
+        # Before RequestException: requests.JSONDecodeError is both, and it is an answer.
+        failure = ("error", message or t("The source returned an unreadable response."))
     elif isinstance(error, requests.RequestException):
         failure = ("error", t("Network or HTTP request failed."))
     else:
         failure = ("error", message or t("The source returned an unreadable response."))
     trace.failures.append(failure)
+
+
+def main_failure(failures):
+    """The failure that names an attempt: a browser check explains the rest, else the latest."""
+    return next((failure for failure in failures if failure[0] == "blocked"), failures[-1])
 
 
 def record_interruption(timed_out):
@@ -83,12 +116,33 @@ def record_interruption(timed_out):
                               ("interrupted", t("Stopped waiting; received rows are retained.")))
 
 
+def _site(response) -> str:
+    """The host a response came from ("rutracker.org"), or ""."""
+    from urllib.parse import urlsplit
+    for url in (getattr(response, "url", None), getattr(getattr(response, "request", None), "url", None)):
+        if isinstance(url, str) and url:
+            host = urlsplit(url).hostname or ""
+            return host[4:] if host.startswith("www.") else host
+    return ""
+
+
 def observe_response(response):
     trace = _trace.get()
-    if trace is not None:
-        code = getattr(response, "status_code", 200)
-        if isinstance(code, int) and code >= 400:
-            trace.failures.append(("error", t("Source returned HTTP {code}.", code=code)))
+    if trace is None:
+        return
+    code = getattr(response, "status_code", 200)
+    if not isinstance(code, int) or code < 400:
+        return
+    check = challenge(response)
+    if check:
+        # A "blocked" notice has no provider prefix (ACCESS_STATUSES), so it names the site.
+        site = _site(response)
+        failure = ("blocked", t("{host} showed {check}'s browser check, which the app can't pass.", host=site, check=check)
+                   if site else t("The source showed {check}'s browser check, which the app can't pass.", check=check))
+    else:
+        failure = ("error", t("Source returned HTTP {code}.", code=code))
+    trace.failures.append(failure)
+    trace.failed_responses.append(response)
 
 
 def observe_request():

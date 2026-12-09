@@ -31,16 +31,22 @@ _INFO_HASH = re.compile(r"[0-9a-fA-F]{40}\Z")
 
 
 def search(query: str, categories: Iterable[int], *, page: int = 1) -> list[SearchResult]:
-    """Return safety-filtered, hash-bearing rows for a provider-scoped query."""
+    """Return safety-filtered, hash-bearing rows for a provider-scoped query.
+
+    A blank query or no usable category sends no request and reads as not
+    searched (search_diagnostics.mark_skipped), not as an empty answer."""
+    from torrent_finder.search_diagnostics import mark_skipped
     normalized_query = " ".join(query.split())
     if not normalized_query:
+        mark_skipped(t("Not searched: the query is blank."))
         return []
 
     try:
         category_ids = [int(category) for category in categories]
     except (TypeError, ValueError):
-        return []
+        category_ids = []
     if not category_ids:
+        mark_skipped(t("Not searched: Knaben has no category for this search."))
         return []
     params = {
         "q": normalized_query,
