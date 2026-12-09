@@ -55,9 +55,20 @@ class DownloadsLanguageTests(unittest.TestCase):
                                   "-show_streams", "Show [BR].mkv"])
 
     def test_verification_values_stay_english_until_display(self):
-        result = subtitles.test_addic7ed("user", "password")
-        self.assertEqual(result, (None, "Addic7ed can't be verified automatically; it'll be used on the next search."))
-        self.assertIn("próxima busca", subtitles.verification_label(result[1]))
+        import requests
+        anonymous = Mock(text='<a href="login.php">Login</a> <a href="newaccount.php">Signup</a>')
+        with patch.object(requests, "get", return_value=anonymous):
+            result = subtitles.test_addic7ed("user", "password")
+        self.assertEqual(result, (False, "Addic7ed needs your numeric user ID here, not your username: the number "
+                                         "at the end of your profile link (addic7ed.com/user/…)."))
+        self.assertIn("ID de usuário numérico", subtitles.verification_label(result[1]))
+        with patch.object(requests, "get", return_value=Mock(text='<a href="logout.php">Logout</a>')):
+            self.assertEqual(subtitles.test_addic7ed("12345", "password"), (True, "Login successful"))
+        with patch.object(requests, "get", return_value=anonymous):
+            self.assertEqual(subtitles.test_addic7ed("12345", "wrong"),
+                             (False, "Addic7ed didn't accept this user ID and password."))
+        with patch.object(requests, "get", side_effect=requests.ConnectionError()):
+            self.assertEqual(subtitles.test_addic7ed("12345", "password"), (None, "Couldn't reach Addic7ed"))
         with patch.object(jimaku.requests, "get") as get:
             get.return_value.status_code = 401
             result = jimaku.validate_key("key")

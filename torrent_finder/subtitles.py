@@ -259,15 +259,39 @@ def test_opensubtitles(username: str, password: str, apikey: str | None = None):
             pass
 
 
-def test_addic7ed(username: str, password: str):
-    """Addic7ed can't be verified cheaply.
+ADDIC7ED_URL = "https://www.addic7ed.com/"
 
-    Its subliminal provider just stores the username/password as cookies and
-    flips ``logged_in`` without any login round-trip, so a wrong password would
-    look identical to a right one. Return None ("couldn't verify") rather than a
-    misleading success.
+
+def test_addic7ed(username: str, password: str):
+    """Check an Addic7ed login the way subliminal uses it.
+
+    Addic7ed's login form has a reCAPTCHA, so subliminal never logs in: it
+    sends the user ID and the password's MD5 as the site's own cookies and
+    assumes they work. A wrong value then gives anonymous results, silently
+    (user report, 2026-12-09: a username saved where the numeric user ID
+    belongs). Send the same cookies to the home page: logged out, it still
+    links login.php and newaccount.php; logged in, it links logout.php.
     """
-    return None, N_("Addic7ed can't be verified automatically; it'll be used on the next search.")
+    import hashlib
+
+    import requests
+
+    user = username.strip()
+    cookies = {"wikisubtitlesuser": user,
+               "wikisubtitlespass": hashlib.md5(password.encode("utf-8")).hexdigest()}  # noqa: S324 — Addic7ed's scheme
+    try:
+        page = requests.get(ADDIC7ED_URL, cookies=cookies, timeout=20,
+                            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}).text
+    except requests.RequestException:
+        return None, N_("Couldn't reach Addic7ed")
+    if "logout.php" in page:
+        return True, N_("Login successful")
+    if "login.php" in page and "newaccount.php" in page:
+        if not user.isdigit():
+            return False, N_("Addic7ed needs your numeric user ID here, not your username: the number at "
+                             "the end of your profile link (addic7ed.com/user/…).")
+        return False, N_("Addic7ed didn't accept this user ID and password.")
+    return None, N_("Addic7ed returned an unexpected page")
 
 
 def verification_label(message: str) -> str:
