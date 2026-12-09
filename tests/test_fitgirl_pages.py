@@ -93,11 +93,11 @@ class FitGirlResolveTests(unittest.TestCase):
         session = Mock()
         session.get.return_value = _reply("gone", 404)
         with patch.object(fitgirl, "_http", return_value=session):
-            self.assertIsNone(pick._resolve(row))
-        self.assertEqual(pick.error_text, "FitGirl has removed this post (its page is gone).")
+            self.assertEqual(pick.resolve(row), (None, "FitGirl has removed this post (its page is gone)."))
+        # The reason belongs to that pick only: the next one without a reason gets the general message.
         session.get.return_value = _reply("<p>no links</p>")
         with patch.object(fitgirl, "_http", return_value=session):
-            self.assertIsNone(pick._resolve(row))
+            self.assertEqual(pick.resolve(row), (None, acquisition.FitGirlAcquisition.error_text))
         self.assertEqual(pick.error_text, acquisition.FitGirlAcquisition.error_text)
 
 
