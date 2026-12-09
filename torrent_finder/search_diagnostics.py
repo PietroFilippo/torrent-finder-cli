@@ -24,6 +24,29 @@ class RequestTrace:
         _trace.reset(self.token)
 
 
+def challenge(response) -> str:
+    """The anti-bot check a response is, or "": "Cloudflare" or "DDoS-Guard".
+
+    A script can't pass these browser checks, and the app does not try; a
+    source that serves one is *blocked*, not empty and not a wrong password.
+    Ordinary pages from those networks also load their scripts, so a marker
+    alone isn't enough: the check comes with an error status (Cloudflare also
+    flags it in a header).
+    """
+    headers = getattr(response, "headers", None) or {}
+    code = getattr(response, "status_code", 200)
+    try:
+        text = response.text if code in (403, 429, 503) else ""
+    except Exception:  # an unreadable body is no evidence either way
+        text = ""
+    if headers.get("cf-mitigated") == "challenge" or (
+            code in (403, 429, 503) and ("Just a moment" in text or "cf-chl" in text)):
+        return "Cloudflare"  # i18n: ignore — service identity
+    if code in (403, 429, 503) and ("ddos-guard" in (headers.get("server") or "").lower() or "DDoS-Guard" in text):
+        return "DDoS-Guard"  # i18n: ignore — service identity
+    return ""
+
+
 def failure_mark() -> int:
     """How many failures the current search has recorded (see forget_failures)."""
     trace = _trace.get()

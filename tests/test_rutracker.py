@@ -122,6 +122,20 @@ class BlockedInSearchTests(unittest.TestCase):
                       results.notices)
 
 
+class ChallengeTests(unittest.TestCase):
+    def test_browser_checks_are_told_apart_from_ordinary_pages(self):
+        from torrent_finder.search_diagnostics import challenge
+        page = lambda code, text="", **headers: Mock(status_code=code, text=text, headers=headers)
+        self.assertEqual(challenge(page(403, "<title>Just a moment...</title>")), "Cloudflare")
+        self.assertEqual(challenge(page(200, "", **{"cf-mitigated": "challenge"})), "Cloudflare")
+        self.assertEqual(challenge(page(403, "", server="ddos-guard")), "DDoS-Guard")
+        self.assertEqual(challenge(page(503, "Checking your browser - DDoS-Guard")), "DDoS-Guard")
+        # Ordinary pages from those networks carry their scripts too.
+        self.assertEqual(challenge(page(200, "cf-chl Just a moment", server="cloudflare")), "")
+        self.assertEqual(challenge(page(200, "", server="ddos-guard")), "")
+        self.assertEqual(challenge(page(404, "Not found", server="ddos-guard")), "")
+
+
 class EmptyBecauseBlockedTests(unittest.TestCase):
     """User report, 2026-12-09: every RuTracker search showed "no results". Its
     Cloudflare check blocked the login, but the screen led with "No results came
