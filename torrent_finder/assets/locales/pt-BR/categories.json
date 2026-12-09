@@ -188,7 +188,6 @@
   "Names to search (up to {limit})": "Nomes para buscar (até {limit})",
   "Names: {rules}": "Nomes: {rules}",
   "Needs a Madokami login (Credentials menu). Picks download directly — no torrent client involved.": "Requer login do Madokami (menu Credenciais). Baixa diretamente — sem cliente torrent.",
-  "Needs a RuTracker login — add it under the credentials menu on the provider screen.": "Requer login do RuTracker — adicione em Credenciais na tela da categoria.",
   "Needs {credentials}": "Requer {credentials}",
   "Needs {credentials}. Configure in Credentials.": "Requer {credentials}. Configure em Credenciais.",
   "Next catalog page": "Próxima página do catálogo",

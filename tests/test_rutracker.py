@@ -117,7 +117,9 @@ class BlockedInSearchTests(unittest.TestCase):
         diagnostic = next(d for d in results.session.diagnostics if d.engine == "RuTracker")
         self.assertEqual(diagnostic.status, "blocked")
         self.assertFalse(diagnostic.retryable)  # r can't pass a browser check
-        self.assertIn(str(blocked), results.notices)
+        # The notice adds a link to the same search, which a browser can open (2026-12-09).
+        self.assertIn(f"{blocked} Search it in your browser: {rutracker.browser_search_url('Saki')}",
+                      results.notices)
 
 
 class EmptyBecauseBlockedTests(unittest.TestCase):
@@ -128,7 +130,8 @@ class EmptyBecauseBlockedTests(unittest.TestCase):
     def search(self, *providers):
         blocked = rutracker._login_error("blocked")
         with patch.object(rutracker, "_get_session", side_effect=blocked):
-            return SearchSession(list(providers), ["Mahjong"], combined=len(providers) > 1).run(), str(blocked)
+            results = SearchSession(list(providers), ["Mahjong"], combined=len(providers) > 1).run()
+        return results, f"{blocked} Search it in your browser: {rutracker.browser_search_url('Mahjong')}"
 
     def test_a_search_no_source_could_run_says_so(self):
         from torrent_finder.ui import table

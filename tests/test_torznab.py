@@ -1,0 +1,182 @@
+"""Jackett / Prowlarr (Torznab): RuTracker through the user's own indexer
+manager, since RuTracker shows Cloudflare's check to programs (user report,
+2026-12-09). Responses are fixtures: nothing here reaches the network."""
+
+import hashlib
+import unittest
+from unittest.mock import Mock, patch
+
+import requests
+
+import isolation  # noqa: F401  # redirected settings and the shared test baseline
+from torrent_finder import acquisition, credential_registry, rutracker, torznab
+from torrent_finder.providers.rutracker_provider import RuTrackerProvider
+from torrent_finder.search_errors import SearchError
+from torrent_finder.search_session import SearchSession
+
+KEY = "k3y"
+JACKETT = "http://127.0.0.1:9117/api/v2.0/indexers/rutracker/results/torznab/"
+FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel>
+<item><title>Mahjong Hourouki (1984) DVDRip</title>
+  <guid>https://rutracker.org/forum/viewtopic.php?t=111</guid>
+  <comments>https://rutracker.org/forum/viewtopic.php?t=111</comments>
+  <size>1400000000</size><pubDate>Mon, 01 Dec 2025 10:00:00 +0000</pubDate>
+  <torznab:attr name="seeders" value="12"/><torznab:attr name="peers" value="15"/>
+  <torznab:attr name="infohash" value="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"/></item>
+<item><title>Second</title><link>magnet:?xt=urn:btih:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB&amp;dn=x</link>
+  <torznab:attr name="seeders" value="3"/></item>
+<item><title>Third   spaced</title>
+  <enclosure url="http://127.0.0.1:9117/dl/rutracker/?jackett_apikey=k3y&amp;path=Q2&amp;file=Third" length="5000" type="application/x-bittorrent"/>
+  <torznab:attr name="seeders" value="1"/></item>
+<item><title></title><link>http://127.0.0.1:9117/dl/x</link></item>
+<item><title>Nothing to download</title></item>
+</channel></rss>"""
+TORRENT = (b"d8:announce3:url4:infod6:lengthi1e4:name1:a12:piece lengthi16384e"
+           b"6:pieces20:" + b"\x00" * 20 + b"ee")
+TORRENT_HASH = hashlib.sha1(TORRENT[TORRENT.index(b"4:infod") + 6:-1]).hexdigest()
+
+
+def response(content=b"", status=200, headers=None):
+    answer = Mock(status_code=status, content=content if isinstance(content, bytes) else content.encode("utf-8"),
+                  headers=headers or {})
+    answer.text = answer.content.decode("utf-8", "replace")
+    answer.is_redirect = status in (301, 302, 303, 307, 308) and "location" in (headers or {})
+    answer.raise_for_status = Mock(side_effect=requests.HTTPError() if status >= 400 else None)
+    return answer
+
+
+def saved(url=JACKETT, key=KEY):
+    values = {"TORZNAB_URL": url, "TORZNAB_APIKEY": key}
+    return patch.object(torznab, "get_credential", side_effect=values.get)
+
+
+class FeedTests(unittest.TestCase):
+    def test_feed_urls_as_jackett_and_prowlarr_copy_them(self):
+        self.assertEqual(torznab.feed_url(JACKETT),
+                         "http://127.0.0.1:9117/api/v2.0/indexers/rutracker/results/torznab/api")
+        self.assertEqual(torznab.feed_url(" http://localhost:9696/5/api "), "http://localhost:9696/5/api")
+        self.assertEqual(torznab.feed_url("http://localhost:9696/5/api?apikey=x"), "http://localhost:9696/5/api")
+        for value in ("", "localhost:9117", "ftp://host/api", "magnet:?xt=urn:btih:00"):
+            with self.subTest(value=value):
+                self.assertEqual(torznab.feed_url(value), "")
+
+    def test_rows_carry_their_hash_or_a_link_without_the_key(self):
+        with saved(), patch.object(torznab.requests, "get", return_value=response(FEED)) as get:
+            rows = torznab.search("Mahjong Hourouki")
+        self.assertEqual(get.call_args.kwargs["params"], {"t": "search", "q": "Mahjong Hourouki", "apikey": KEY})
+        self.assertEqual([r.name for r in rows], ["Mahjong Hourouki (1984) DVDRip", "Second", "Third spaced"])
+        first, second, third = rows
+        self.assertEqual((first.info_hash, first.seeders, first.leechers, first.size),
+                         ("a" * 40, 12, 3, 1400000000))
+        self.assertEqual(first.page_url, "https://rutracker.org/forum/viewtopic.php?t=111")
+        self.assertEqual(first.source, "Jackett/Prowlarr")
+        self.assertEqual(second.info_hash, "b" * 40)  # from the magnet
+        self.assertTrue(third.info_hash.startswith("torznab:"))  # read from the .torrent when picked
+        self.assertNotIn(KEY, third["tz_torrent_url"])  # bookmarks and history never hold the key
+        self.assertIn("jackett_apikey=&", third["tz_torrent_url"])
+        self.assertIn(KEY, torznab.with_key(third["tz_torrent_url"], KEY))
+
+    def test_failures_are_failures_not_an_empty_list(self):
+        cases = [
+            (response(status=401), "rejected_login"),
+            (response('<error code="100" description="Invalid API Key"/>'), "rejected_login"),
+            (response('<error code="900" description="Cloudflare challenge: FlareSolverr is not configured"/>'),
+             "error"),
+            (response("<html>Jackett login</html>"), "error"),
+            (requests.ConnectionError("refused"), "error"),
+            (requests.Timeout("slow"), "timeout"),  # still asking the tracker: not "is it running?"
+        ]
+        for answer, status in cases:
+            with self.subTest(status=status, answer=answer), saved(), \
+                 patch.object(torznab.requests, "get", side_effect=[answer]):
+                with self.assertRaises(SearchError) as caught:
+                    torznab.search("x")
+                self.assertEqual(caught.exception.status, status)
+        with saved(url="", key=""), self.assertRaises(SearchError) as caught:
+            torznab.search("x")
+        self.assertEqual(caught.exception.status, "missing_login")
+        with saved(), patch.object(torznab.requests, "get", return_value=response(
+                '<error code="900" description="Cloudflare challenge"/>')):
+            with self.assertRaises(SearchError) as caught:
+                torznab.search("x")
+        self.assertIn("Cloudflare challenge", str(caught.exception))  # the indexer's own reason
+
+
+class PickTests(unittest.TestCase):
+    def test_a_torrent_link_is_read_with_the_key_filled_back_in(self):
+        link = torznab._without_key("http://127.0.0.1:9117/dl/rutracker/?jackett_apikey=k3y&path=Q2")
+        with saved(), patch.object(torznab.requests, "get", return_value=response(TORRENT)) as get:
+            self.assertEqual(torznab.resolve_info_hash(link), TORRENT_HASH)
+        self.assertIn("jackett_apikey=k3y", get.call_args.args[0])
+
+    def test_a_redirect_to_a_magnet_gives_its_hash(self):
+        moved = response(status=302, headers={"location": "magnet:?xt=urn:btih:" + "C" * 40})
+        with saved(), patch.object(torznab.requests, "get", return_value=moved):
+            self.assertEqual(torznab.resolve_info_hash("http://127.0.0.1:9117/dl/x"), "c" * 40)
+        for answer in (response(b"<html>gone</html>"), response(status=404), requests.ConnectionError("down")):
+            with self.subTest(answer=answer), saved(), patch.object(torznab.requests, "get", side_effect=[answer]):
+                self.assertIsNone(torznab.resolve_info_hash("http://127.0.0.1:9117/dl/x"))
+
+    def test_rows_pick_through_their_own_adapter(self):
+        with saved(), patch.object(torznab.requests, "get", return_value=response(FEED)):
+            first, _second, third = torznab.search("x")
+        adapter = acquisition.for_result(first)
+        self.assertIsInstance(adapter, acquisition.TorznabAcquisition)
+        self.assertIn("a" * 40, adapter.magnet(first))  # a listed hash needs no request
+        with patch.object(torznab, "resolve_info_hash", return_value="d" * 40) as resolve:
+            self.assertIn("d" * 40, acquisition.for_result(third).magnet(third))
+        resolve.assert_called_once_with(third["tz_torrent_url"])
+
+
+class ProviderTests(unittest.TestCase):
+    def engines(self, bridged):
+        with patch.object(torznab, "configured", return_value=bridged):
+            return [engine.name for engine in RuTrackerProvider().effective_engines]
+
+    def test_one_way_to_rutracker_runs(self):
+        self.assertEqual(self.engines(False), ["RuTracker"])
+        self.assertEqual(self.engines(True), ["Jackett/Prowlarr"])
+
+    def test_a_bridged_search_skips_the_blocked_site(self):
+        rows = [torznab.SearchResult(name="Mahjong Hourouki", info_hash="a" * 40, source="Jackett/Prowlarr")]
+        with patch.object(torznab, "configured", return_value=True), \
+             patch.object(torznab, "search", return_value=rows), \
+             patch.object(rutracker, "search", side_effect=AssertionError("the site is not asked")):
+            results = SearchSession([RuTrackerProvider()], ["Mahjong Hourouki"]).run()
+        self.assertEqual([r.name for r in results], ["Mahjong Hourouki"])
+
+    def test_a_blocked_search_points_at_jackett(self):
+        blocked = rutracker._login_error("blocked")
+        with patch.object(torznab, "configured", return_value=False), \
+             patch.object(rutracker, "_get_session", side_effect=blocked):
+            results = SearchSession([RuTrackerProvider()], ["Mahjong"]).run()
+        self.assertTrue(any("Jackett or Prowlarr" in notice for notice in results.notices), results.notices)
+        self.assertTrue(any(rutracker.browser_search_url("Mahjong") in notice for notice in results.notices))
+
+    def test_only_the_problems_a_browser_solves_get_a_link(self):
+        rejected = rutracker._login_error("rejected")
+        with patch.object(rutracker, "_get_session", side_effect=rejected):
+            with self.assertRaises(SearchError) as caught:
+                rutracker.search("x")
+        self.assertNotIn("browser", str(caught.exception))
+        self.assertIn("nm=Mahjong+H%C5%8Dr%C5%8Dki", rutracker.browser_search_url("Mahjong Hōrōki"))
+
+
+class CredentialTests(unittest.TestCase):
+    def verify(self, answer):
+        spec = next(s for s in credential_registry.CREDENTIAL_REGISTRY if s.id == "torznab")
+        with patch.object(torznab.requests, "get", side_effect=[answer]):
+            return spec.verify({"TORZNAB_URL": JACKETT, "TORZNAB_APIKEY": KEY})
+
+    def test_the_feed_is_checked_with_its_capabilities(self):
+        self.assertIs(self.verify(response('<caps><server title="Jackett"/></caps>'))[0], True)
+        self.assertIs(self.verify(response('<error code="100" description="Invalid API Key"/>'))[0], False)
+        self.assertIs(self.verify(response("<html>not a feed</html>"))[0], False)
+        self.assertIs(self.verify(response("Jackett <b>login"))[0], False)
+        self.assertIs(self.verify(response("<rss/>"))[0], False)
+        self.assertIs(self.verify(requests.ConnectionError("refused"))[0], None)
+
+
+if __name__ == "__main__":
+    unittest.main()

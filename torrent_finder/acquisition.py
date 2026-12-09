@@ -319,6 +319,22 @@ class FitGirlAcquisition(MagnetLazyResolve):
         return fitgirl.resolve_info_hash(result.get("fg_post_url") or result.get("page_url") or "")
 
 
+class TorznabAcquisition(MagnetLazyResolve):
+    """Jackett/Prowlarr rows: most carry their hash; the rest give a download
+    link whose .torrent is read when picked (torznab.resolve_info_hash)."""
+
+    label = "Jackett/Prowlarr"  # i18n: ignore — stable identity, source/tool data or public English value
+    error_text = N_("Couldn't get the torrent from Jackett/Prowlarr (is it running, and does the indexer still "
+                    "have it?).")
+
+    def _resolve(self, result) -> str | None:
+        from torrent_finder import torznab
+        listed = (result.get("info_hash") or "").lower()
+        if len(listed) == 40 and all(c in "0123456789abcdef" for c in listed):
+            return listed
+        return torznab.resolve_info_hash(result.get("tz_torrent_url") or "")
+
+
 class OnlineFixAcquisition:
     """Online-Fix: no public magnet — fetch the ``.torrent`` and hand it to
     the system torrent client (torrent-file-handoff).
@@ -911,6 +927,7 @@ _BY_SOURCE = {
     "Madokami": MadokamiAcquisition(),
     "Libgen": LibgenAcquisition(),
     "F-Droid": FDroidAcquisition(),
+    "Jackett/Prowlarr": TorznabAcquisition(),  # i18n: ignore — source identity (torznab.SOURCE)
 }
 
 
