@@ -123,7 +123,7 @@ open the download menu.
 - **Direct downloads** from Libgen, Madokami and F-Droid, never overwriting a file.
 - **Stream to VLC** with next and previous episode keys, and subtitles found
   inside the torrent, from a file, or downloaded through OpenSubtitles,
-  Addic7ed, Podnapisi, TVsubtitles and Jimaku.
+  Addic7ed and Jimaku.
 - **Unpack manga archives** into folders of pages (optional).
 
 ### Appearance

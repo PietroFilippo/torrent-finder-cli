@@ -846,18 +846,24 @@ The **Subtitles** row chooses how VLC gets them:
 ### Subtitle download
 
 **Search & download subtitles** uses [subliminal](https://github.com/Diaoul/subliminal)
-with OpenSubtitles.com, Addic7ed, Podnapisi and TVsubtitles (subliminal's other
-providers are defunct, VIP-only or single-language, and are skipped). Enter one or more
+with OpenSubtitles.com and Addic7ed (TV series). subliminal's other providers
+are defunct, VIP-only or single-language, and are skipped; Podnapisi and
+TVsubtitles went in December 2026, when one site vanished and the other moved
+its search. Enter one or more
 languages separated by commas (`eng, por`, `pt-BR`; ISO codes and regional
 variants work). Every language found is downloaded; the first in your order
 becomes VLC's main track and the rest switchable tracks, and missing languages
-are reported. A downloaded video is matched by hash for exact sync; otherwise by
-release name. The saved file becomes the external subtitle for your next
-stream.
+are reported. When a source fails, the search names it and why
+(`Couldn't search OpenSubtitles.com (HTTP 400)`), instead of blaming the
+release name; "no subtitles found" means every source answered with nothing.
+A downloaded video is matched by its OpenSubtitles hash for exact sync;
+otherwise by release name. The saved file becomes the external subtitle for
+your next stream.
 
 OpenSubtitles.com credentials greatly improve results. For Anime, a
 [Jimaku](https://jimaku.cc) lookup runs first when its API key is set, because
-the other providers index few anime fansubs.
+the other providers index few anime fansubs. If Jimaku can't be reached, or
+rejects the key, the app says so and goes on with subliminal.
 
 ## History, stats, bookmarks and backups
 
