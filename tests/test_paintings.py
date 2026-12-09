@@ -118,7 +118,7 @@ class PngTests(unittest.TestCase):
                          paintings.faint(palette.ink, palette.page, paintings.ACROSS_INK)[1:].lower())
 
     def test_export_writes_a_named_png(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             path = paintings.export("smith-hermit", theme.THEMES["albedo"], Path(folder) / "out")
             self.assertEqual(path.name, "torrent-finder-smith-hermit-albedo.png")
             versioned = paintings.export("smith-hermit", theme.THEMES["albedo"], Path(folder) / "out", version="v9")
@@ -145,7 +145,7 @@ class PngTests(unittest.TestCase):
 
     def test_the_facing_placement_exports_the_spread_under_its_own_name(self):
         palette = theme.THEMES["citrinitas"]
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             path = paintings.export("flammarion", palette, folder, placement="facing")
             self.assertEqual(path.name, "torrent-finder-flammarion+smith-hermit-citrinitas.png")
             width, height = struct.unpack(">II", chunks(path.read_bytes())[b"IHDR"][:8])
@@ -164,7 +164,7 @@ class PngTests(unittest.TestCase):
         self.assertEqual(paintings.companion_key(""), "")
         self.assertIsNone(paintings.companion_key("martin-deluge"))
         palette = theme.THEMES["citrinitas"]
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             path = paintings.export("dore-satan", palette, folder, placement="facing", companion="flammarion")
             self.assertEqual(path.name, "torrent-finder-dore-satan+flammarion-citrinitas.png")
 
