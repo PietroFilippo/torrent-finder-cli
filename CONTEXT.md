@@ -331,7 +331,15 @@ FitGirl and Online-Fix require query words in their parsed title.
 The resolver layer (`resolvers/`) translates a person/company name into works
 to search for (AniList, TMDB, IGDB, Jikan, Open Library and keyless fallbacks). A provider opts in by
 declaring `creator_facets` (e.g. anime director/studio). Facet key + creator
-name persist in history as `kind="creator"` entries.
+name persist in history as `kind="creator"` entries. Entity and works lookups
+raise `resolvers.failures.CatalogError` (a `SearchError` saying why: rate
+limited, unreachable, rejected key…) instead of returning an empty list, and
+works may come back as a `WorkList` that records why it is short (a later page
+failed, a catalog cap). Failures are never cached. After a 429, AniList calls
+fail at once until its `Retry-After` passes. The `None`-returning helpers
+(`_post`, `_get`, `_sparql`) remain for the title and topic catalogs;
+`titles.find_aliases` / `last_failure` report an alias lookup that AniList
+failed, and the search session notes it.
 
 `resolvers/titles.py` identifies individual works using AniList (Anime/Manga),
 TMDB (Movies/Series), IGDB (Games), or Open Library (Books). `TitleMatch` pairs a
