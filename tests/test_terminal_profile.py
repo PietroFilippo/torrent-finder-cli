@@ -29,7 +29,9 @@ COLOUR_TABLE = ("black", "red", "green", "yellow", "blue", "purple", "cyan", "wh
 
 class ProfileCase(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory()
+        # Windows can still hold a just-written picture when cleanup runs ("directory not
+        # empty", WinError 145): leftovers in the temp folder are not a test failure.
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(folder.cleanup)
         self.environ = {"LOCALAPPDATA": folder.name, "WT_PROFILE_ID": ""}
         self.patch(terminal_profile, "_package_family", return_value="")

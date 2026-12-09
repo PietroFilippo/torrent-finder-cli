@@ -272,8 +272,9 @@ class PaintingChoiceTests(unittest.TestCase):
         self.assertEqual(appearance.saved()["painting"], "dore-raven")
 
     def test_saving_the_painting_as_an_image(self):
-        folder = Path(tempfile.mkdtemp())
-        self.addCleanup(lambda: [p.unlink() for p in folder.iterdir()] and folder.rmdir())
+        holder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # Windows may still hold the PNG
+        self.addCleanup(holder.cleanup)
+        folder = Path(holder.name)
         with patch.object(paintings, "export_folder", return_value=folder):
             self.run_menu(self.downs_to(("export", None)) + [K.ENTER, K.ESC])
         self.assertEqual([p.name for p in folder.iterdir()], ["torrent-finder-dore-satan-citrinitas.png"])
