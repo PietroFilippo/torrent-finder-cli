@@ -81,6 +81,28 @@ here.
   stay on the search; AniList is asked for the plain title alone. At most four
   names per title and three catalog lookups. A qualifier that still finds some
   matching releases (`Berserk (TV)`) is not retried.
+- **2026-12-09 (after v0.12.2): sources re-checked live.**
+  - **Libgen** links many rows through `get.php` now (they were dropped:
+    Watchmen 25/25, Pride and Prejudice 16/25); both forms are read. It serves
+    25 rows a page, newest first, and is asked for Books and Fiction topics
+    only. A page that is not a search result (no `tablelibgen` table or
+    "Files N" count) from every mirror is a failure.
+  - **YTS** moved to `movies-api.accel.li` (yts.gg redirects to yts.pw); an
+    answer that isn't its API is a failure. Torrent info asks `movie_details`
+    by the row's id (yts.mx no longer resolves).
+  - **SolidTorrents** answers as bitsearch.to: categories by number (2/3
+    Movies and TV, 4 Anime, 5 Software, 6 Games, 8 Books; 9 is adult and never
+    requested), seeders and leechers at the top level (all rows read 0 before).
+  - **FitGirl** is behind DDoS-Guard; a page without WordPress's
+    `search-results`/`search-no-results` body class is a failure.
+  - **Madokami**: only a 401 asking for Basic auth is a rejected login.
+  - **RuTracker** is its own provider; see its Status note
+    ([ADR-0035](adr/0035-rutracker-through-jackett-or-prowlarr.md)).
+  - **Subtitles**: Podnapisi's domain no longer resolves and TVsubtitles moved
+    its search; both are dropped. subliminal 2.8 keeps OpenSubtitles' results
+    when its 1000-result page limit answers 400.
+  - Anti-bot checks (Cloudflare, DDoS-Guard) are reported as *blocked* by
+    every source that can meet one.
 
 ## Overview
 

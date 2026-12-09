@@ -215,8 +215,9 @@ General Manga's Madokami without a login.
 - **Madokami** searches the private [manga.madokami.al](https://manga.madokami.al)
   library ([direct downloads](#direct-downloads), no torrent client).
 - **Books** searches Libgen (anonymous [direct downloads](#direct-downloads))
-  and The Pirate Bay's E-books and Audio books; SolidTorrents' eBook category is
-  opt-in. Libgen rows show format and language (`[epub, English]`), and presets
+  and The Pirate Bay's E-books and Audio books; SolidTorrents' Books category
+  is opt-in. Libgen is asked for its Books and Fiction topics only, 25 rows a
+  page, newest first. Libgen rows show format and language (`[epub, English]`), and presets
   cover EPUB, PDF, Kindle (MOBI/AZW3), Audiobook and English.
 
 ### Engine modes
@@ -249,9 +250,19 @@ runs live first; a successful result is saved, and a later empty or failed
 attempt can show it again, marked `Apibay*` (a legend under the table explains
 it). The cache keeps 128 searches.
 
-**SolidTorrents**, when it asks the app to slow down, is paused for every
-provider for the time it gives (a minute when it gives none, at most 15
+**SolidTorrents** now answers as bitsearch.to and is asked by category
+number (Movies & Series sends two requests, movies and TV; adult content is
+never asked for or kept). When it asks the app to slow down, it is paused for
+every provider for the time it gives (a minute when it gives none, at most 15
 minutes), and the search says when it will be asked again.
+
+**Blocked and unreadable pages.** When a site shows a browser check the app
+can't pass (Cloudflare, DDoS-Guard), the search says so (*blocked*), naming the
+site, and for Libgen, FitGirl, Online-Fix and Madokami links the same search in
+your browser. A page that isn't a search result (a changed layout, a
+maintenance page) is a failure, not "no results"; YTS saying its API moved is
+one. Madokami reports a wrong password only when it asks for one (a 401); any
+other refusal says it refused access.
 
 ## Searching
 
@@ -501,8 +512,7 @@ Pick the Nyaa category separately: a non-English category holds many languages.
 Limits: language checks read release names, not the tracks. A genuinely
 Brazilian release without a regional tag stays hidden, and a mistagged one
 cannot be caught. Preferences rank by what the name says; they don't verify
-the tracks either. SolidTorrents may report zero seeders, which puts its rows
-last among equally good matches.
+the tracks either.
 
 ## Searching across providers
 
@@ -732,8 +742,11 @@ files scroll, when the window has room.
 
 **Torrent info**, for results from Nyaa, The Pirate Bay and YTS, fetches details
 from the source: category, uploader, date, seeders and leechers, size, info
-hash, description and the file list (YTS gives genres, the year and a summary
-instead of an uploader and files).
+hash, description and the file list (YTS, by its movie id, gives genres, the
+year and a summary instead of an uploader and files). The Pirate Bay's category
+shows by name (`Video > HD - Movies`) and its size in units. A listing the site
+no longer has says so (`The Pirate Bay no longer has this torrent`, Nyaa's
+404), and a blocked or unreadable page says that, instead of a blank screen.
 It also guesses **whether subtitles are embedded** from names and metadata (an
 anime "English-translated" category, a `[Subbed]` tag) and confirms it with
 `ffprobe` when ffmpeg is installed and the video is already downloaded, which
@@ -749,7 +762,9 @@ replaces an existing file (a taken name becomes `Name (1).ext`), and
 server-provided names are made safe.
 
 - **Libgen** searches its live mirrors, moving to the next when one fails or
-  answers empty, and resolves the download link when you pick a result.
+  answers empty, and resolves the download link when you pick a result. A web
+  page where a file was expected (an expired link, an Online-Fix hotlink page)
+  is never saved as the file: the download fails and says why.
 - **Madokami**: picking a folder opens it; step into release folders, see file
   sizes and tick the volumes you want; **Esc** goes up a level. Two or more
   files from one series are saved together in a folder named after it
