@@ -60,11 +60,11 @@ def _fetch_yts_movies(query: str) -> list[dict]:
             )
             response.raise_for_status()
             payload = response.json()
-        except requests.RequestException:
-            continue
-        except ValueError:
+        except ValueError:  # first: requests' JSONDecodeError is a RequestException too
             not_api = True
             continue
+        except requests.RequestException:
+            continue  # recorded by search_request, or an HTTP status observed there
         found = yts_movies(payload)
         if found is None:
             not_api = True

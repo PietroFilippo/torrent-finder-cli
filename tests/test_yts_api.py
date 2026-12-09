@@ -29,7 +29,8 @@ def _json(payload, status=200):
 def _html_page():
     reply = Mock(status_code=200, headers={"Content-Type": "text/html"})
     reply.raise_for_status.return_value = None
-    reply.json.side_effect = ValueError("Expecting value")
+    # As requests raises it: a RequestException and a ValueError at once.
+    reply.json.side_effect = requests.exceptions.JSONDecodeError("Expecting value", "<html>", 0)
     return reply
 
 
