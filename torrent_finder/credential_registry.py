@@ -192,6 +192,12 @@ def _verify_rutracker(values: Mapping[str, str | None]) -> VerificationResult:
     )
 
 
+def _verify_torznab(values: Mapping[str, str | None]) -> VerificationResult:
+    from torrent_finder import torznab
+
+    return torznab.verify(_required_value(values, "TORZNAB_URL"), _required_value(values, "TORZNAB_APIKEY"))
+
+
 def _verify_online_fix(values: Mapping[str, str | None]) -> VerificationResult:
     from torrent_finder import online_fix
 
@@ -267,7 +273,7 @@ CREDENTIAL_REGISTRY: tuple[CredentialSpec, ...] = (
         icon="📺",
         name=N_("Addic7ed (TV series)"),
         fields=(
-            CredentialField("ADDIC7ED_USERNAME", N_("Username")),
+            CredentialField("ADDIC7ED_USERNAME", N_("User ID (the number in your addic7ed.com/user/… link)")),
             CredentialField("ADDIC7ED_PASSWORD", N_("Password"), secret=True),
         ),
         verifier=_verify_addic7ed,
@@ -292,9 +298,25 @@ CREDENTIAL_REGISTRY: tuple[CredentialSpec, ...] = (
         ),
         verifier=_verify_rutracker,
         limit=N_(
-            "Required — the RuTracker provider logs in to search and returns "
-            "nothing without an account."
+            "Needed to search rutracker.org directly, which its Cloudflare check currently blocks; "
+            "not used when Jackett/Prowlarr searches RuTracker for you."
         ),
+    ),
+    CredentialSpec(
+        id="torznab",
+        category=N_("Search provider logins"),
+        icon="🔌",
+        name="Jackett / Prowlarr",  # i18n: ignore (a name)
+        fields=(
+            CredentialField("TORZNAB_URL", N_("Torznab feed URL (Copy Torznab Feed in Jackett or Prowlarr)")),
+            CredentialField("TORZNAB_APIKEY", N_("API key"), secret=True),
+        ),
+        verifier=_verify_torznab,
+        howto=(N_("Run Jackett or Prowlarr, add the RuTracker indexer there with your RuTracker login, then copy "
+                  "its Torznab feed URL and the API key here."),
+               N_("RuTracker's Cloudflare check may need FlareSolverr in Jackett or Prowlarr; this app does not "
+                  "get around it. Jackett's \"all\" feed searches every indexer you added.")),
+        limit=N_("Software › RuTracker searches through it; the direct RuTracker login is then not used."),
     ),
     CredentialSpec(
         id="online_fix",
