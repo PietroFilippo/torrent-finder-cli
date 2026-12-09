@@ -24,6 +24,12 @@ def post(post_id, title, category="lossless-repack"):
             f'<a href="https://fitgirl-repacks.site/{post_id}/">{title}</a></h1></article>')
 
 
+def search_page(posts=""):
+    """A WordPress search page around *posts*: its body says whether it found any."""
+    found = "search-results" if posts else "search-no-results"
+    return f'<html><body class="search {found} custom-background">{posts}</body></html>'
+
+
 DIGEST = post(1, "Updates Digest for October 2026", "uncategorized")
 BALDUR = post(2, "Baldur&#8217;s Gate 3: Digital Deluxe Edition &#8211; v4.1.1 + DLC")
 
@@ -41,7 +47,7 @@ class FitGirlCase(unittest.TestCase):
     def setUp(self):
         self.session = Mock()
         self.pages = {}
-        self.session.get.side_effect = lambda url, params=None, **_: Response(self.pages.get(params["s"], ""))
+        self.session.get.side_effect = lambda url, params=None, **_: Response(search_page(self.pages.get(params["s"], "")))
         for target, value in (("_http", Mock(return_value=self.session)), ("_shared", SharedResults(30.0))):
             patcher = patch.object(fitgirl, target, value)
             patcher.start()

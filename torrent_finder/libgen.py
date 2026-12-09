@@ -173,8 +173,8 @@ def search(query: str) -> list[SearchResult]:
         forget_failures(mark)  # a mirror answered: no hits, not a failure
         return []
     if blocked:
-        raise SearchError(t("Libgen's {check} browser check blocked the app. The app can't pass that check; "
-                            "try again later, or search in your browser: {url}",
+        raise SearchError(t("{site}'s {check} browser check blocked the app. The app can't pass that check; "
+                            "try again later, or search in your browser: {url}", site="Libgen",
                             check=blocked, url=_MIRRORS[0]), status="blocked")
     if unrecognized:
         record_failure(message=t("Libgen's mirrors returned pages that aren't search results."))
