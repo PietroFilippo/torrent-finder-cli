@@ -1,10 +1,12 @@
 """Catalog outages, rate limits and short lists never read as "nothing found".
 
 Covers the creator resolvers (AniList, Jikan, Wikidata, Open Library, TMDB,
-IGDB), the creator screens that show their failures, and the alias lookup
-that stops at the first failure. Every HTTP call is mocked.
+IGDB), the creator screens that show their failures, the alias lookup that
+stops at the first failure, and the startup public-IP check. Every HTTP call
+is mocked.
 """
 
+import io
 import json
 import time
 import unittest
@@ -16,8 +18,9 @@ warnings.filterwarnings("ignore", message=".*urllib3.*")
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
 import requests
+from rich.console import Console
 
-from torrent_finder import i18n
+from torrent_finder import i18n, security
 from torrent_finder.resolvers import anilist, igdb, jikan, openlibrary, titles, tmdb, wikidata
 from torrent_finder.resolvers.failures import (BAD_RESPONSE, MISSING_KEY, RATE_LIMITED, REFUSED,
                                                REJECTED_KEY, SERVER, TIMEOUT, UNREACHABLE, CatalogError,
@@ -472,6 +475,93 @@ class PagingTests(unittest.TestCase):
             creator._works_select_prompt([Work("Paprika")], ENTITY, facet, note="List incomplete: [x] cut")
         footer = select.call_args.kwargs["footer"]
         self.assertTrue(footer.endswith("\n[warn]List incomplete: \\[x] cut[/warn]"))
+
+
+class PublicIpCheckTests(unittest.TestCase):
+    IPINFO = {"ip": "203.0.113.7", "city": "São Paulo", "region": "São Paulo", "country": "BR",
+              "org": "AS64500 Example Telecom", "timezone": "America/Sao_Paulo"}
+
+    def setUp(self):
+        self.addCleanup(security._exposure.update, state=None)
+
+    def lookup(self, ip_api, ipinfo=None):
+        def get(url, **kwargs):
+            answer = ip_api if url.startswith("http://ip-api.com") else ipinfo
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        with patch.object(security.requests, "get", side_effect=get) as calls:
+            return security._fetch_network_info(), calls
+
+    def test_each_cause_is_worded(self):
+        cases = (
+            (requests.ConnectTimeout("slow"), "no answer within 3 seconds"),
+            (requests.ConnectionError("refused"), "couldn't connect (offline, or plain HTTP is blocked on this network)"),
+            (response(429, text=""), "rate limited (45 lookups a minute per address; VPN exits share addresses)"),
+            (response(200, {"status": "fail", "message": "reserved range"}), "lookup failed (reserved range)"),
+            (response(200, text="<html>Sign in to the Wi-Fi</html>"),
+             "sent something other than its JSON answer (a captive portal or filter?)"),
+            (response(503), "answered HTTP 503"),
+        )
+        for answer, reason in cases:
+            with self.subTest(reason=reason):
+                info, _ = self.lookup(answer, requests.ConnectionError("down"))
+                self.assertFalse(info)
+                self.assertEqual(info.reasons, [("ip-api.com", reason), ("ipinfo.io", "couldn't connect (offline?)")])
+
+    def test_the_https_fallback_answers_when_ip_api_fails(self):
+        info, calls = self.lookup(response(429, text=""), response(200, self.IPINFO))
+        self.assertEqual(calls.call_args.args[0], "https://ipinfo.io/json")
+        self.assertEqual((info["query"], info["isp"], info["as"], info["city"], info["country"], info["via"]),
+                         ("203.0.113.7", "Example Telecom", "AS64500 Example Telecom", "São Paulo", "BR", "ipinfo.io"))
+        self.assertFalse(info["proxy"] or info["hosting"] or info["flags"])
+
+    def test_a_working_ip_api_is_the_only_lookup(self):
+        data = {"status": "success", "query": "203.0.113.7", "isp": "Example ISP", "proxy": False}
+        info, calls = self.lookup(response(200, data))
+        self.assertEqual((info["isp"], calls.call_count), ("Example ISP", 1))
+        self.assertIn("message", calls.call_args.kwargs["params"]["fields"])  # a "fail" says why
+
+    def draw(self, info, keys):
+        outputs = []
+        screen = Console(file=io.StringIO(), width=100, height=40, color_system=None)
+
+        def capture(_banner, frame):
+            with screen.capture() as result:
+                screen.print(frame)
+            outputs.append(result.get())
+
+        with patch.object(security, "console", screen), \
+             patch.object(security, "_fetch_network_info", return_value=info), \
+             patch.object(security, "_render", side_effect=capture), \
+             patch.object(security.readchar, "readkey", side_effect=keys), \
+             patch("sys.stdout", io.StringIO()):
+            security.show_security_warning(force=True)
+        return [" ".join(frame.split()) for frame in outputs]
+
+    def test_the_screen_lists_why_both_lookups_failed(self):
+        failure = security.LookupFailure([("ip-api.com", "no answer within 3 seconds"),
+                                          ("ipinfo.io", "couldn't connect (offline?)")])
+        frame = self.draw(failure, ["\r"])[0]
+        self.assertIn("Could not fetch public IP info. ip-api.com: no answer within 3 seconds. "
+                      "ipinfo.io: couldn't connect (offline?).", frame)
+        self.assertNotIn("(offline?).  ", frame)
+        self.assertIsNone(security.exposure())
+
+    def test_the_fallback_is_named_and_the_ip_stays_masked_until_r(self):
+        info, _ = self.lookup(response(429, text=""), response(200, self.IPINFO))
+        frames = self.draw(info, ["r", "\r"])
+        self.assertIn("Checked through ipinfo.io instead. ip-api.com: rate limited", frames[0])
+        self.assertIn("this lookup has no proxy flags", frames[0])
+        self.assertEqual(["203.0.113.7" in frame for frame in frames], [False, True])
+        self.assertEqual(["São Paulo, BR" in frame for frame in frames], [False, True])
+        self.assertEqual(security.exposure(), "exposed")
+
+    def test_a_vpn_name_still_counts_through_the_fallback(self):
+        info, _ = self.lookup(requests.ConnectTimeout("slow"), response(200, dict(self.IPINFO, org="AS9009 M247 Europe SRL")))
+        frame = self.draw(info, ["\r"])[0]
+        self.assertIn("VPN provider name detected", frame)
+        self.assertEqual(security.exposure(), "vpn")
 
 
 if __name__ == "__main__":
