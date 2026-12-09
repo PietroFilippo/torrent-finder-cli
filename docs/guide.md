@@ -145,7 +145,7 @@ not independent catalogs.
 | Games › FitGirl | `fitgirl` | FitGirl | none |
 | Software › Desktop | `software` | APIBay, Knaben / – / SolidTorrents | none |
 | Software › Mobile | `mobile` | Knaben / APIBay / SolidTorrents, F-Droid | none |
-| Software › RuTracker | `rutracker` | RuTracker | required |
+| Software › RuTracker | `rutracker` | RuTracker, or Jackett/Prowlarr when its feed is saved | required (a RuTracker login, or a Jackett/Prowlarr feed) |
 | Anime | `anime` | Nyaa, Knaben / – / APIBay, SolidTorrents | none |
 | Manga › General | `manga` | Nyaa (EN), APIBay Comics, Knaben, Madokami (with a saved login) / – / Nyaa (Raw), Nyaa (Non-English) | none (Madokami optional) |
 | Manga › Madokami | `madokami` | Madokami | required |
@@ -178,11 +178,22 @@ not independent catalogs.
   published per CPU type get the suggested build, the done panel says so and
   links the package page. Android checks the APK's signature on install;
   F-Droid's PGP signature is linked, not checked. F-Droid has no commercial apps.
-- **RuTracker** logs into [rutracker.org](https://rutracker.org) and searches it
-  directly: software, audio and rare content. It warns when no login is set.
-  RuTracker currently blocks scripted logins with Cloudflare's browser check;
-  the search then reports **blocked** (an access problem, not a wrong password)
-  and waits five minutes before trying again. The app does not get around the check.
+- **RuTracker**: software, audio, films and rare content. RuTracker now shows
+  Cloudflare's browser check to programs on its login and search pages, and
+  its official API is disabled, so the app can't search rutracker.org itself;
+  it does not get around the check. Two ways remain:
+  - **Through Jackett or Prowlarr** (recommended). Run either tool, add its
+    RuTracker indexer with your RuTracker login (it may need FlareSolverr for
+    the Cloudflare check), and save its Torznab feed URL and API key under
+    **Credentials → Jackett / Prowlarr**. Software › RuTracker then searches
+    through it, and the direct login is not used. Jackett's `all` feed searches
+    every indexer you added. Rows that come without an info hash are read from
+    their `.torrent` when picked. A stopped Jackett, a rejected key or the
+    indexer's own error is reported as a failure, with the indexer's reason.
+  - **In your browser.** Without a feed, a direct search reports **blocked**
+    (an access problem, not a wrong password), waits five minutes before
+    trying again, and ends with a link to the same search on rutracker.org:
+    Ctrl+click it in Windows Terminal.
   When no source of a search could run, the results screen says **Search
   failed** and why, not "no results".
 - **Anime** searches Nyaa's English-translated category by default
@@ -1076,11 +1087,18 @@ What each one does (the variables are listed in the
   allows hash matching against a downloaded file. The API key is optional.
   Free accounts have a small daily download limit.
 - **Addic7ed** (TV series): a free account raises rate limits; it runs
-  anonymously, with lower limits, without one.
+  anonymously, with lower limits, without one. Its login form has a captcha,
+  so the app signs in with cookies: enter your numeric **user ID** (the number
+  at the end of your profile link, `addic7ed.com/user/…`) and your password.
+  Saving checks whether Addic7ed accepted them; a username saved instead of
+  the ID would silently give anonymous results.
 - **Jimaku** (anime): a free API key (jimaku.cc → account settings) adds an anime
   subtitle lookup before subliminal; without it Anime uses subliminal alone.
-- **RuTracker**: a free account is required; the provider returns nothing
-  without one.
+- **RuTracker**: a free account, for searching rutracker.org directly, which
+  its Cloudflare check currently blocks (see [RuTracker](#providers-and-sources)).
+- **Jackett / Prowlarr**: the Torznab feed URL ("Copy Torznab Feed" in either
+  tool) and its API key. Software › RuTracker searches through it. Saving
+  checks the feed by asking it for its capabilities.
 - **Madokami**: an account is required; the whole site is behind a login.
 - **Online-Fix**: optional; search and download work without it.
 - **TMDB**: a free v3 API key (themoviedb.org → Settings → API) makes Movies &

@@ -459,6 +459,17 @@ do not bypass the challenge or infer missing titles from it.
 - Other providers' results are kept, and the challenge is not bypassed. Catalog
   coverage stays unknown until ordinary access works.
 
+**Status (2026-12-09, after v0.12.2): through Jackett/Prowlarr; a browser link.**
+- Still blocked: `login.php`, `tracker.php` and `viewtopic.php` all return 403
+  with `cf-mitigated: challenge`; the mirror rutracker.net does the same, and
+  the official API (`api.rutracker.cc`) answers "Temporarily disabled".
+- A Jackett or Prowlarr Torznab feed saved in Credentials makes this provider
+  search through that tool, which keeps the RuTracker login (and may need
+  FlareSolverr); the direct engine then steps aside
+  ([ADR-0035](adr/0035-rutracker-through-jackett-or-prowlarr.md)).
+- Without a feed, a blocked search ends with a link to the same search on
+  rutracker.org, and an empty search advises Jackett/Prowlarr.
+
 ## Anime
 
 **Scope:** anime torrents. Nyaa defaults to `1_2` (English-translated anime);

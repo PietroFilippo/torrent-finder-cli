@@ -157,7 +157,8 @@ to integers at construction.
 
 Source-specific acquisition identifiers live in `SearchResult.handle`:
 `rt_topic_id` (RuTracker), `fg_post_url` (FitGirl), `of_post_url` (Online-Fix),
-`mdk_path` (Madokami), `lg_md5` (Libgen), `fd_package` (F-Droid). During migration, `SearchResult` still behaves like a
+`mdk_path` (Madokami), `lg_md5` (Libgen), `fd_package` (F-Droid),
+`tz_torrent_url` (Jackett/Prowlarr, stored with its API key emptied). During migration, `SearchResult` still behaves like a
 mapping, so legacy reads such as `result.get("rt_topic_id")` continue to work.
 
 Combined rows additionally carry `provider_slug`, `provider_label`,
@@ -183,7 +184,9 @@ in `acquisition.py` behind one interface
 1. **magnet-direct** — result carries a real `info_hash`; build a magnet
    (Apibay, Knaben, SolidTorrents, Nyaa, YTS — and any unregistered source).
 2. **magnet-lazy-resolve** — hash lives on the topic/post page, fetched on
-   demand (`rutracker.resolve_info_hash`, `fitgirl.resolve_info_hash`).
+   demand (`rutracker.resolve_info_hash`, `fitgirl.resolve_info_hash`), or in
+   a Jackett/Prowlarr row's `.torrent` (`torznab.resolve_info_hash`; rows that
+   list an infohash or magnet need no request).
 3. **torrent-file-handoff** — no public magnet; fetch the `.torrent` and open
    it in the system client (Online-Fix; file host is referer-gated).
 4. **direct-download** — no torrent at all; stream files straight to the
@@ -623,7 +626,10 @@ before its contents). Search runs in `search_session.py`, `search_control.py`
 (deadlines, Retry-After pauses), `search_diagnostics.py` and `search_errors.py`;
 rows are `search_result.py`; `search_profiles.py` holds named profiles. Source
 clients: `knaben.py`, `apibay_cache.py`, `nyaa.py` (catalog supplement),
-`fitgirl.py`, `online_fix.py`, `rutracker.py`, `madokami.py`, `libgen.py`
+`fitgirl.py`, `online_fix.py`, `rutracker.py`, `torznab.py` (the user's
+Jackett/Prowlarr, which Software › RuTracker searches through instead of the
+Cloudflare-blocked site; [ADR-0035](docs/adr/0035-rutracker-through-jackett-or-prowlarr.md)),
+`madokami.py`, `libgen.py`
 (mirror failover, keyed download link, chunked download), `fdroid.py`.
 Filtering and ranking: `filters.py`, `language_tags.py`, `name_rules.py`,
 `result_view.py`, `result_details.py` (listing metadata, filename hints,
