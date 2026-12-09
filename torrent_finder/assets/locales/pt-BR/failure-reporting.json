@@ -20,5 +20,7 @@
   "Search incomplete • n explains why": "Busca incompleta • n explica o motivo",
   "Search stopped • n explains the search": "Busca parada • n explica a busca",
   "Couldn't search {missing} of {total} titles (timed out): {titles}{more}": "Não foi possível buscar {missing} de {total} títulos (tempo esgotado): {titles}{more}",
-  "Couldn't search {missing} of {total} titles: {titles}{more}": "Não foi possível buscar {missing} de {total} títulos: {titles}{more}"
+  "Couldn't search {missing} of {total} titles: {titles}{more}": "Não foi possível buscar {missing} de {total} títulos: {titles}{more}",
+  "RuTracker refused the app access to its search (HTTP 403). This is not a login problem.": "O RuTracker recusou o acesso do app à busca (HTTP 403). Não é um problema de login.",
+  "RuTracker returned a page the app can't read; its layout may have changed.": "O RuTracker retornou uma página que o app não consegue ler; o layout pode ter mudado."
 }

@@ -186,5 +186,70 @@ class EmptyBecauseBlockedTests(unittest.TestCase):
                 self.assertIn("Search failed", shown)
 
 
+RESULTS_PAGE = ('<table class="forumline tablesorter" id="tor-tbl"><tbody>'
+                '<tr id="trs-tr-111"><td><a data-topic_id="111" class="med tLink tt-text bold">Saki 01</a></td>'
+                '<td class="tor-size" data-ts_text="1400"></td><td><b class="seedmed">5</b></td>'
+                '<td class="leechmed">1</td></tr></tbody></table>')
+EMPTY_RESULTS_PAGE = '<table class="forumline tablesorter" id="tor-tbl"><tbody></tbody></table>'
+
+
+class LoggedIn(unittest.TestCase):
+    """A saved login and a live session whose next page is *page*."""
+
+    def setUp(self):
+        for name, value in (("_session", None), ("_session_credentials", ("user", "secret")),
+                            ("_blocked_until", 0.0), ("_failed_login", "")):
+            patcher = patch.object(rutracker, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        config = patch.object(rutracker, "rutracker_config", return_value={"username": "user", "password": "secret"})
+        config.start()
+        self.addCleanup(config.stop)
+        self.session = Mock()
+        rutracker._session = self.session
+
+    def answer(self, text, status=200, url="https://rutracker.org/forum/tracker.php?nm=Saki", **headers):
+        self.session.get.return_value = Page(text, status, headers=headers, url=url)
+
+
+class SearchPageTests(LoggedIn):
+    """2026-12-09 audit: a page that isn't a results page read as "no results"."""
+
+    def search(self):
+        with self.assertRaises(SearchError) as caught:
+            rutracker.search("Saki")
+        return caught.exception
+
+    def test_rows_and_a_real_empty_results_page(self):
+        self.answer(RESULTS_PAGE)
+        self.assertEqual([(row.name, row["rt_topic_id"]) for row in rutracker.search("Saki")], [("Saki 01", "111")])
+        self.answer(EMPTY_RESULTS_PAGE)
+        self.assertEqual(rutracker.search("Saki"), [])  # the table is there: nothing matched
+
+    def test_a_page_without_the_results_table_is_not_an_empty_search(self):
+        self.answer("<html><body>Технические работы</body></html>")
+        error = self.search()
+        self.assertEqual(error.status, "error")
+        self.assertIn("RuTracker returned a page the app can't read", str(error))
+        self.assertIs(rutracker._session, self.session)  # nothing says the login ended
+
+    def test_the_login_form_instead_of_results_is_an_expired_login(self):
+        self.answer('<form action="login.php"><input name="login_username"></form>')
+        error = self.search()
+        self.assertEqual(error.status, "login_error")
+        self.assertIn("ended the login session", str(error))
+        self.assertIsNone(rutracker._session)  # the next search logs in again
+
+    def test_a_refusal_without_a_browser_check_is_not_a_login_problem(self):
+        self.answer("<html>Forbidden</html>", 403)
+        error = self.search()
+        self.assertEqual(error.status, "blocked")
+        self.assertIn("refused the app access to its search (HTTP 403)", str(error))
+        self.assertNotIn("login session", str(error))
+        self.assertIn(rutracker.browser_search_url("Saki"), str(error))
+        self.answer("<html>Server error</html>", 502)
+        self.assertEqual(str(self.search()), "Source returned HTTP 502.")
+
+
 if __name__ == "__main__":
     unittest.main()

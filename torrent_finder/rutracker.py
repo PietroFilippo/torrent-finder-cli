@@ -172,10 +172,14 @@ def search(query: str) -> list[SearchResult]:
         with _session_lock:
             _blocked_until, _blocked_reason = time.monotonic() + _BLOCK_BACKOFF, "blocked"
         raise _with_browser_link(_login_error("blocked"), query)
-    if r.status_code in (401, 403) or "login.php" in r.url:
-        with _session_lock:
-            _session = None  # log in again on the next search
-        raise SearchError(t("RuTracker ended the login session. Press r to log in again."), status="login_error")
+    if r.status_code == 401 or "login.php" in r.url:
+        _drop_session(session)
+        raise _session_ended()
+    if r.status_code == 403:  # no browser check: RuTracker itself said no
+        raise _with_browser_link(SearchError(t("RuTracker refused the app access to its search (HTTP 403). "
+                                               "This is not a login problem."), status="blocked"), query)
+    if r.status_code >= 400:
+        raise SearchError(t("Source returned HTTP {code}.", code=r.status_code), status="error")
     r.encoding = "cp1251"
     html = r.text
 
@@ -198,7 +202,26 @@ def search(query: str) -> list[SearchResult]:
             page_url=f"{_BASE}/viewtopic.php?t={tid.group(1)}",
             handle={"rt_topic_id": tid.group(1)},
         ))
+    if not results and 'id="tor-tbl"' not in html:
+        # No results table: not an empty search, but a page that isn't one.
+        if "login_username" in html:  # the login form came back
+            _drop_session(session)
+            raise _session_ended()
+        raise SearchError(t("RuTracker returned a page the app can't read; its layout may have changed."),
+                          status="error")
     return results
+
+
+def _drop_session(session) -> None:
+    """Forget *session* (its login ended), so the next request logs in again."""
+    global _session
+    with _session_lock:
+        if _session is session:
+            _session = None
+
+
+def _session_ended() -> SearchError:
+    return SearchError(t("RuTracker ended the login session. Press r to log in again."), status="login_error")
 
 
 def resolve_info_hash(topic_id: str) -> str | None:
