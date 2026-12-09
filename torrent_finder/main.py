@@ -1154,7 +1154,7 @@ def _bookmarks_flow(cli_filters=None):
         if cancelled:
             continue
         if results is None or isinstance(results, SearchError):
-            _notice(t('Saved search failed. Try again later.'))
+            _notice(str(results) if results is not None and str(results) else t('Saved search failed. Try again later.'))
             continue
         provider.last_queries = entry["queries"]
         if operation == "refresh":

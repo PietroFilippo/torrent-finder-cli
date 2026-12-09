@@ -122,7 +122,8 @@ def _browse_works(provider, catalog, criteria, cli_filters, browse_fn):
         if cancelled:
             continue
         if results is None or isinstance(results, SearchError):
-            read_details(t("Release search failed. Try again later."), t("Search unavailable"))
+            read_details(str(results) if results is not None and str(results) else t("Release search failed. Try again later."),
+                         t("Search unavailable"))
             continue
         provider.last_queries = queries
         from torrent_finder.state import add_history_entry
