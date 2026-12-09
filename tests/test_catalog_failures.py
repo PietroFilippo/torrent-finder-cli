@@ -27,7 +27,7 @@ from torrent_finder.resolvers.failures import (BAD_RESPONSE, MISSING_KEY, RATE_L
                                                WorkList, from_exception, incomplete_note, retry_after)
 from torrent_finder.resolvers.types import CreatorFacet, Entity, Work
 from torrent_finder.search_errors import SearchError
-from torrent_finder.ui import creator
+from torrent_finder.ui import creator, discovery
 
 
 def response(status, payload=None, headers=None, text=None):
@@ -475,6 +475,42 @@ class PagingTests(unittest.TestCase):
             creator._works_select_prompt([Work("Paprika")], ENTITY, facet, note="List incomplete: [x] cut")
         footer = select.call_args.kwargs["footer"]
         self.assertTrue(footer.endswith("\n[warn]List incomplete: \\[x] cut[/warn]"))
+
+
+class SearchErrorTextTests(unittest.TestCase):
+    def test_discovery_shows_the_real_search_error(self):
+        from torrent_finder.providers.anime_provider import AnimeProvider
+        from torrent_finder.resolvers import topics
+        from torrent_finder.resolvers.titles import CATALOGS, TitleMatch
+        match = TitleMatch("anime", "1", Work("Paprika"))
+        steps = iter(("pick", "search", "back"))
+
+        def select(items, **kwargs):
+            step = next(steps)
+            if step == "pick":  # check the title, then review its names
+                items[0].toggled = True
+            if step == "back":
+                return None
+            return next(i for i, item in enumerate(items) if item.value == "search")
+
+        details = []
+        with patch.object(discovery, "_lookup", return_value=([match], False)), \
+             patch.object(discovery, "arrow_select", side_effect=select), \
+             patch.object(discovery, "_run_cancellable", return_value=(False, SearchError("Nyaa is rate limiting."))), \
+             patch.object(discovery, "read_details", side_effect=lambda text, title: details.append(text)):
+            outcome = discovery._browse_works(AnimeProvider(), CATALOGS[0],
+                                              [topics.Topic("genre", "Action", "Action")], None, Mock())
+        self.assertEqual((outcome, details), ("back", ["Nyaa is rate limiting."]))
+
+    def test_saved_searches_show_the_real_search_error(self):
+        from torrent_finder import main
+        entry = {"kind": "search", "queries": ["Paprika"]}
+        notices = []
+        with patch.object(main, "_saved_data_action", side_effect=[("search", entry), Mock(), None]), \
+             patch("torrent_finder.ui.creator._run_cancellable", return_value=(False, SearchError("Knaben is down."))), \
+             patch("torrent_finder.ui.creator._notice", side_effect=notices.append):
+            main._bookmarks_flow()
+        self.assertEqual(notices, ["Knaben is down."])
 
 
 class PublicIpCheckTests(unittest.TestCase):
