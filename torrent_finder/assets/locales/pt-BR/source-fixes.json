@@ -11,6 +11,8 @@
   "{source}'s {check} browser check blocked the app. The app can't pass that check; open the page in your browser.": "A verificação de navegador ({check}) do {source} bloqueou o app. O app não consegue passar nessa verificação; abra a página no seu navegador.",
   "Libgen's mirrors returned pages that aren't search results.": "Os espelhos do Libgen retornaram páginas que não são resultados de busca.",
   "{site}'s {check} browser check blocked the app. The app can't pass that check; try again later, or search in your browser: {url}": "A verificação de navegador ({check}) do {site} bloqueou o app. O app não consegue passar nessa verificação; tente de novo mais tarde ou busque no seu navegador: {url}",
+  "Madokami refused access (HTTP {code}).": "O Madokami recusou o acesso (HTTP {code}).",
+  "{site}'s {check} browser check blocked the app — credentials not tested": "A verificação de navegador ({check}) do {site} bloqueou o app — credenciais não testadas",
   "Couldn't reach FitGirl's site; try again later.": "Não foi possível acessar o site do FitGirl; tente de novo mais tarde.",
   "FitGirl answered with a page that isn't its search results; try again later.": "O FitGirl respondeu com uma página que não é a dos resultados de busca; tente de novo mais tarde.",
   "FitGirl has removed this post (its page is gone).": "O FitGirl removeu este post (a página dele não existe mais).",
