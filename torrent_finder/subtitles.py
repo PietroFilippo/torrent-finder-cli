@@ -4,14 +4,17 @@
 import os
 import re
 import warnings
+from http import HTTPStatus
 from typing import Optional
 
 # Suppress subliminal/pkg_resources warnings
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
+import requests
 from babelfish import Language
-from subliminal import Video, download_best_subtitles, save_subtitles, scan_video
+from subliminal import ProviderPool, Video, save_subtitles, scan_video
 from subliminal.cache import region as _subliminal_region
+from subliminal.exceptions import AuthenticationError, DownloadLimitExceeded, ServiceUnavailable
 
 from rich.markup import escape
 from torrent_finder.constants import console, get_download_dir
@@ -35,6 +38,126 @@ from torrent_finder.credentials import opensubtitles_config, addic7ed_config
 # TVsubtitles went in December 2026: www.podnapisi.net no longer resolves, and
 # TVsubtitles moved its search to search2.php, so subliminal's search.php gets 403.
 SUBTITLE_PROVIDERS = ["opensubtitlescom", "addic7ed"]
+
+# How each provider is named on screen.
+_PROVIDER_NAMES = {"opensubtitlescom": "OpenSubtitles.com", "addic7ed": "Addic7ed"}  # i18n: ignore — source names
+
+# Reason phrases OpenSubtitles.com errors carry in place of the status code.
+_HTTP_PHRASES = {status.phrase.lower(): status.value for status in HTTPStatus}
+
+
+class _ErrorRecorder:
+    """Stands in for a provider and notes the error a search or download raises."""
+
+    def __init__(self, provider, note):
+        self._provider = provider
+        self._note = note
+
+    def __getattr__(self, name):
+        return getattr(self._provider, name)
+
+    def _call(self, method, *args):
+        try:
+            return method(*args)
+        except Exception as error:
+            self._note(error)
+            raise
+
+    def list_subtitles(self, video, languages):
+        return self._call(self._provider.list_subtitles, video, languages)
+
+    def download_subtitle(self, subtitle):
+        return self._call(self._provider.download_subtitle, subtitle)
+
+
+class _ReportingPool(ProviderPool):
+    """A ProviderPool that keeps each provider's error.
+
+    subliminal catches every provider error and only logs it, so a search where
+    every provider failed looks the same as one that found nothing. This pool
+    keeps the last error of each provider and which providers answered the
+    search, so the user can be told why.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.errors: dict = {}
+        self.answered: set = set()
+
+    def _note(self, name, error):
+        self.errors[name] = error
+
+    def __getitem__(self, name):
+        try:
+            provider = super().__getitem__(name)  # initialises it on first use: logins fail here
+        except Exception as error:
+            self._note(name, error)
+            raise
+        return _ErrorRecorder(provider, lambda error: self._note(name, error))
+
+    def list_subtitles_provider(self, provider, video, languages):
+        result = super().list_subtitles_provider(provider, video, languages)
+        if result.ok():
+            self.answered.add(provider)
+        return result
+
+    def failures(self):
+        """``(search, download)``: lists of (provider, error) in provider order.
+
+        A provider that failed before answering the search failed the search;
+        one that answered and then failed, failed a download.
+        """
+        search, download = [], []
+        for name in self.providers:
+            if name in self.errors:
+                (download if name in self.answered else search).append((name, self.errors[name]))
+        return search, download
+
+
+def _failure_reason(error) -> str:
+    """A few words on why a provider failed, e.g. "HTTP 400" or "unreachable"."""
+    chain, current = [], error
+    while current is not None and len(chain) < 5 and current not in chain:
+        chain.append(current)
+        current = current.__cause__ or current.__context__
+    for current in chain:
+        if isinstance(current, (requests.Timeout, TimeoutError)):
+            return t("timed out")
+        if isinstance(current, requests.ConnectionError):
+            return t("unreachable")
+        response = getattr(current, "response", None)
+        if isinstance(current, requests.HTTPError) and response is not None:
+            return f"HTTP {response.status_code}"  # i18n: ignore — status code
+    if isinstance(error, DownloadLimitExceeded):
+        return t("download limit reached")
+    if isinstance(error, AuthenticationError):
+        return t("login rejected")
+    if isinstance(error, ServiceUnavailable):
+        return "HTTP 503"  # i18n: ignore — status code
+    text = " ".join(str(error).split())
+    code = _HTTP_PHRASES.get(text.lower())
+    if code:
+        return f"HTTP {code}"  # i18n: ignore — status code
+    return text[:80] or type(error).__name__
+
+
+def _failure_list(failures) -> str:
+    """``OpenSubtitles.com (HTTP 400), Addic7ed (unreachable)``."""
+    return ", ".join(f"{_PROVIDER_NAMES.get(name, name)} ({_failure_reason(error)})"  # i18n: ignore — names and reasons
+                     for name, error in failures)
+
+
+def _fetch_best(video, languages, provider_configs):
+    """Search every provider and download the best subtitle per language.
+
+    Returns ``(found, search_failures, download_failures)``; the failures are
+    (provider, error) pairs.
+    """
+    wanted = set(languages)
+    with _ReportingPool(providers=SUBTITLE_PROVIDERS, provider_configs=provider_configs) as pool:
+        listed = pool.list_subtitles(video, wanted)
+        found = pool.download_best_subtitles(listed, video, wanted)
+    return (found, *pool.failures())
 
 
 def _lang_label(language) -> str:
@@ -171,13 +294,7 @@ def download_subtitles(torrent_name: str, video_path: Optional[str] = None) -> l
 
         with console.status(t("[accent]Downloading subtitles for '[highlight]{torrent_name}[/highlight]'...[/accent]", torrent_name=escape(torrent_name)), spinner=theme.SPINNER):
             # subliminal downloads the best subtitle per requested language.
-            best_subtitles = download_best_subtitles(
-                [video], set(languages),
-                providers=SUBTITLE_PROVIDERS,
-                provider_configs=provider_configs,
-            )
-
-        found = best_subtitles.get(video, [])
+            found, search_failures, download_failures = _fetch_best(video, languages, provider_configs)
 
         dl_dir = get_download_dir()
         os.makedirs(dl_dir, exist_ok=True)
@@ -197,6 +314,7 @@ def download_subtitles(torrent_name: str, video_path: Optional[str] = None) -> l
         # primary-first list of paths. A generic request (e.g. ``por``) matches
         # any country of that language.
         ordered_paths: list[str] = []
+        missing = False
         for lang in languages:
             match = None
             want_country = getattr(lang, "country", None)
@@ -209,9 +327,21 @@ def download_subtitles(torrent_name: str, video_path: Optional[str] = None) -> l
                     ordered_paths.append(match)
                 console.print(f"[success]✓ {escape(_lang_label(lang))} — {escape(os.path.basename(match))}[/success]")
             else:
+                missing = True
                 console.print(t("[warning]✗ {value} — no subtitle found.[/warning]", value=escape(_lang_label(lang))))
 
+        # A source that failed may have had the missing languages: say which
+        # failed and why, rather than blame the release name.
+        if missing and search_failures:
+            console.print(t("[warning]Couldn't search {sources}.[/warning]",
+                            sources=escape(_failure_list(search_failures))))
+        if missing and download_failures:
+            console.print(t("[warning]Couldn't download from {sources}.[/warning]",
+                            sources=escape(_failure_list(download_failures))))
+
         if not ordered_paths:
+            if search_failures or download_failures:
+                return []
             console.print(t("[warning]No subtitles found matching that release.[/warning]"))
             # Only meaningful when we matched by name — with a hashed file there's
             # nothing better to fall back to.

@@ -1,0 +1,6 @@
+{
+  "[warning]Couldn't download from {sources}.[/warning]": "[warning]Não foi possível baixar de {sources}.[/warning]",
+  "[warning]Couldn't search {sources}.[/warning]": "[warning]Não foi possível buscar em {sources}.[/warning]",
+  "download limit reached": "limite de downloads atingido",
+  "unreachable": "inacessível"
+}
