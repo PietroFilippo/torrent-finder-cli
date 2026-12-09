@@ -20,11 +20,14 @@ classifiers = [
 ]
 # NOTE: deps mirror requirements.txt. subliminal/babelfish are only imported
 # lazily (subtitle search), but are required for that feature to work.
+# subliminal 2.8 keeps the OpenSubtitles.com results it already has when the API
+# stops paging ("Pagination too deep" past 1000 results); older versions drop
+# them all. The floor also makes `pip install -U` upgrade an older subliminal.
 dependencies = [
     "requests",
     "rich",
     "readchar",
-    "subliminal",
+    "subliminal>=2.8",
     "babelfish",
     "packaging",
 ]
