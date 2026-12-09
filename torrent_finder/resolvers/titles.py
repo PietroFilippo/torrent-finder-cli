@@ -4,11 +4,13 @@
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import re
+import threading
 import unicodedata
 
 from torrent_finder import credentials
 from torrent_finder.i18n import N_, t
 from torrent_finder.resolvers import anilist, tmdb, igdb, openlibrary
+from torrent_finder.resolvers.failures import UNREACHABLE, CatalogError
 from torrent_finder.resolvers.types import Work
 from torrent_finder.search_errors import SearchError
 
@@ -85,6 +87,36 @@ _JOINED_HYPHEN = re.compile(r"(?<=[A-Za-z])-(?!(?:sama|kun|chan|san|senpai|sempa
                             r"(?=[A-Za-z])", re.I)
 
 
+_alias_lookup = threading.local()  # this thread's last known_aliases() failure
+
+
+def find_aliases(key, query, limit=3):
+    """``known_aliases`` with its failure: ``(names, failure)``.
+
+    ``failure`` is the CatalogError that ended the lookup (a SearchError whose
+    text says why: "AniList is rate limiting requests …"), or None when
+    AniList answered every request made. The lookup stops at the first failed
+    request: trying more spellings against a failing or rate-limited AniList
+    would only spend more of its 30 requests a minute.
+    """
+    from torrent_finder.result_view import reduced_title, same_title, short_vowel_spelling, title_starts_with
+    for search in dict.fromkeys(filter(None, (query, short_vowel_spelling(query), reduced_title(query)))):
+        data = anilist._post(_MEDIA_SEARCH, {"search": search, "type": key.upper(), "page": 1})
+        if not isinstance(data, dict):
+            return (), anilist.last_error() or CatalogError(anilist.SERVICE, UNREACHABLE)
+        nodes = (data.get("Page") or {}).get("media") or []
+        for index, node in enumerate(nodes):  # one page; names must match exactly
+            title = node.get("title") or {}
+            names = [name for name in (title.get("romaji"), title.get("english"), title.get("native"),
+                                       *(node.get("synonyms") or [])) if isinstance(name, str)]
+            exact = any(same_title(name, query) for name in names)
+            prefix = index == 0 and any(isinstance(name, str) and title_starts_with(name, query)
+                                        for name in (title.get("romaji"), title.get("english")))
+            if exact or prefix:
+                return _alias_names(title, node.get("synonyms") or [], query, limit), None
+    return (), None
+
+
 def known_aliases(key, query, limit=3):
     """Other names of the work a query names, for a search that found nothing
     under the typed name: "Yokohama Shopping Log" → ("Yokohama Kaidashi Kikou",),
@@ -96,22 +128,18 @@ def known_aliases(key, query, limit=3):
     spelling only: "Yusha" doesn't find "Yuusha"). A work counts when one of the
     first matches lists the query as a title or synonym (ignoring long vowels
     and hyphens), or when the top match's title starts with the query (at least
-    two words). () when nothing qualifies or AniList fails.
+    two words). () when nothing qualifies or AniList fails; a failure stops
+    the lookup at once, and ``last_failure()`` then says why.
     """
-    from torrent_finder.result_view import reduced_title, same_title, short_vowel_spelling, title_starts_with
-    for search in dict.fromkeys(filter(None, (query, short_vowel_spelling(query), reduced_title(query)))):
-        data = anilist._post(_MEDIA_SEARCH, {"search": search, "type": key.upper(), "page": 1})
-        nodes = ((data or {}).get("Page") or {}).get("media") or []
-        for index, node in enumerate(nodes):  # one page; names must match exactly
-            title = node.get("title") or {}
-            names = [name for name in (title.get("romaji"), title.get("english"), title.get("native"),
-                                       *(node.get("synonyms") or [])) if isinstance(name, str)]
-            exact = any(same_title(name, query) for name in names)
-            prefix = index == 0 and any(isinstance(name, str) and title_starts_with(name, query)
-                                        for name in (title.get("romaji"), title.get("english")))
-            if exact or prefix:
-                return _alias_names(title, node.get("synonyms") or [], query, limit)
-    return ()
+    names, failure = find_aliases(key, query, limit)
+    _alias_lookup.failure = failure
+    return names
+
+
+def last_failure():
+    """Why this thread's last ``known_aliases`` call found nothing because
+    AniList failed: the CatalogError, or None when AniList answered."""
+    return getattr(_alias_lookup, "failure", None)
 
 
 def _alias_names(title, synonyms, query, limit):

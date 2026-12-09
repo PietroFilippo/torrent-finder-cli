@@ -1,8 +1,8 @@
 """Catalog outages, rate limits and short lists never read as "nothing found".
 
 Covers the creator resolvers (AniList, Jikan, Wikidata, Open Library, TMDB,
-IGDB) and the creator screens that show their failures. Every HTTP call is
-mocked.
+IGDB), the creator screens that show their failures, and the alias lookup
+that stops at the first failure. Every HTTP call is mocked.
 """
 
 import json
@@ -18,7 +18,7 @@ import isolation  # noqa: F401  # redirected settings and the shared test baseli
 import requests
 
 from torrent_finder import i18n
-from torrent_finder.resolvers import anilist, igdb, jikan, openlibrary, tmdb, wikidata
+from torrent_finder.resolvers import anilist, igdb, jikan, openlibrary, titles, tmdb, wikidata
 from torrent_finder.resolvers.failures import (BAD_RESPONSE, MISSING_KEY, RATE_LIMITED, REFUSED,
                                                REJECTED_KEY, SERVER, TIMEOUT, UNREACHABLE, CatalogError,
                                                WorkList, from_exception, incomplete_note, retry_after)
@@ -312,6 +312,34 @@ class IgdbTests(unittest.TestCase):
         with patch.object(igdb, "_request", side_effect=[[{"game": 1}], CatalogError("IGDB", SERVER, status_code=500)]):
             with self.assertRaises(CatalogError):
                 igdb.developer_works(ENTITY)
+
+
+class AliasLookupTests(unittest.TestCase):
+    def setUp(self):
+        reset_anilist(self)
+
+    def test_the_lookup_stops_at_the_first_failure_and_says_why(self):
+        limited = response(429, headers={"Retry-After": "60", "X-RateLimit-Limit": "30"})
+        with patch.object(anilist.requests, "post", return_value=limited) as post:
+            found = titles.known_aliases("manga", "Tate no Yusha no Nariagari")
+            names, failure = titles.find_aliases("manga", "Tate no Yusha no Nariagari")
+        self.assertEqual((found, names), ((), ()))
+        self.assertEqual(post.call_count, 1)  # neither the other spellings nor the second lookup asked again
+        self.assertEqual(titles.last_failure().reason, RATE_LIMITED)
+        self.assertEqual(failure.reason, RATE_LIMITED)
+
+    def test_a_patched_quiet_failure_also_stops(self):
+        with patch.object(titles.anilist, "_post", return_value=None) as post:
+            self.assertEqual(titles.known_aliases("manga", "Tate no Yusha no Nariagari"), ())
+        self.assertEqual(post.call_count, 1)
+        self.assertIsInstance(titles.last_failure(), CatalogError)
+
+    def test_an_answered_lookup_has_no_failure(self):
+        page = {"Page": {"media": [{"id": 1, "title": {"romaji": "Yokohama Kaidashi Kikou"},
+                                    "synonyms": ["Yokohama Shopping Log"]}]}}
+        with patch.object(titles.anilist, "_post", return_value=page):
+            self.assertEqual(titles.known_aliases("manga", "Yokohama Shopping Log"), ("Yokohama Kaidashi Kikou",))
+        self.assertIsNone(titles.last_failure())
 
 
 def run_inline(fn, message, cancel=None):
