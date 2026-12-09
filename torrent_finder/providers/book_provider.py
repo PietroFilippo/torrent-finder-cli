@@ -28,6 +28,7 @@ class BookProvider(BaseProvider):
     # same quirk the Movies provider works around.
     apibay_fallback_categories = (601, 102)
     knaben_categories = (9_000_000,)  # Books parent category
+    torznab_categories = (7000, 3030)  # Books, Audio/Audiobook
     solidtorrents_category = "eBook"
     # Rank by how well a listing matches the requested work. Knaben set to Auto
     # helps when Libgen answers with other books only ("Tomorrow and Tomorrow").

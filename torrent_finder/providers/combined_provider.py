@@ -21,7 +21,7 @@ SEARCH_SECONDS = 30.0
 _LABELS = {
     "games": N_("Games · General"), "online-fix": N_("Games · Online-Fix"),
     "fitgirl": N_("Games · FitGirl"), "software": N_("Software · Desktop"),
-    "mobile": N_("Software · Mobile"), "rutracker": N_("Software · RuTracker"),
+    "mobile": N_("Software · Mobile"), "rutracker": N_("RuTracker"),
     "manga": N_("Manga · General"), "madokami": N_("Manga · Madokami"),
 }
 

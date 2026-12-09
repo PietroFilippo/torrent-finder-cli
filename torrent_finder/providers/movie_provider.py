@@ -56,6 +56,7 @@ class MovieProvider(BaseProvider):
     apibay_fallback_categories = (201, 207)
     # Knaben's normalized TV + Movies parent categories.
     knaben_categories = (2_000_000, 3_000_000)
+    torznab_categories = (2000, 5000)  # Movies, TV
     solidtorrents_category = "Movie"  # i18n: ignore — service/engine identity, including external category values
     nyaa_category = "4_1"  # Live Action - English-translated (J-dramas, Asian films/TV)
     # Rank the requested film above sequels, remakes and franchise bundles.

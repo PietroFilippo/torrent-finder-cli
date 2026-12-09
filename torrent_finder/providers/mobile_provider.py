@@ -24,6 +24,7 @@ class MobileProvider(BaseProvider):
     icon = "📱"
     categories = [306]  # The Pirate Bay "Android" (iOS 305 left out on purpose)
     knaben_categories = (8_001_000,)  # Mobile / Android
+    torznab_categories = (4070,)  # PC/Mobile-Android
     solidtorrents_category = "Apps"  # i18n: ignore — service/engine identity, including external category values
     search_note = N_("Mobile is Android-only (APK / MOD / OBB); iOS/IPA isn't covered.")
 

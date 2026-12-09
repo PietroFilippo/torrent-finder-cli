@@ -23,6 +23,7 @@ class GameProvider(BaseProvider):
     # once with all game categories in a single comma-separated request.
     apibay_fallback_categories = tuple(categories)
     knaben_categories = (4_000_000, 7_000_000)  # PC + Console
+    torznab_categories = (1000, 4050)  # Console, PC/Games
     solidtorrents_category = "Game"  # i18n: ignore — service/engine identity, including external category values
 
     default_filters = FilterConfig(exclude_keywords=["update only", "update v"])  # i18n: ignore — literal service or release-name match data

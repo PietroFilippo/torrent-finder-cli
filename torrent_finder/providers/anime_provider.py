@@ -14,6 +14,7 @@ class AnimeProvider(BaseProvider):
     icon = "🍙"
     categories = [201, 205, 207, 208]  # Movies, TV, HD Movies, HD TV
     knaben_categories = (6_000_000,)  # Anime parent category
+    torznab_categories = (5070,)  # TV/Anime
     solidtorrents_category = "Anime"  # i18n: ignore — service/engine identity, including external category values
     nyaa_category = "1_2"  # Anime - English-translated
     nyaa_categories = {"1_2": N_("English-translated"), "1_3": N_("Non-English-translated"),

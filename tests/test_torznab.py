@@ -178,5 +178,67 @@ class CredentialTests(unittest.TestCase):
         self.assertIs(self.verify(requests.ConnectionError("refused"))[0], None)
 
 
+class CategoryEngineTests(unittest.TestCase):
+    """RuTracker is a general tracker: with a feed saved, each category searches
+    it for its own category (user request, 2026-12-09)."""
+
+    EXPECTED = {"movies": (2000, 5000), "anime": (5070,), "manga": (7030,), "books": (7000, 3030),
+                "games": (1000, 4050), "software": (4000,), "mobile": (4070,)}
+
+    def test_each_category_asks_the_feed_for_its_own(self):
+        from torrent_finder.providers import PROVIDERS
+        for provider in PROVIDERS:
+            with self.subTest(provider=provider.slug):
+                bridged = [e for e in provider.engines if e.name == "Jackett/Prowlarr"]
+                if provider.slug == "rutracker":
+                    self.assertEqual(len(bridged), 1)  # its own, uncategorised
+                elif provider.slug in self.EXPECTED:
+                    self.assertEqual(len(bridged), 1)
+                    with saved(), patch.object(torznab.requests, "get", return_value=response(FEED)) as get:
+                        bridged[0].search_fn("Mahjong Hourouki")
+                    expected = ",".join(map(str, self.EXPECTED[provider.slug]))
+                    self.assertEqual(get.call_args.kwargs["params"]["cat"], expected)
+                else:  # dedicated sites and the combined provider
+                    self.assertEqual(bridged, [])
+
+    def test_it_runs_only_with_a_feed_and_otherwise_says_what_it_needs(self):
+        from torrent_finder.providers.movie_provider import MovieProvider
+        with patch.object(torznab, "configured", return_value=False):
+            provider = MovieProvider()
+            self.assertNotIn("Jackett/Prowlarr", [e.name for e in provider.effective_engines])
+            engine = next(e for e in provider.engines if e.name == "Jackett/Prowlarr")
+            self.assertIn("Credentials → Jackett / Prowlarr", engine.off_hint())
+            self.assertIn("Credentials → Jackett / Prowlarr", engine.description)
+        rows = [torznab.SearchResult(name="Mahjong Horoki (1984) DVDRip", info_hash="e" * 40,
+                                     source="Jackett/Prowlarr")]
+        with patch.object(torznab, "configured", return_value=True), \
+             patch.object(torznab, "search", return_value=rows) as search:
+            provider = MovieProvider()
+            for engine in provider.engines:
+                if engine.name != "Jackett/Prowlarr":
+                    engine.search_fn = lambda query: []
+            results = SearchSession([provider], ["Mahjong Horoki"]).run()
+        self.assertEqual([r.name for r in results], ["Mahjong Horoki (1984) DVDRip"])
+        self.assertEqual(search.call_args.args[1], (2000, 5000))
+
+    def test_rutracker_is_a_main_menu_row_not_software(self):
+        from torrent_finder.providers import PROVIDER_MENU, SOFTWARE_GROUP, get_provider, group_for
+        rutracker = get_provider("rutracker")
+        self.assertIn(rutracker, PROVIDER_MENU)
+        self.assertNotIn(rutracker, SOFTWARE_GROUP.children)
+        self.assertIsNone(group_for(rutracker))  # Esc at its prompt goes to the main menu
+
+    def test_filters_say_when_an_engine_cannot_run_now(self):
+        from torrent_finder.providers.movie_provider import MovieProvider
+        from torrent_finder.ui import prompts
+        seen = []
+        with patch.object(torznab, "configured", return_value=False), \
+             patch.object(prompts, "arrow_select", side_effect=lambda items, **kw: seen.extend(items)):
+            prompts.filter_menu(MovieProvider())
+        hints = {item.label: item.hint for item in seen if isinstance(item.value, tuple) and item.value[0] == "engine"}
+        self.assertEqual(hints["Jackett/Prowlarr"], "not searched now")
+        self.assertEqual(hints["Apibay"], "")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -45,6 +45,7 @@ class MangaProvider(BaseProvider):
     categories = [602]  # Apibay/TPB Comics
     # Nyaa Literature + Books / Comics.
     knaben_categories = (6_006_000, 9_002_000)
+    torznab_categories = (7030,)  # Books/Comics
     nyaa_category = "3_1"  # Literature - English-translated (default Nyaa engine)
 
     supports_subtitles = False

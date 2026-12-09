@@ -23,9 +23,11 @@ class RuTrackerProvider(BaseProvider):
     slug = "rutracker"
     icon = "🧲"
     categories = []  # not Apibay-based; the engine talks to rutracker.org directly
-    search_note = N_("Needs a RuTracker login, or a Jackett/Prowlarr feed for RuTracker: both under the "
-                     "credentials menu on the provider screen.")
-    empty_advice = (("software", N_("Software · Desktop searches public trackers, no login needed.")),)
+    search_note = N_("A general tracker: films, series, music, books, software, games. rutracker.org blocks "
+                     "programs, so it is searched through your own Jackett or Prowlarr (Credentials → "
+                     "Jackett / Prowlarr); with only a RuTracker login, a search links it in your browser.")
+    empty_advice = (("all", N_("Search across providers searches every category's public trackers, "
+                               "no login needed.")),)
 
     supports_subtitles = False
     supports_streaming = False

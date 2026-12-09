@@ -119,7 +119,8 @@ def search(query, knaben=None, apibay=None, fdroid_rows=None, fdroid_on=False):
 class MobileSearchTests(unittest.TestCase):
     def test_knaben_first_with_apibay_as_fallback_and_f_droid_off(self):
         modes = {e.name: e.mode for e in MobileProvider().engines}
-        self.assertEqual(modes, {"Knaben": "on", "Apibay": "auto", "SolidTorrents": "off", "F-Droid": "off"})
+        self.assertEqual(modes, {"Knaben": "on", "Apibay": "auto", "SolidTorrents": "off", "F-Droid": "off",
+                                 "Jackett/Prowlarr": "on"})  # runs only once a feed is saved
         _, calls = search("Minecraft", knaben={"Minecraft": [row("[Android] Minecraft 1.21.72")]})
         self.assertEqual(calls, [("Knaben", "Minecraft")])
 
