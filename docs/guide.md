@@ -145,14 +145,23 @@ not independent catalogs.
 | Games › FitGirl | `fitgirl` | FitGirl | none |
 | Software › Desktop | `software` | APIBay, Knaben / – / SolidTorrents | none |
 | Software › Mobile | `mobile` | Knaben / APIBay / SolidTorrents, F-Droid | none |
-| Software › RuTracker | `rutracker` | RuTracker, or Jackett/Prowlarr when its feed is saved | required (a RuTracker login, or a Jackett/Prowlarr feed) |
 | Anime | `anime` | Nyaa, Knaben / – / APIBay, SolidTorrents | none |
 | Manga › General | `manga` | Nyaa (EN), APIBay Comics, Knaben, Madokami (with a saved login) / – / Nyaa (Raw), Nyaa (Non-English) | none (Madokami optional) |
 | Manga › Madokami | `madokami` | Madokami | required |
 | Books | `books` | Libgen, APIBay E-books and Audio books, Knaben / – / SolidTorrents | none |
+| RuTracker | `rutracker` | Jackett/Prowlarr when its feed is saved, otherwise RuTracker | a Jackett/Prowlarr feed (a RuTracker login alone only gets a browser link) |
 
 `movies`, `games` and `book` work for `-t` too, and `-t all` is
 [search across providers](#searching-across-providers).
+
+**RuTracker inside each category.** With a Jackett or Prowlarr feed saved
+([below](#providers-and-sources)), Movies & Series, Anime, Manga › General,
+Books, Games › General, Software › Desktop and Software › Mobile also search
+it, each for its own category (a **Jackett/Prowlarr** engine, On; set it Off in
+Filters & engines). Without a feed it doesn't run: Filters & engines marks it
+*not searched now*, its help says what it needs, and an empty search's advice
+mentions it. Any engine that can't run yet is marked the same way, such as
+General Manga's Madokami without a login.
 
 - **Movies & Series** covers films and TV. When a torrent holds several video
   files, the [episode flow](#episodes) starts by itself.
@@ -178,15 +187,16 @@ not independent catalogs.
   published per CPU type get the suggested build, the done panel says so and
   links the package page. Android checks the APK's signature on install;
   F-Droid's PGP signature is linked, not checked. F-Droid has no commercial apps.
-- **RuTracker**: software, audio, films and rare content. RuTracker now shows
+- **RuTracker** (its own row on the main menu): a general tracker for films,
+  series, music, books, software and games. RuTracker now shows
   Cloudflare's browser check to programs on its login and search pages, and
   its official API is disabled, so the app can't search rutracker.org itself;
   it does not get around the check. Two ways remain:
   - **Through Jackett or Prowlarr** (recommended). Run either tool, add its
     RuTracker indexer with your RuTracker login (it may need FlareSolverr for
     the Cloudflare check), and save its Torznab feed URL and API key under
-    **Credentials → Jackett / Prowlarr**. Software › RuTracker then searches
-    through it, and the direct login is not used. Jackett's `all` feed searches
+    **Credentials → Jackett / Prowlarr**. RuTracker then searches through it,
+    the direct login is not used, and the categories search it too (above). Jackett's `all` feed searches
     every indexer you added. Rows that come without an info hash are read from
     their `.torrent` when picked. A stopped Jackett, a rejected key or the
     indexer's own error is reported as a failure, with the indexer's reason.
@@ -1097,7 +1107,8 @@ What each one does (the variables are listed in the
 - **RuTracker**: a free account, for searching rutracker.org directly, which
   its Cloudflare check currently blocks (see [RuTracker](#providers-and-sources)).
 - **Jackett / Prowlarr**: the Torznab feed URL ("Copy Torznab Feed" in either
-  tool) and its API key. Software › RuTracker searches through it. Saving
+  tool) and its API key. RuTracker searches through it, and so does each
+  category for its own part ([RuTracker inside each category](#providers-and-sources)). Saving
   checks the feed by asking it for its capabilities.
 - **Madokami**: an account is required; the whole site is behind a login.
 - **Online-Fix**: optional; search and download work without it.
