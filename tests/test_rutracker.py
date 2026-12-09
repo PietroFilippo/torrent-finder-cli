@@ -179,7 +179,8 @@ class EmptyBecauseBlockedTests(unittest.TestCase):
                      patch.object(table.readchar, "readkey", side_effect=[readchar.key.ESC]):
                     table.interactive_select(results)
                 shown = " ".join(re.sub(r"\x1b\[[0-9;?]*[A-Za-z]|[║│]", " ", screen.file.getvalue()).split())
-                self.assertIn("No source could be searched, so nothing came back", shown)
+                # "answered", not "could be searched": a timeout reads the same way (2026-12-09 audit).
+                self.assertIn("No source answered, so nothing came back", shown)
                 self.assertIn(" ".join(reason.split()[:8]), shown)  # the reason itself, wrapped or not
                 self.assertNotIn("No results came back", shown)
                 self.assertIn("Search failed", shown)

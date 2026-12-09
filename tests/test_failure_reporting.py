@@ -8,19 +8,27 @@ and an empty screen that blamed nothing, everything or the wrong thing.
 Responses are fixtures: nothing here reaches the network.
 """
 
+import io
+import re
+import threading
 import unittest
 from unittest.mock import Mock, patch
 
+import readchar
 import requests
+from rich.console import Console
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
 from torrent_finder import fdroid, knaben
 from torrent_finder.providers.base import BaseProvider, SearchEngine
 from torrent_finder.providers.mobile_provider import MobileProvider
+from torrent_finder.result_view import missing_titles_note
 from torrent_finder.search_control import SharedResults, search_request
 from torrent_finder.search_diagnostics import RequestTrace, record_failure
+from torrent_finder.search_errors import SearchError
 from torrent_finder.search_result import SearchResult
 from torrent_finder.search_session import SearchSession
+from torrent_finder.ui import table
 
 CHECK = "<html><head><title>Just a moment...</title></head><body>cf-chl</body></html>"
 
@@ -66,6 +74,15 @@ def search(*engines, queries=("Example",), **run):
     provider = FixtureProvider()
     provider.engines = list(engines)
     return SearchSession([provider], list(queries)).run(**run)
+
+
+def render(results, width=120, height=30) -> str:
+    """The results screen's text with the frame's borders and colours taken out."""
+    screen = Console(file=io.StringIO(), width=width, height=height, color_system=None, force_terminal=True)
+    with patch.object(table, "console", screen), \
+         patch.object(table.readchar, "readkey", side_effect=[readchar.key.ESC]):
+        table.interactive_select(results)
+    return " ".join(re.sub(r"\x1b\[[0-9;?]*[A-Za-z]|[║│]", " ", screen.file.getvalue()).split())
 
 
 class BlockedPageTests(unittest.TestCase):
@@ -157,6 +174,95 @@ class NotSearchedTests(unittest.TestCase):
         search(engine)
         again = search(engine).session.diagnostics[0]
         self.assertEqual((again.status, again.requests), ("empty", 0))
+
+
+class EmptyScreenTests(unittest.TestCase):
+    def test_some_sources_failed_and_the_rest_found_nothing(self):
+        results = search(SearchEngine("Broken", "", asks(requests.ConnectionError("down"))),
+                         SearchEngine("Empty", "", lambda q: []))
+        outcome = table.empty_search(results)
+        self.assertEqual((outcome.kind, outcome.failed), ("partial", 1))
+        line = ("Nothing found by the sources that answered; 1 couldn't be searched: "
+                "Fixture / Broken: Network or HTTP request failed.")
+        self.assertEqual(table.empty_reason_line(outcome), line)
+        self.assertEqual(table.unsearched_reason(results), "")  # one source answered
+        shown = render(results)
+        self.assertIn(line, shown)
+        self.assertIn("Search incomplete", shown)
+        self.assertNotIn("No results came back", shown)
+        self.assertNotIn("search failed", shown.casefold())
+
+    def test_the_reason_names_its_source(self):
+        # Before: "No source could be searched, so nothing came back: Source request timed out."
+        results = search(SearchEngine("Slow", "", Mock(side_effect=requests.Timeout())))
+        self.assertEqual(table.unsearched_reason(results), "Fixture / Slow: Source request timed out.")
+        shown = render(results, 80, 24)
+        self.assertIn("No source answered, so nothing came back: Fixture / Slow: Source request timed out.", shown)
+        self.assertIn("Search failed", shown)
+
+    def test_more_reasons_than_the_line_holds_are_counted(self):
+        results = search(*(SearchEngine(name, "", asks(page(code))) for name, code in
+                           (("One", 500), ("Two", 502), ("Three", 503))))
+        line = table.empty_reason_line(table.empty_search(results))
+        self.assertTrue(line.startswith("No source answered, so nothing came back: Fixture / One: Source returned "
+                                        "HTTP 500. Fixture / Two: Source returned HTTP 502."), line)
+        self.assertTrue(line.endswith("(+1 more: n lists them)"), line)
+        self.assertIn("Fixture / Three: Source returned HTTP 503.", render(results, 160, 40))  # still a notice
+
+    def test_a_search_the_user_stopped_did_not_fail(self):
+        finish, release = threading.Event(), threading.Event()
+
+        def slow(_query):
+            finish.set()  # the user presses Enter: "show what came back"
+            release.wait(5)
+            return []
+        try:
+            results = search(SearchEngine("Slow", "", slow), finish_event=finish)
+        finally:
+            release.set()
+        self.assertTrue(results.session.stopped_by_user)
+        self.assertEqual(table.empty_search(results).kind, "stopped")
+        self.assertEqual(table.unsearched_reason(results), "")
+        self.assertEqual(table.results_status(0, 0, 0, 0, 1, frozenset(), stopped=True), "search stopped")
+        shown = render(results)
+        self.assertIn("You stopped the search before every source answered", shown)
+        self.assertNotIn("search failed", shown.casefold())
+
+    def test_a_time_limit_is_still_a_failure(self):
+        release = threading.Event()
+        try:
+            results = search(SearchEngine("Slow", "", lambda q: release.wait(5) and []), timeout=0.3)
+        finally:
+            release.set()
+        self.assertFalse(results.session.stopped_by_user)
+        self.assertEqual(table.empty_search(results).kind, "failed")
+
+
+class MissingTitlesTests(unittest.TestCase):
+    def note(self, **answers):
+        def fetch(query):
+            answer = answers.get(query, [row(f"{query} 1080p", len(query))])
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        return missing_titles_note(search(SearchEngine("Example", "", fetch), queries=["Alpha", *answers]))
+
+    def test_a_title_that_timed_out_is_not_a_title_without_torrents(self):
+        self.assertEqual(self.note(Beta=[]), "No torrents for 1 of 2 titles: Beta")
+        self.assertEqual(self.note(Beta=requests.Timeout()), "Couldn't search 1 of 2 titles (timed out): Beta")
+        self.assertEqual(self.note(Beta=SearchError("Example is down.")), "Couldn't search 1 of 2 titles: Beta")
+        self.assertEqual(self.note(Beta=[], Gamma=requests.Timeout()),
+                         "No torrents for 1 of 3 titles: Beta\nCouldn't search 1 of 3 titles (timed out): Gamma")
+
+    def test_each_kind_is_its_own_notice(self):
+        def fetch(query):
+            if query == "Gamma":
+                raise requests.Timeout()
+            return [] if query == "Beta" else [row(query)]
+        results = search(SearchEngine("Example", "", fetch), queries=["Alpha", "Beta", "Gamma"])
+        self.assertEqual(len(missing_titles_note(results).splitlines()), 2)
+        # Beta's line, Gamma's line and Gamma's timeout notice: three notices, not two.
+        self.assertIn("3 search notices", render(results, 160, 40))
 
 
 if __name__ == "__main__":

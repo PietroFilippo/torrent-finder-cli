@@ -191,6 +191,13 @@ class Diagnostic:
         # "blocked" (an anti-bot check) is left out: retrying right away can't pass it.
         return self.status in {"error", "timeout", "interrupted", "missing_login", "rejected_login", "login_error"}
 
+    def notice(self) -> str:
+        """The message as a search notice. Access problems name their site
+        themselves; any other message is prefixed with "provider / engine:"."""
+        if self.status in ACCESS_STATUSES:
+            return self.message
+        return t("{provider} / {engine}: {message}", provider=self.provider, engine=self.engine, message=self.message)
+
     def describe(self):
         counts = t("{raw} returned, {kept} kept before deduplication", raw=self.raw, kept=self.kept)
         removed = "; ".join(t("{name}: removed {count}", name=t(name), count=count) for name, count in self.removed)

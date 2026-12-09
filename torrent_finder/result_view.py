@@ -19,9 +19,40 @@ SORT_ORDERS = {
 }
 
 
+_ANSWERED = frozenset({"results", "empty", "filtered"})
+_NOT_RUN = frozenset({"off", "auto", "skipped", "pending", "searching"})
+
+
+def _unsearched_titles(session, queries) -> dict:
+    """Typed title -> "timeout" or "failed" for titles none of whose sources
+    answered (other spellings count for the title they were searched for)."""
+    tasks, groups = getattr(session, "tasks", None), getattr(session, "groups", None)
+    alias_of = getattr(session, "alias_of", None)
+    if not isinstance(tasks, list) or not isinstance(groups, list):
+        return {}
+    statuses: dict = {}
+    for task in tasks:
+        query = groups[task.group][1]
+        origin = alias_of.get(query, query) if isinstance(alias_of, dict) else query
+        statuses.setdefault(origin, set()).add(task.diagnostic.status)
+    stopped = getattr(session, "stopped_by_user", False) is True
+    unsearched = {}
+    for query in queries:
+        seen = statuses.get(query, set())
+        failed = seen - _ANSWERED - _NOT_RUN
+        if seen & _ANSWERED or not failed:
+            continue
+        # A stop the user asked for is no timeout: those titles just weren't searched.
+        timed_out = failed <= {"timeout", "interrupted"} and not ("interrupted" in failed and stopped)
+        unsearched[query] = "timeout" if timed_out else "failed"
+    return unsearched
+
+
 def missing_titles_note(results) -> str:
     """"No torrents for 1 of 2 titles: …" for a search of several typed titles, from
-    the current *results*; other spellings the search tried on its own are not titles."""
+    the current *results*; other spellings the search tried on its own are not titles.
+    Titles no source answered for are listed apart, one line each kind: "Couldn't
+    search 1 of 2 titles (timed out): …", or without "(timed out)" for other failures."""
     session = getattr(results, "session", None)
     queries, alias_of = getattr(session, "queries", None), getattr(session, "alias_of", None)
     if not isinstance(queries, (list, tuple)):
@@ -33,10 +64,20 @@ def missing_titles_note(results) -> str:
     missing = [q for q in queries if q not in found]
     if not missing:
         return ""
+    unsearched = _unsearched_titles(session, missing)
     cap = 4
-    more = t(' +{count} more', count=len(missing) - cap) if len(missing) > cap else ""
-    return t('No torrents for {missing} of {total} titles: {titles}{more}',
-             missing=len(missing), total=len(queries), titles=', '.join(missing[:cap]), more=more)
+    lines = []
+    for message, titles in (
+            (N_('No torrents for {missing} of {total} titles: {titles}{more}'),
+             [q for q in missing if q not in unsearched]),
+            (N_("Couldn't search {missing} of {total} titles (timed out): {titles}{more}"),
+             [q for q in missing if unsearched.get(q) == "timeout"]),
+            (N_("Couldn't search {missing} of {total} titles: {titles}{more}"),
+             [q for q in missing if unsearched.get(q) == "failed"])):
+        if titles:
+            more = t(' +{count} more', count=len(titles) - cap) if len(titles) > cap else ""
+            lines.append(t(message, missing=len(titles), total=len(queries), titles=', '.join(titles[:cap]), more=more))
+    return "\n".join(lines)
 
 
 def sort_label(order: str) -> str:
