@@ -35,5 +35,7 @@
   "Jackett/Prowlarr at {host} didn't send the torrent in time. Try again.": "O Jackett/Prowlarr em {host} não enviou o torrent a tempo. Tente de novo.",
   "Jackett/Prowlarr redirected the download too many times.": "O Jackett/Prowlarr redirecionou o download vezes demais.",
   "Couldn't get the magnet from RuTracker: the result names no topic.": "Não foi possível obter o magnet do RuTracker: o resultado não indica um tópico.",
-  "Couldn't get the torrent from Jackett/Prowlarr: the result has no download link.": "Não foi possível obter o torrent do Jackett/Prowlarr: o resultado não tem link de download."
+  "Couldn't get the torrent from Jackett/Prowlarr: the result has no download link.": "Não foi possível obter o torrent do Jackett/Prowlarr: o resultado não tem link de download.",
+  "Couldn't look up other names for “{title}”: {reason}": "Não foi possível buscar outros nomes de “{title}”: {reason}",
+  "{name}: {reason}": "{name}: {reason}"
 }

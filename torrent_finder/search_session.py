@@ -611,11 +611,17 @@ class SearchSession:
         found = {}
 
         def look_up():
+            from torrent_finder.resolvers.titles import last_failure
             for (catalog, title), provider in lookups.items():
                 try:
                     found[catalog, title] = tuple(provider.lookup_aliases(title))
                 except Exception:
                     continue  # the search simply ends without other names
+                failure = last_failure()  # this thread's lookup: AniList failed, not "no other names"
+                if failure is not None:
+                    note = t("Couldn't look up other names for “{title}”: {reason}", title=title, reason=str(failure))
+                    if note not in self.notes:
+                        self.notes.append(note)
 
         if lookups:
             thread = threading.Thread(target=look_up, daemon=True)

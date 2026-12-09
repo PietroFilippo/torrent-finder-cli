@@ -210,10 +210,11 @@ class MagnetDirect:
                                                 result.get("name", "Unknown")))
 
     def batch_item(self, result, *, download_dir, cancel_event, set_status) -> BatchItemOutcome:
-        magnet = self.magnet(result)
+        magnet, reason = self.magnet_or_reason(result)
         if not magnet:
-            # The listing's page still has it (a FitGirl post, a RuTracker topic).
-            return BatchItemOutcome(ok=False, manual_url=result.get("page_url") or "")
+            # The listing's page still has it (a FitGirl post, a RuTracker topic); the
+            # reason (a removed post, RuTracker's check) goes into the summary.
+            return BatchItemOutcome(ok=False, manual_url=result.get("page_url") or "", note=reason)
         from torrent_finder.downloader import open_magnet
         try:
             open_magnet(magnet)

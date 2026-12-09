@@ -334,6 +334,8 @@ def _batch_handoff_run(provider, results: list, idxs: list[int], extra_lines=())
                 else:
                     if outcome is not None and outcome.manual_url:
                         manual_urls.append(outcome.manual_url)
+                    if outcome is not None and outcome.note:  # why it failed, when the source said
+                        notes.append(t("{name}: {reason}", name=name, reason=outcome.note_label()))
                     failed.append(name)
                     failed_idxs.append(gi)
     finally:

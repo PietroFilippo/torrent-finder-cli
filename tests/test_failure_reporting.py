@@ -289,5 +289,32 @@ class BatchLinkTests(unittest.TestCase):
             self.assertIn(words, screen.file.getvalue())
 
 
+class LooseEndTests(unittest.TestCase):
+    """After the four fix branches met (2026-12-09)."""
+
+    def test_a_failed_batch_item_carries_its_reason(self):
+        reason = "FitGirl has removed this post (its page is gone)."
+        row = {"name": "Hades", "source": "FitGirl", "info_hash": "fitgirl:1",
+               "page_url": "https://fitgirl-repacks.site/hades/"}
+        adapter = acquisition.for_result(row)
+        with patch.object(type(adapter), "_resolve", side_effect=SearchError(reason)):
+            outcome = adapter.batch_item(row, download_dir=".", cancel_event=threading.Event(),
+                                         set_status=lambda _text: None)
+        self.assertFalse(outcome.ok)
+        self.assertEqual((outcome.manual_url, outcome.note_label()), (row["page_url"], reason))
+
+    def test_an_alias_lookup_that_failed_says_so(self):
+        from torrent_finder.providers.anime_provider import AnimeProvider
+        from torrent_finder.resolvers import titles
+        limited = SearchError("AniList is rate limiting requests (too many in a short time).")
+        with patch.object(AnimeProvider, "_search_nyaa", lambda _self, q, *_rest: []), \
+             patch.object(AnimeProvider, "_search_knaben", lambda *_a: []), \
+             patch.object(AnimeProvider, "looks_up_aliases", True), \
+             patch.object(titles, "known_aliases", lambda catalog, q, limit=3: ()), \
+             patch.object(titles, "last_failure", return_value=limited):
+            results = SearchSession([AnimeProvider()], ["Hiryuu no Shou"]).run()
+        self.assertIn("Couldn't look up other names for “Hiryuu no Shou”: " + str(limited), results.notices)
+
+
 if __name__ == "__main__":
     unittest.main()
