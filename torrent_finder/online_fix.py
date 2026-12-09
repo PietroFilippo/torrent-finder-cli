@@ -32,11 +32,12 @@ import threading
 import time
 from contextlib import contextmanager
 from html import unescape
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import quote_plus, unquote, urljoin, urlsplit
 
 import requests
 
 from torrent_finder.i18n import t, tn
+from torrent_finder.search_diagnostics import challenge, failure_mark, forget_failures
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_result import SearchResult
 from torrent_finder.search_control import SearchInterrupted, search_request, search_stopped, search_wait
@@ -160,10 +161,14 @@ def _anon_http() -> requests.Session:
         if _anon_session is None:
             s = requests.Session()
             s.headers.update(_UA)
+            # Only a warm-up: a 403 or a network error here is not the
+            # search's failure (the search request itself says how it went).
+            mark = failure_mark()
             try:
                 search_request(s.get, _BASE + "/", timeout=25)
             except requests.RequestException:
                 pass
+            forget_failures(mark)
             _anon_session = s
         return _anon_session
 
@@ -247,6 +252,13 @@ def _search_page(query: str) -> str | None:
             return None
         finally:
             _last_search = time.monotonic()
+        check = challenge(r)
+        if check:  # retrying right away can't pass it: no "press r" advice
+            raise SearchError(t("{site}'s {check} browser check blocked the app. The app can't pass that check; "
+                                "try again later, or search in your browser: {url}",
+                                site="Online-Fix",  # i18n: ignore — source identity
+                                check=check, url=f"{_BASE}/index.php?do=search&subaction=search&story="
+                                                 f"{quote_plus(query)}"), status="blocked")
         if r.status_code != 200:
             raise SearchError(t("Online-Fix returned HTTP {status}. Press r to retry.", status=r.status_code))
         cooldown = _cooldown_seconds(r.text)
@@ -353,14 +365,17 @@ def download_torrent_file(torrent_url: str, dest_dir: str, filename: str, cancel
     """Save a ``.torrent`` into ``dest_dir``; the saved path or None. The uploads
     host is referer-gated (not login-gated), so every request carries the site
     referer; no session/login required. An existing file is kept (the new one
-    is numbered) and a failed transfer leaves nothing behind."""
+    is numbered) and a failed transfer leaves nothing behind.
+
+    None, with nothing saved, when the body isn't a .torrent (bencoded data
+    starts with "d"): the hotlink-protection page answers 200 with HTML."""
     from torrent_finder.direct_download import Cancelled, save_response
     if not torrent_url or (cancel_event is not None and cancel_event.is_set()):
         return None
     try:
         with _anon_http().get(torrent_url, headers=_REFERER, timeout=30, stream=True) as resp:
             resp.raise_for_status()
-            return save_response(resp, dest_dir, filename, cancel_event)
+            return save_response(resp, dest_dir, filename, cancel_event, starts_with=b"d")
     except (Cancelled, requests.RequestException, OSError):
         return None
 
