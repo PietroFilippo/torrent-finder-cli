@@ -1,0 +1,5 @@
+{
+  "Libgen's mirrors returned pages that aren't search results.": "Os espelhos do Libgen retornaram páginas que não são resultados de busca.",
+  "Libgen's {check} browser check blocked the app. The app can't pass that check; try again later, or search in your browser: {url}": "A verificação de navegador ({check}) do Libgen bloqueou o app. O app não consegue passar nessa verificação; tente de novo mais tarde ou busque no seu navegador: {url}",
+  "The server didn't send the file (it answered with a web page or an error instead).": "O servidor não enviou o arquivo (respondeu com uma página da web ou um erro)."
+}
