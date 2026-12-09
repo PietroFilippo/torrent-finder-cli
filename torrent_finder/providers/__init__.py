@@ -126,8 +126,8 @@ GAMES_GROUP = ProviderGroup(
 SOFTWARE_GROUP = ProviderGroup(
     name=N_("Software"),
     icon="💿",
-    search_note=N_("Apps & programs — Desktop, Mobile (Android), or RuTracker."),
-    children=[_desktop, _mobile, _rutracker],
+    search_note=N_("Apps & programs — Desktop or Mobile (Android)."),
+    children=[_desktop, _mobile],
 )
 
 # The "Manga" umbrella collects the manga sources. Picking it drills into
@@ -149,6 +149,7 @@ PROVIDER_MENU: list = [
     _anime,
     MANGA_GROUP,
     _books,
+    _rutracker,  # a general tracker (films, series, books, software…), not only software
 ]
 
 
@@ -196,8 +197,7 @@ def group_for(provider) -> "ProviderGroup | None":
     """Return the display ProviderGroup that contains this provider, or None.
 
     Lets back-navigation from a group child (Online-Fix, FitGirl, Desktop,
-    Mobile, RuTracker) return to the group's source submenu instead of the top
-    list.
+    Mobile) return to the group's source submenu instead of the top list.
     """
     for item in PROVIDER_MENU:
         if isinstance(item, ProviderGroup) and provider in item.children:

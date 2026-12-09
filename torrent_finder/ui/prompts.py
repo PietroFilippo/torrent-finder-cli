@@ -868,6 +868,7 @@ def filter_menu(provider, on_save=None) -> None:
                     engine_badges[mode] for mode in engine.available_modes
                 ),
                 toggle_state=engine_badges[engine.mode],
+                hint=(t("not searched now") if engine.available is not None and not engine.available() else ""),
                 description=escape(t(engine.description)),
             ))
             engine_indices.append(len(items) - 1)

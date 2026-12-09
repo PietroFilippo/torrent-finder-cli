@@ -29,7 +29,8 @@ def spans(text: Text) -> dict:
 class StatusLineTests(unittest.TestCase):
     def test_engine_modes_read_as_states(self):
         provider = MovieProvider()
-        modes = {engine.name: engine.mode for engine in provider.engines}
+        # An engine that can't run now (Jackett/Prowlarr without a feed) reads as off.
+        modes = {e.name: e.mode if (e.available is None or e.available()) else "off" for e in provider.engines}
         line = prompts.engines_line(provider)
         self.assertTrue(line.plain.startswith("Engines  "))
         for name, mode in modes.items():

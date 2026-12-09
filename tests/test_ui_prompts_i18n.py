@@ -88,7 +88,7 @@ class PromptLanguageTests(unittest.TestCase):
                     with patch.object(prompts, "arrow_select", side_effect=choose):
                         prompts.filter_menu(provider, on_save=saved)
                     if save:
-                        self.assertEqual([e.mode for e in provider.engines], ["off", "auto", "off", "off", "off"])
+                        self.assertEqual([e.mode for e in provider.engines], ["off", "auto", "off", "off", "off", "off"])
                         self.assertEqual([p.name for p in provider.preferred_presets], [p.name for p in provider.presets])
                         saved.assert_called_once_with()
                     else:

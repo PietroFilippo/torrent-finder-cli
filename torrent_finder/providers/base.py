@@ -219,6 +219,11 @@ class BaseProvider(ABC):
     # that search ("Berserk português", "Photoshop mac"): preset name -> words,
     # lowercase and without accents. See typed_split.
     typed_presets: dict = {}
+    # Torznab categories (the standard newznab numbers) this provider asks the
+    # user's Jackett/Prowlarr feed for, as one more engine that runs only while
+    # a feed is saved: RuTracker's films, books, software… (torznab.py,
+    # ADR-0035). Empty: no such engine.
+    torznab_categories: tuple[int, ...] = ()
 
     # Optional one-line caveat shown when this provider is selected/searched
     # (e.g. Mobile noting it's Android-only). Empty = no note.
@@ -235,6 +240,9 @@ class BaseProvider(ABC):
         self.preferred_presets: list[FilterPreset] = []
         self.result_sort = "relevance"
         self.engines: list[SearchEngine] = self._init_engines()
+        if self.torznab_categories:
+            from torrent_finder import torznab
+            self.engines.append(torznab.category_engine(self.torznab_categories))
         from functools import partial
         for engine in self.engines:
             method = getattr(engine.search_fn, "__name__", "")

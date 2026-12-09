@@ -316,7 +316,8 @@ CREDENTIAL_REGISTRY: tuple[CredentialSpec, ...] = (
                   "its Torznab feed URL and the API key here."),
                N_("RuTracker's Cloudflare check may need FlareSolverr in Jackett or Prowlarr; this app does not "
                   "get around it. Jackett's \"all\" feed searches every indexer you added.")),
-        limit=N_("Software › RuTracker searches through it; the direct RuTracker login is then not used."),
+        limit=N_("RuTracker searches through it, and so do Movies & Series, Anime, Manga, Books, Games and "
+                 "Software, each for its category; the direct RuTracker login is then not used."),
     ),
     CredentialSpec(
         id="online_fix",

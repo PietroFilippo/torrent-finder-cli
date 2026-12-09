@@ -24,7 +24,7 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 import requests
 
 from torrent_finder.credentials import get_credential
-from torrent_finder.i18n import t
+from torrent_finder.i18n import N_, t
 from torrent_finder.search_control import search_request
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_result import SearchResult
@@ -146,16 +146,19 @@ def _row(item: ET.Element) -> "SearchResult | None":
                         uploaded_at=item.findtext("pubDate") or "", handle=handle)
 
 
-def search(query: str) -> list[SearchResult]:
-    """Search the saved feed. A missing feed, an unreachable or refusing
-    Jackett/Prowlarr and an indexer's own error raise ``SearchError``."""
+def search(query: str, categories: "tuple[int, ...]" = ()) -> list[SearchResult]:
+    """Search the saved feed, in *categories* (Torznab numbers) when given. A
+    missing feed, an unreachable or refusing Jackett/Prowlarr and an indexer's
+    own error raise ``SearchError``."""
     feed, key = feed_url(get_credential(URL_KEY) or ""), get_credential(API_KEY) or ""
     if not feed or not key:
         raise SearchError(t("Save a Jackett or Prowlarr feed URL and API key in Credentials."),
                           status="missing_login")
     try:
-        response = search_request(requests.get, feed, params={"t": "search", "q": query, "apikey": key},
-                                  timeout=30)
+        params = {"t": "search", "q": query, "apikey": key}
+        if categories:
+            params["cat"] = ",".join(str(number) for number in categories)
+        response = search_request(requests.get, feed, params=params, timeout=30)
     except requests.Timeout:
         # A search caps each request's wait (search_control); Jackett may still be asking the tracker.
         raise SearchError(t("Jackett/Prowlarr at {host} didn't answer in time; it may still be asking the "
@@ -168,6 +171,32 @@ def search(query: str) -> list[SearchResult]:
         raise SearchError(t("Jackett/Prowlarr answered with something that isn't a Torznab feed (HTTP {status}). "
                             "Check the feed URL in Credentials.", status=response.status_code), status="error")
     return [row for row in map(_row, root.iter("item")) if row is not None]
+
+
+def _category_hint() -> str:
+    """Advice for an empty search where the category engine did not run."""
+    if configured():
+        return t("Jackett/Prowlarr is off here: turn it on in Filters & engines to search your feed (such as "
+                 "RuTracker) in this category too.")
+    return t("RuTracker can be searched here too, through your own Jackett or Prowlarr: save its Torznab feed "
+             "in Credentials → Jackett / Prowlarr.")
+
+
+def category_engine(categories: "tuple[int, ...]"):
+    """The Jackett/Prowlarr engine a category provider adds (``torznab_categories``):
+    the saved feed, limited to *categories*; it runs only while a feed is saved."""
+    from torrent_finder.providers.base import SearchEngine
+
+    def search_categories(query: str) -> list[SearchResult]:
+        return search(query, tuple(categories))
+
+    return SearchEngine(SOURCE, "🔌", search_categories, enabled=True, available=configured,
+                        off_hint=_category_hint, description=_CATEGORY_HELP)
+
+
+_CATEGORY_HELP = N_("Your own Jackett or Prowlarr (for example its RuTracker indexer), limited to this "
+                    "category. Searched only while its Torznab feed is saved in Credentials → Jackett / "
+                    "Prowlarr; rutracker.org itself blocks programs.")
 
 
 def resolve_info_hash(torrent_url: str) -> "str | None":

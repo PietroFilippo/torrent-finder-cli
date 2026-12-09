@@ -114,7 +114,7 @@ class CombinedSearchTests(unittest.TestCase):
         self.assertIn(("manga", "Backup", "Saki"), calls)
         self.assertFalse(any(name == "Off" for _, name, _ in calls))
         self.assertFalse(any(slug == "manga" and (name == "Required" or q != "Saki") for slug, name, q in calls))
-        self.assertEqual(self.combined.children[0].engines[-1].mode, "off")
+        self.assertEqual(next(e for e in self.combined.children[0].engines if e.name == "Required").mode, "off")
 
     def test_auth_error_preserves_other_results_and_reports_missing_login(self):
         AnimeFixture.rows = [row("Saki", "a" * 40)]

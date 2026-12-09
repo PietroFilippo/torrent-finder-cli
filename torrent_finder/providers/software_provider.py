@@ -29,6 +29,7 @@ class SoftwareProvider(BaseProvider):
     categories = [300, 301, 302, 303, 399]
     # Knaben PC subcategories: Software, Mac, Unix.
     knaben_categories = (4_002_000, 4_003_000, 4_004_000)
+    torznab_categories = (4000,)  # PC
     solidtorrents_category = "Apps"  # i18n: ignore — service/engine identity, including external category values
 
     # Software isn't video/audio — no streaming or subtitle features. Use the
