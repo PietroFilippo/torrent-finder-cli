@@ -158,6 +158,7 @@ class CredentialRecoveryTests(unittest.TestCase):
     def test_madokami_rejected_login_is_not_empty_results(self):
         session = Mock()
         session.get.return_value.status_code = 401
+        session.get.return_value.headers = {"WWW-Authenticate": 'Basic realm="Madokami"'}
         with patch.object(madokami, "_get_session", return_value=session):
             with self.assertRaisesRegex(SearchError, "rejected the login"):
                 MadokamiProvider().search("Saki")

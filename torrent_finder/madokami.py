@@ -31,8 +31,9 @@ import os
 import re
 import threading
 from collections import Counter
+from collections.abc import Mapping
 from html import unescape
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote_plus, unquote, urlsplit
 
 import requests
 
@@ -263,16 +264,43 @@ def _search_paths(session, query: str) -> list[str]:
     """Library paths one search page lists; [] on network failure."""
     try:
         r = search_request(session.get, f"{_BASE}/search", params={"q": query}, timeout=30)
-        if r.status_code in (401, 403):
-            from torrent_finder.search_errors import SearchError
-            # search_session classifies access failures by status, never translated prose.
-            raise SearchError(t("Madokami rejected the login. Check your saved credentials in Credentials."),
-                              status="rejected_login")
+        refused = _access_problem(r, query)
+        if refused:
+            raise refused
         if r.status_code != 200:
             return []
     except requests.RequestException:
         return []
     return [path for path, _label in _content_paths(r.text)]
+
+
+def _rejected_login(r) -> bool:
+    """Only the site's own Basic-auth refusal judges the credentials: a 401
+    that asks for them again. A proxy's 401/403 says nothing about them."""
+    if getattr(r, "status_code", 200) != 401:
+        return False
+    headers = getattr(r, "headers", None)
+    asked = headers.get("WWW-Authenticate", "") if isinstance(headers, Mapping) else ""
+    return bool(re.search(r"\bbasic\b", str(asked or ""), re.I))
+
+
+def _access_problem(r, query: str):
+    """The ``SearchError`` for a refused search, or None. search_session
+    classifies access failures by status, never by translated prose."""
+    from torrent_finder.search_diagnostics import challenge
+    from torrent_finder.search_errors import SearchError
+    if _rejected_login(r):
+        return SearchError(t("Madokami rejected the login. Check your saved credentials in Credentials."),
+                           status="rejected_login")
+    check = challenge(r)
+    if check:
+        return SearchError(t("{site}'s {check} browser check blocked the app. The app can't pass that check; "
+                             "try again later, or search in your browser: {url}",
+                             site="Madokami",  # i18n: ignore — source identity
+                             check=check, url=f"{_BASE}/search?q={quote_plus(query)}"), status="blocked")
+    if r.status_code in (401, 403):
+        return SearchError(t("Madokami refused access (HTTP {code}).", code=r.status_code), status="error")
+    return None
 
 
 def list_directory(path: str) -> list[dict] | None:
@@ -382,8 +410,15 @@ def test_credentials(username: str, password: str) -> tuple[bool | None, str]:
         )
     except requests.RequestException as e:
         return None, t("Couldn't reach Madokami ({error})", error=type(e).__name__)
-    if r.status_code in (401, 403):
+    if _rejected_login(r):
         return False, t("Login failed — check username/password")
+    from torrent_finder.search_diagnostics import challenge
+    check = challenge(r)
+    if check:  # a proxy's check, not an answer about the credentials
+        return None, t("{site}'s {check} browser check blocked the app — credentials not tested",
+                       site="Madokami", check=check)  # i18n: ignore — source identity
+    if r.status_code in (401, 403):
+        return None, t("Madokami refused access (HTTP {code}).", code=r.status_code)
     if r.status_code == 200:
         return True, t("Login successful")
     return None, t("Unexpected response from Madokami (HTTP {status})", status=r.status_code)

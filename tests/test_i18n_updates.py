@@ -183,15 +183,20 @@ class AdapterTranslationTests(unittest.TestCase):
         i18n.use("pt-BR")
 
     def test_madokami_rejection_keeps_search_session_identity(self):
-        for code in (401, 403):
+        # Only Madokami's own Basic-auth 401 judges the login; a bare 403 is an access error.
+        for code, headers, status, words in ((401, {"WWW-Authenticate": 'Basic realm="Madokami"'},
+                                              "rejected_login", "recusou o login"),
+                                             (403, {}, "error", "recusou o acesso (HTTP 403)")):
             with self.subTest(http_status=code):
                 session = Mock()
                 session.get.return_value.status_code = code
+                session.get.return_value.headers = headers
+                session.get.return_value.text = "Forbidden"
                 with patch.object(madokami, "_get_session", return_value=session):
                     results = SearchSession([MadokamiProvider()], ["Saki"]).run()
                 diagnostic = results.session.diagnostics[0]
-                self.assertEqual(diagnostic.status, "rejected_login")
-                self.assertIn("recusou o login", diagnostic.message)
+                self.assertEqual(diagnostic.status, status)
+                self.assertIn(words, diagnostic.message)
 
     def test_rutracker_error_statuses_are_independent_of_language(self):
         for reason, status in (("blocked", "blocked"), ("captcha", "login_error"),
@@ -235,7 +240,8 @@ class AdapterTranslationTests(unittest.TestCase):
 
     def test_verification_booleans_do_not_depend_on_translated_messages(self):
         for status, expected in ((200, True), (401, False), (500, None)):
-            with patch.object(madokami.requests, "get", return_value=Mock(status_code=status)):
+            with patch.object(madokami.requests, "get", return_value=Mock(
+                    status_code=status, headers={"WWW-Authenticate": 'Basic realm="Madokami"'})):
                 ok, message = madokami.test_credentials("user", "password")
             self.assertIs(ok, expected)
             self.assertNotIn("successful", message)
