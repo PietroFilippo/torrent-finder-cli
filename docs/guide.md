@@ -395,6 +395,15 @@ normal search for each title and merges the results, so every download, stream
 and episode option still applies. Games results include Online-Fix and FitGirl. From the
 command line: `torrent -t anime --by director --name "Hayao Miyazaki"`.
 
+When a catalog fails, the screen says why (rate limited, unreachable, a
+rejected key) instead of "no titles found", and going back and in asks again.
+AniList allows 30 requests a minute and a studio's list takes about 13, so
+two or three studios in a row can hit the limit; the message says how long to
+wait. A list cut short says so under the keys (**List incomplete**), and a
+list that stops at a catalog's cap says only the newest entries were read
+(AniList's 600 credits, Wikidata's 300, IGDB's 500). A TMDB studio whose film
+count couldn't be fetched stays listed, as *film count unavailable*.
+
 ### Alternate titles
 
 **Tab → A** at the search prompt, or **Search options**. Identify a work by
@@ -1069,7 +1078,8 @@ PATH; elsewhere the app tells you which folder to add.
 
 ### Network exposure warning
 
-At startup the app asks `ip-api.com` about your public address and shows your IP
+At startup the app asks `ip-api.com` about your public address (and, only
+when that fails, `ipinfo.io` over HTTPS, saying so) and shows your IP
 and location (masked as `•••.•.•••.•` until you press **R**, so the screen is
 safe to share), ISP, ASN and a verdict:
 
@@ -1078,6 +1088,11 @@ safe to share), ISP, ASN and a verdict:
 - ✓ **VPN provider name detected** (Mullvad, Proton, Nord…).
 - ! **Mobile carrier IP**: your carrier and peers see this IP.
 - ! **Residential ISP IP**: every peer and tracker sees your real IP.
+- ! **No VPN provider name** (through `ipinfo.io`, which has no proxy flags):
+  your real IP may be visible.
+
+When neither service answers, the panel says why for each (no answer within 3
+seconds, rate limited, couldn't connect) rather than "offline?".
 
 **Enter** continues, **R** shows or hides the IP and location, **D** stops
 showing the warning, **Esc** quits. `-y` or `TORRENT_SKIP_WARNING=1` skip it for

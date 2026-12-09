@@ -245,7 +245,8 @@ This tool does **not** make torrenting safe. Some things it cannot guarantee:
   "Trusted Uploaders" preset is a convenience filter based on community
   reputation, not a guarantee of clean content.
 - The startup `ip-api.com` check travels over plain HTTP (a free-tier
-  limitation). If that matters to you, use `-y` or `TORRENT_SKIP_WARNING=1`.
+  limitation); only when it fails is `ipinfo.io` asked, over HTTPS. If that
+  matters to you, use `-y` or `TORRENT_SKIP_WARNING=1`.
 
 Use a VPN, verify content before running installers, and treat everything in a
 public swarm as untrusted.
