@@ -31,8 +31,10 @@ from torrent_finder.credentials import opensubtitles_config, addic7ed_config
 # Curated provider set. subliminal ships ~12 providers; most are dead weight —
 # defunct legacy APIs (opensubtitles XML-RPC), VIP-only variants, single-language
 # scrapers (napiprojekt/subtitulamos/subtis), or redundant mirrors (gestdown
-# duplicates addic7ed). We keep the few broad, working ones.
-SUBTITLE_PROVIDERS = ["opensubtitlescom", "addic7ed", "podnapisi", "tvsubtitles"]
+# duplicates addic7ed). We keep the few broad, working ones. Podnapisi and
+# TVsubtitles went in December 2026: www.podnapisi.net no longer resolves, and
+# TVsubtitles moved its search to search2.php, so subliminal's search.php gets 403.
+SUBTITLE_PROVIDERS = ["opensubtitlescom", "addic7ed"]
 
 
 def _lang_label(language) -> str:
