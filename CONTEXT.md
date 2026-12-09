@@ -131,8 +131,14 @@ then reapplies the current refinement and ordering.
 context variable. Transport errors swallowed by legacy adapters still appear
 as search failures. Diagnostics distinguish results, empty/filtered responses,
 missing or rejected login, other login errors, access blocked by an anti-bot
-check (`blocked`, not retryable), source errors, timeouts, skipped Auto engines
-and Off engines. Counts describe normalized rows before dedup and
+check (`blocked`, not retryable; `search_diagnostics.challenge` recognises
+Cloudflare and DDoS-Guard pages for every source, and names the host), source
+errors, timeouts, skipped engines and Off engines. An engine with nothing to
+search marks itself skipped (`mark_skipped`); rows that arrive without a usable
+hash make the attempt an error; a later `raise_for_status` never replaces a
+failure already recorded for the same response. The empty results screen
+(`ui/table.empty_search`) tells no answers (failed), some failed (incomplete),
+a search the user stopped and a real empty apart. Counts describe normalized rows before dedup and
 first exclusion at each ordered filter stage. A response with rows plus failed
 requests remains retryable; earlier rows are retained. Generic errors never
 include request URLs, headers or credential values. Credential configuration
@@ -183,7 +189,8 @@ in `acquisition.py` behind one interface
 
 1. **magnet-direct** — result carries a real `info_hash`; build a magnet
    (Apibay, Knaben, SolidTorrents, Nyaa, YTS — and any unregistered source).
-2. **magnet-lazy-resolve** — hash lives on the topic/post page, fetched on
+2. **magnet-lazy-resolve** (a resolver that knows why it failed raises
+   `SearchError`, and the pick prints that reason) — hash lives on the topic/post page, fetched on
    demand (`rutracker.resolve_info_hash`, `fitgirl.resolve_info_hash`), or in
    a Jackett/Prowlarr row's `.torrent` (`torznab.resolve_info_hash`; rows that
    list an infohash or magnet need no request).
