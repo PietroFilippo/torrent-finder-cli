@@ -1,9 +1,9 @@
 """TMDB resolver — Movies & Series director + studio lookups.
 
 Needs a free **TMDB v3 API key** (`TMDB_API_KEY`, via the Credentials menu or
-env). Each function fails soft to None/empty on any network/parse error, matching
-the other resolvers, and returns None from ``*_search`` when the API can't be
-reached so the UI can say "service unavailable" instead of "not found".
+env). The creator lookups raise a CatalogError saying why a request failed — a
+rejected key reads as such, not as "service unavailable" — and ``_get`` keeps
+the quiet None-on-failure form for the title and topic catalogs.
 
 Director = eager (TMDB returns a person's whole filmography in one call).
 Studio  = network-paged (TMDB discover is 20/page with a total_pages count).
@@ -16,16 +16,18 @@ import requests
 
 from torrent_finder import credentials
 from torrent_finder.i18n import t, tn
+from torrent_finder.resolvers.failures import BAD_RESPONSE, MISSING_KEY, CatalogError, from_exception
 from torrent_finder.resolvers.types import Entity, Work
 
 _API = "https://api.themoviedb.org/3"
+SERVICE = "TMDB"  # i18n: ignore — service/engine identity, including external category values
 
 
-def _get(path: str, params: dict | None = None) -> dict | None:
-    """GET a TMDB endpoint with the configured key; None on failure/missing key."""
+def _fetch(path: str, params: dict | None = None) -> dict:
+    """GET a TMDB endpoint with the configured key; raise CatalogError saying why not."""
     key = credentials.get_credential("TMDB_API_KEY")
     if not key:
-        return None
+        raise CatalogError(SERVICE, MISSING_KEY)
     query = {"api_key": key}
     if params:
         query.update(params)
@@ -34,9 +36,19 @@ def _get(path: str, params: dict | None = None) -> dict | None:
                             headers={"Accept": "application/json"})
         resp.raise_for_status()
         payload = resp.json()
-    except (requests.RequestException, ValueError):
+    except (requests.RequestException, ValueError) as error:
+        raise from_exception(SERVICE, error, keyed=True) from error
+    if not isinstance(payload, dict):
+        raise CatalogError(SERVICE, BAD_RESPONSE)
+    return payload
+
+
+def _get(path: str, params: dict | None = None) -> dict | None:
+    """GET a TMDB endpoint with the configured key; None on failure/missing key."""
+    try:
+        return _fetch(path, params)
+    except CatalogError:
         return None
-    return payload if isinstance(payload, dict) else None
 
 
 def _credit_to_work(item: dict) -> Work:
@@ -65,14 +77,12 @@ def _credit_to_work(item: dict) -> Work:
 
 # --- Director (person) ------------------------------------------------------
 
-def person_search(name: str) -> "list[Entity] | None":
+def person_search(name: str) -> "list[Entity]":
     """Resolve a person name to candidate people (for disambiguation).
 
-    None when TMDB is unreachable; [] when nobody matches.
+    Raises CatalogError when TMDB fails; [] when nobody matches.
     """
-    data = _get("/search/person", {"query": name, "include_adult": "false"})
-    if data is None:
-        return None
+    data = _fetch("/search/person", {"query": name, "include_adult": "false"})
     out: list[Entity] = []
     for p in (data.get("results") or [])[:10]:
         pid = p.get("id")
@@ -97,12 +107,11 @@ def person_search(name: str) -> "list[Entity] | None":
 
 def director_works(entity: Entity, page: int = 1) -> "tuple[list[Work], bool]":
     """A person's films & shows where they're credited as Director (movies + TV,
-    via combined_credits). Eager — returns everything, ``has_more=False``."""
+    via combined_credits). Eager — returns everything, ``has_more=False``.
+    Raises CatalogError when TMDB fails."""
     if page != 1:
         return [], False
-    data = _get(f"/person/{int(entity.id)}/combined_credits")
-    if data is None:
-        return [], False
+    data = _fetch(f"/person/{int(entity.id)}/combined_credits")
     seen: set = set()
     works: list[Work] = []
     for c in data.get("crew") or []:
@@ -119,48 +128,51 @@ def director_works(entity: Entity, page: int = 1) -> "tuple[list[Work], bool]":
 
 # --- Studio (company) -------------------------------------------------------
 
-def company_search(name: str) -> "list[Entity] | None":
+def company_search(name: str) -> "list[Entity]":
     """Resolve a studio/company name to candidates, ranked by film count.
 
     TMDB often has duplicate company entries with identical names — one populated,
     one a near-empty stub — which are indistinguishable by name alone. So enrich
     each with its film count (one discover call apiece, concurrent), drop the
-    empty ones, rank by count, and label it. None when TMDB is unreachable.
+    empty ones, rank by count, and label it. A count that couldn't be fetched
+    keeps its company (labelled so, after the counted ones) — only a counted
+    zero drops one. Raises CatalogError when the search itself fails.
     """
-    data = _get("/search/company", {"query": name})
-    if data is None:
-        return None
+    data = _fetch("/search/company", {"query": name})
     candidates = [c for c in (data.get("results") or []) if c.get("id") is not None][:10]
     if not candidates:
         return []
 
-    def _film_count(cid: int) -> int:
-        d = _get("/discover/movie", {"with_companies": cid, "page": 1})
-        return (d or {}).get("total_results", 0)
+    def _film_count(cid: int) -> "int | None":
+        try:
+            d = _fetch("/discover/movie", {"with_companies": cid, "page": 1})
+        except CatalogError:
+            return None
+        count = d.get("total_results")
+        return count if isinstance(count, int) else None
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(candidates))) as ex:
         counts = list(ex.map(lambda c: _film_count(c["id"]), candidates))
 
-    ranked = sorted(((c, n) for c, n in zip(candidates, counts) if n > 0),
-                    key=lambda t: t[1], reverse=True)
+    ranked = sorted(((c, n) for c, n in zip(candidates, counts) if n != 0),
+                    key=lambda pair: (pair[1] is None, -(pair[1] or 0)))
     return [
         Entity(id=str(co["id"]), name=co.get("name") or "Unknown",  # i18n: ignore — fallback name is also a search query / saved result
-               detail=tn("{n} film", "{n} films", n))
+               detail=tn("{n} film", "{n} films", n) if n is not None else t("film count unavailable"))
         for co, n in ranked
     ]
 
 
 def company_works(entity: Entity, page: int = 1) -> "tuple[list[Work], bool]":
-    """Films from a company, most-popular first. Network-paged (20/page)."""
-    data = _get("/discover/movie", {
+    """Films from a company, most-popular first. Network-paged (20/page).
+    Raises CatalogError when TMDB fails."""
+    data = _fetch("/discover/movie", {
         "with_companies": int(entity.id),
         "sort_by": "popularity.desc",
         "include_adult": "false",
         "page": page,
     })
-    if data is None:
-        return [], False
-    works = [_credit_to_work({**m, "media_type": "movie"}) for m in (data.get("results") or [])]
+    works =[_credit_to_work({**m, "media_type": "movie"}) for m in (data.get("results") or [])]
     has_more = page < (data.get("total_pages") or 1)
     return works, has_more
 

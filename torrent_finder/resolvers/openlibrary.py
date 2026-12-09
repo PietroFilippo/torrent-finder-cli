@@ -3,7 +3,8 @@
 Keyless public API (https://openlibrary.org/developers/api). Used for the
 Books provider's "Author" facet: an author resolves to their works ordered by
 edition count (a popularity proxy), which are then searched on the book
-backends. Fails soft to an empty list on any network/parse error.
+backends. The author lookups raise a CatalogError saying why a request failed;
+``_get`` keeps the quiet None-on-failure form for the other callers.
 
 OpenLibrary asks for an identifying User-Agent; no rate limit beyond that at
 this call volume (one search + one page per picker step).
@@ -13,9 +14,11 @@ this call volume (one search + one page per picker step).
 import requests
 
 from torrent_finder.i18n import t, tn
+from torrent_finder.resolvers.failures import BAD_RESPONSE, CatalogError, from_exception
 from torrent_finder.resolvers.types import Entity, Work
 
 _API = "https://openlibrary.org"
+SERVICE = "Open Library"  # i18n: ignore — service/engine identity, including external category values
 _UA = {
     "User-Agent": "torrent-finder-cli (https://github.com/PietroFilippo/torrent-finder-cli)",  # i18n: ignore — service query/protocol, never interface text
     "Accept": "application/json",
@@ -23,14 +26,24 @@ _UA = {
 _PAGE_SIZE = 50
 
 
-def _get(path: str, params: dict | None = None) -> dict | None:
-    """GET an OpenLibrary endpoint; return the parsed JSON or None on failure."""
+def _fetch(path: str, params: dict | None = None) -> dict:
+    """GET an OpenLibrary endpoint and return its JSON; raise CatalogError saying why not."""
     try:
         resp = requests.get(f"{_API}{path}", params=params or {}, headers=_UA, timeout=12)
         resp.raise_for_status()
         payload = resp.json()
-        return payload if isinstance(payload, dict) else None
-    except (requests.RequestException, ValueError):
+    except (requests.RequestException, ValueError) as error:
+        raise from_exception(SERVICE, error) from error
+    if not isinstance(payload, dict):
+        raise CatalogError(SERVICE, BAD_RESPONSE)
+    return payload
+
+
+def _get(path: str, params: dict | None = None) -> dict | None:
+    """GET an OpenLibrary endpoint; return the parsed JSON or None on failure."""
+    try:
+        return _fetch(path, params)
+    except CatalogError:
         return None
 
 
@@ -69,16 +82,13 @@ def dominant_author(title: str) -> tuple[str, ...]:
     return authors
 
 
-def author_search(name: str) -> "list[Entity] | None":
+def author_search(name: str) -> "list[Entity]":
     """Resolve an author name to candidate authors (for disambiguation).
 
-    Returns None when OpenLibrary can't be reached (so the caller can say
-    "service unavailable" instead of "no match"); [] when there's genuinely
-    no matching author.
+    Raises CatalogError when OpenLibrary fails (so the caller says why
+    instead of "no match"); [] when there's genuinely no matching author.
     """
-    data = _get("/search/authors.json", {"q": name, "limit": 10})
-    if data is None:
-        return None
+    data = _fetch("/search/authors.json", {"q": name, "limit": 10})
     out: list[Entity] = []
     for doc in data.get("docs") or []:
         key = doc.get("key")
@@ -103,18 +113,17 @@ def author_works(entity: Entity, page: int = 1) -> "tuple[list[Work], bool]":
 
     Edition count is the best popularity proxy OpenLibrary offers — prolific
     authors have hundreds of obscure entries, and the picker wants the known
-    books first. Pass page=1, 2, 3, … for successive pages.
+    books first. Pass page=1, 2, 3, … for successive pages. Raises
+    CatalogError when the request fails.
     """
     offset = (page - 1) * _PAGE_SIZE
-    data = _get("/search.json", {
+    data = _fetch("/search.json", {
         "author_key": entity.id,
         "sort": "editions",
         "fields": "title,first_publish_year",
         "limit": _PAGE_SIZE,
         "offset": offset,
     })
-    if data is None:
-        return [], False
 
     works: list[Work] = []
     seen: set[str] = set()

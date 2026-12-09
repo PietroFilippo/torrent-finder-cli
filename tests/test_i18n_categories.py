@@ -183,7 +183,7 @@ class CategoriesLanguageTests(unittest.TestCase):
             if path == "/search/company":
                 return {"results": [{"id": 1, "name": "Back"}, {"id": 2, "name": "Games"}]}
             return {"total_results": int(params["with_companies"])}
-        with patch.object(tmdb, "_get", side_effect=get):
+        with patch.object(tmdb, "_fetch", side_effect=get):
             entities = tmdb.company_search("Back")
         self.assertEqual([(e.name, e.detail) for e in entities], [("Games", "2 filmes"), ("Back", "1 filme")])
 

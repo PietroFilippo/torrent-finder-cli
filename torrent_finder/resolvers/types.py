@@ -4,6 +4,11 @@ A *creator facet* turns a person/company name into a list of works, which the
 caller then feeds into the normal provider search. Each facet is two functions:
 ``search_entities`` (name -> disambiguation candidates) and ``list_works``
 (a chosen candidate -> the titles to search for).
+
+Both raise a ``failures.CatalogError`` when the service fails, so an outage or
+a rate limit never reads as "nothing found"; ``[]`` means a real empty answer.
+``list_works`` may return a ``failures.WorkList`` that says why the list is
+short (a later page failed, or the resolver's own page limit was reached).
 """
 
 # i18n: converted
@@ -45,8 +50,8 @@ class CreatorFacet:
     """A way to search a provider by a creator role (director, studio, …)."""
     key: str                                   # stable id, e.g. "director"
     label: str                                 # display label, e.g. "Director"
-    search_entities: Callable[[str], list]     # name -> list[Entity] | None (None = service down)
-    list_works: Callable[..., tuple]           # (Entity, page=1) -> (list[Work], has_more)
+    search_entities: Callable[[str], list]     # name -> list[Entity]; raises CatalogError (None = old "service down")
+    list_works: Callable[..., tuple]           # (Entity, page=1) -> (list[Work] | WorkList, has_more); raises CatalogError
     note: str = ""                             # optional one-line UI hint
     icon: str = ""                             # optional emoji for the source menu
     requires_cred: str = ""                    # env-var key gating this facet (e.g. "TMDB_API_KEY"); "" = always on

@@ -19,6 +19,7 @@ from rich.markup import escape
 from torrent_finder.constants import console
 from torrent_finder.creator_search import fan_out
 from torrent_finder.i18n import t, tn
+from torrent_finder.resolvers.failures import describe_error, incomplete_note, is_partial, stopped_note
 from torrent_finder.search_errors import SearchError
 from torrent_finder.state import add_history_entry, creator_history
 from torrent_finder.stats import record_creator_search
@@ -61,6 +62,33 @@ def _run_cancellable(fn, message: str, cancel: "threading.Event | None" = None):
     finally:
         stop.set()
     return (cancel.is_set(), out.get("v"))
+
+
+def _reporting(fn, wording):
+    """``fn`` with an unexpected error raised again as a SearchError worded by
+    ``wording(error_text)``, so ``_run_cancellable`` hands it back and the
+    screen says what went wrong instead of showing an empty result."""
+    def run():
+        try:
+            return fn()
+        except SearchError:
+            raise
+        except Exception as error:
+            raise SearchError(wording(describe_error(error))) from error
+    return run
+
+
+def _lookup_failed(error) -> str:
+    return t("The lookup failed with an unexpected error: {error}", error=error)
+
+
+def _failure_text(failure, facet) -> str:
+    """What to say when a creator lookup failed: the error's own words (the
+    resolvers say why: rate limit, rejected key, …), else "couldn't reach"."""
+    if isinstance(failure, SearchError) and str(failure):
+        return str(failure)
+    return t("Couldn't reach the {facet} lookup service (it may be temporarily down). Try again in a bit.",
+             facet=t(facet.label).lower())
 
 
 def _notice(msg: str) -> None:
@@ -106,13 +134,14 @@ def _pick_entity(entities, facet):
 
 
 def _works_select_prompt(works, entity, facet, preselected=None, page_no=1,
-                         total_pages=None, has_prev=False, has_next=False):
+                         total_pages=None, has_prev=False, has_next=False, note=""):
     """Multi-select one page of titles. Nothing is checked by default.
 
     ``works`` is the current page's window; ``preselected`` is the set of titles
     checked across all pages (so checks survive page flips). Titles a creator only
     partly directed are flagged with ⚠ + the episode list. ``a``/``i``/``c`` act
-    on the visible page; ``n``/``p`` move between pages. Returns:
+    on the visible page; ``n``/``p`` move between pages. ``note`` says why the
+    list may be missing titles (shown under the keys). Returns:
       - ``("confirm", {checked titles on this page})``,
       - ``("next", {checked …})`` / ``("prev", {checked …})`` for page moves,
       - ``("filters", {checked …})`` to open the filter menu (caller re-shows
@@ -124,15 +153,15 @@ def _works_select_prompt(works, entity, facet, preselected=None, page_no=1,
     work_item_indexes: list[int] = []
     any_partial = False
     for w in works:
-        note = _role_episode_note(w.role)
+        episodes = _role_episode_note(w.role)
         hint = w.subtitle
         description = ""
-        if note:
+        if episodes:
             any_partial = True
-            hint = f"{w.subtitle}  ◐ {note}" if w.subtitle else f"◐ {note}"
+            hint = f"{w.subtitle}  ◐ {episodes}" if w.subtitle else f"◐ {episodes}"
             description = (
                 t("◐ {name} directed only specific episodes: {episodes}. The torrent search still covers the whole title.",
-                  name=escape(entity.name), episodes=escape(note))
+                  name=escape(entity.name), episodes=escape(episodes))
             )
         items.append(SelectItem(
             label=w.title, value=("work", w), toggled=(w.title in preselected),
@@ -259,6 +288,8 @@ def _works_select_prompt(works, entity, facet, preselected=None, page_no=1,
     )
     if any_partial:
         footer += "\n" + t("[warn]◐ = director handled only some episodes (highlight a title for details)[/warn]")
+    if note:
+        footer += "\n[warn]" + escape(note) + "[/warn]"
 
     page_label = t("page {page}/{total}", page=page_no, total=total_pages) if total_pages else t("page {page}", page=page_no)
     result = arrow_select(
@@ -281,17 +312,35 @@ def _works_select_prompt(works, entity, facet, preselected=None, page_no=1,
     return None
 
 
+def _stop_paging(cache, error) -> None:
+    """End a network-paged list at a failed page and say so under the picker.
+
+    The list is marked partial, so leaving the picker drops it and opening it
+    again fetches the whole list anew.
+    """
+    cache["net_more"] = False
+    cache["partial"] = True
+    cache["note"] = stopped_note(error, len(cache["all"]))
+
+
 def _fill_to(cache, facet, entity, need):
     """Fetch network chunks into ``cache['all']`` until it covers ``need`` titles
     or the source is exhausted. Mutates ``cache``; used by network-paged facets
     (Jikan magazine). Eager facets (AniList, net_more=False) never call this.
+    A failed chunk ends the paging with a note saying so (``_stop_paging``).
     """
     while len(cache["all"]) < need and cache["net_more"]:
-        batch, net_more = facet.list_works(entity, cache["net_page"])
+        try:
+            batch, net_more = facet.list_works(entity, cache["net_page"])
+        except Exception as error:
+            _stop_paging(cache, error)
+            break
         have = {w.title for w in cache["all"]}
         cache["all"].extend(w for w in batch if w.title not in have)
         cache["net_page"] += 1
         cache["net_more"] = bool(net_more and batch)
+        if is_partial(batch):
+            _stop_paging(cache, batch.stopped)
         if not batch:
             break
     return True
@@ -301,31 +350,40 @@ def _start_prefetch(facet, entity, net_page, net_more, have_titles, target_total
     """Background-fetch the next network page(s) into a *holder* (never the shared
     cache, so the worker and main thread don't mutate the same objects).
     ``_apply_prefetch`` merges the holder into the cache on the main thread.
+
+    The holder keeps every chunk read before a failure. A chunk that raised
+    (``failed``) leaves ``net_page`` on it, so the foreground fetch of that
+    page tries again and reports what happens then; a chunk cut short
+    (``stopped``, from a WorkList that says so) is final and is reported when
+    the holder is merged.
     """
     holder = {"thread": None, "done": False, "works": [],
-              "net_page": net_page, "net_more": net_more}
+              "net_page": net_page, "net_more": net_more, "stopped": None, "failed": None}
 
     def work():
+        seen = set(have_titles)
+        np, more = net_page, net_more
         try:
-            seen = set(have_titles)
-            acc, np, more = [], net_page, net_more
-            while len(have_titles) + len(acc) < target_total and more:
+            while len(have_titles) + len(holder["works"]) < target_total and more:
                 batch, more = facet.list_works(entity, np)
                 for w in batch:
                     if w.title not in seen:
                         seen.add(w.title)
-                        acc.append(w)
+                        holder["works"].append(w)
                 np += 1
                 more = bool(more and batch)
-            holder["works"], holder["net_page"], holder["net_more"] = acc, np, more
-        except Exception:
-            pass
+                holder["net_page"], holder["net_more"] = np, more
+                if is_partial(batch):
+                    holder["stopped"] = batch.stopped
+                    break
+        except Exception as error:  # retried, and then reported, by the foreground fetch
+            holder["failed"] = error
         finally:
             holder["done"] = True
 
-    t = threading.Thread(target=work, daemon=True)
-    t.start()
-    holder["thread"] = t
+    thread = threading.Thread(target=work, daemon=True)
+    thread.start()
+    holder["thread"] = thread
     return holder
 
 
@@ -342,6 +400,8 @@ def _apply_prefetch(cache):
     cache["all"].extend(w for w in holder["works"] if w.title not in have)
     cache["net_page"] = holder["net_page"]
     cache["net_more"] = holder["net_more"]
+    if holder["stopped"] is not None:
+        _stop_paging(cache, holder["stopped"])
 
 
 def _name_input(provider, facet):
@@ -419,20 +479,17 @@ def creator_search_flow(provider, cli_filters, facet, browse_fn, initial_name=No
         elif stage == "resolve":
             if entities is None:
                 cancelled, result = _run_cancellable(
-                    lambda: facet.search_entities(name),
+                    _reporting(lambda: facet.search_entities(name), _lookup_failed),
                     t("Looking up {facet}…", facet=t(facet.label).lower()),
                 )
                 if cancelled:
                     stage = "name"
                     continue
-                if result is None:
-                    # Resolver signalled the lookup service was unreachable (vs.
-                    # a genuine empty result). Leave `entities` None so retrying
-                    # the name refetches instead of caching the failure.
-                    _notice(
-                        t("Couldn't reach the {facet} lookup service (it may be temporarily down). Try again in a bit.",
-                          facet=t(facet.label).lower())
-                    )
+                if result is None or isinstance(result, SearchError):
+                    # The lookup failed (vs. a genuine empty result): say why
+                    # (rate limit, rejected key, …). Leave `entities` None so
+                    # retrying the name refetches instead of caching the failure.
+                    _notice(_failure_text(result, facet))
                     stage = "name"
                     continue
                 entities = result
@@ -458,33 +515,34 @@ def creator_search_flow(provider, cli_filters, facet, browse_fn, initial_name=No
             cache = works_by_entity.get(entity.id)
             if cache is None:
                 cancelled, res = _run_cancellable(
-                    lambda: facet.list_works(entity, 1),
+                    _reporting(lambda: facet.list_works(entity, 1), _lookup_failed),
                     t("Fetching titles for {name}…", name=entity.name),
                 )
                 if cancelled:
                     stage = "entity" if disambig_shown else "name"
                     continue
-                if res is None:  # resolver raised — treat as service unavailable
-                    _notice(
-                        t("Couldn't reach the {facet} lookup service (it may be temporarily down). Try again in a bit.",
-                          facet=t(facet.label).lower())
-                    )
+                if res is None or isinstance(res, SearchError):
+                    # Say why, and cache nothing: coming back fetches again.
+                    _notice(_failure_text(res, facet))
                     stage = "entity" if disambig_shown else "name"
                     continue
                 batch, net_more = res
+                note = incomplete_note(batch)  # why the list may be short, or ""
+                if not batch:
+                    _notice(" ".join(filter(None, (t("No titles found for {name}.", name=entity.name), note))))
+                    stage = "entity" if disambig_shown else "name"
+                    continue
                 cache = {
-                    "all": batch,        # all titles fetched so far (grows for Jikan)
+                    "all": list(batch),  # all titles fetched so far (grows for Jikan)
                     "page_idx": 0,       # current page (0-based)
                     "net_page": 2,       # next network page to fetch
                     "net_more": net_more,
                     "toggled": set(),    # checked titles across all pages
+                    "note": note,        # shown under the picker's keys
+                    "partial": is_partial(batch),  # a failure cut it short: refetch next time
                 }
                 works_by_entity[entity.id] = cache
             _apply_prefetch(cache)  # merge any page prefetched in the background
-            if not cache["all"]:
-                _notice(t("No titles found for {name}.", name=entity.name))
-                stage = "entity" if disambig_shown else "name"
-                continue
 
             # Make sure the current page has data (network-paged facets fetch on
             # demand; eager AniList already has everything). Usually a no-op now —
@@ -517,8 +575,11 @@ def creator_search_flow(provider, cli_filters, facet, browse_fn, initial_name=No
             outcome = _works_select_prompt(
                 window, entity, facet, preselected=cache["toggled"],
                 page_no=page + 1, total_pages=total_pages, has_prev=has_prev, has_next=has_next,
+                note=cache.get("note", ""),
             )
             if outcome is None:
+                if cache.get("partial"):
+                    works_by_entity.pop(entity.id, None)  # cut short by a failure: try it whole next time
                 stage = "entity" if disambig_shown else "name"
                 continue
             action, checked = outcome
@@ -539,6 +600,8 @@ def creator_search_flow(provider, cli_filters, facet, browse_fn, initial_name=No
             # action == "confirm"
             picked = [w for w in cache["all"] if w.title in cache["toggled"]]
             if not picked:
+                if cache.get("partial"):
+                    works_by_entity.pop(entity.id, None)
                 stage = "entity" if disambig_shown else "name"
                 continue
             stage = "results"
@@ -546,18 +609,19 @@ def creator_search_flow(provider, cli_filters, facet, browse_fn, initial_name=No
         elif stage == "results":
             cancel = threading.Event()
             cancelled, results = _run_cancellable(
-                lambda: fan_out(provider, picked, cli_filters, cancel_event=cancel),
+                _reporting(lambda: fan_out(provider, picked, cli_filters, cancel_event=cancel),
+                           lambda error: t("The search failed with an unexpected error: {error}", error=error)),
                 tn("Searching {provider} for {n} title…", "Searching {provider} for {n} titles…", len(picked), provider=t(provider.name)),
                 cancel=cancel,
             )
             if cancelled:
                 stage = "works"
                 continue
-            if isinstance(results, SearchError):
-                _notice(str(results))
+            if results is None or isinstance(results, SearchError):
+                # A failed search is not an empty one: say what happened.
+                _notice(str(results) if results is not None and str(results) else t("Search failed; try again later."))
                 stage = "works"
                 continue
-            results = results if results is not None else []
             if not results and getattr(results, "session", None) is None:
                 _notice(t("No torrents found for the selected title(s)."))
                 stage = "works"

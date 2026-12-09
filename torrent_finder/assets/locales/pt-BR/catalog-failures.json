@@ -1,0 +1,38 @@
+{
+  "{service} didn't answer in time. Try again in a bit.": "{service} não respondeu a tempo. Tente daqui a pouco.",
+  "Couldn't reach {service} (offline, or the service is down). Try again in a bit.": "Não foi possível acessar {service} (sem conexão, ou o serviço está fora do ar). Tente daqui a pouco.",
+  "{service} is rate limiting requests (too many in a short time). Try again in {n} second.": {
+    "one": "{service} está limitando as requisições (muitas em pouco tempo). Tente de novo em {n} segundo.",
+    "other": "{service} está limitando as requisições (muitas em pouco tempo). Tente de novo em {n} segundos."
+  },
+  "{service} is rate limiting requests (too many in a short time). Try again in a minute.": "{service} está limitando as requisições (muitas em pouco tempo). Tente de novo em um minuto.",
+  "It allows {n} request a minute.": {
+    "one": "O limite é {n} requisição por minuto.",
+    "other": "O limite é {n} requisições por minuto."
+  },
+  "{service} rejected the configured credentials. Check them in Credentials.": "{service} recusou as credenciais configuradas. Confira-as em Credenciais.",
+  "{service} needs credentials. Add them in Credentials.": "{service} precisa de credenciais. Adicione-as em Credenciais.",
+  "{service} is having trouble (HTTP {status}). Try again in a bit.": "{service} está com problemas (HTTP {status}). Tente daqui a pouco.",
+  "{service} refused the request (HTTP {status}).": "{service} recusou a requisição (HTTP {status}).",
+  "{service} sent an answer this app couldn't read. Try again in a bit.": "{service} enviou uma resposta que o app não conseguiu ler. Tente daqui a pouco.",
+  "List incomplete: {service} began rate limiting after {n} entry, so some titles are missing. Reopen the list in a minute to try again.": {
+    "one": "Lista incompleta: {service} passou a limitar as requisições após {n} entrada, então faltam títulos. Abra a lista de novo daqui a um minuto para tentar outra vez.",
+    "other": "Lista incompleta: {service} passou a limitar as requisições após {n} entradas, então faltam títulos. Abra a lista de novo daqui a um minuto para tentar outra vez."
+  },
+  "List incomplete: {service} stopped answering after {n} entry, so some titles are missing. Reopen the list later to try again.": {
+    "one": "Lista incompleta: {service} parou de responder após {n} entrada, então faltam títulos. Abra a lista de novo mais tarde para tentar outra vez.",
+    "other": "Lista incompleta: {service} parou de responder após {n} entradas, então faltam títulos. Abra a lista de novo mais tarde para tentar outra vez."
+  },
+  "List incomplete: loading more titles failed ({error}).": "Lista incompleta: falha ao carregar mais títulos ({error}).",
+  "Only the newest {n} entry was read; {service} lists more, so older titles may be missing.": {
+    "one": "Apenas a {n} entrada mais recente foi lida; {service} lista mais, então podem faltar títulos antigos.",
+    "other": "Apenas as {n} entradas mais recentes foram lidas; {service} lista mais, então podem faltar títulos antigos."
+  },
+  "Only {n} entry was read; {service} lists more, so some titles may be missing.": {
+    "one": "Apenas {n} entrada foi lida; {service} lista mais, então podem faltar títulos.",
+    "other": "Apenas {n} entradas foram lidas; {service} lista mais, então podem faltar títulos."
+  },
+  "film count unavailable": "contagem de filmes indisponível",
+  "The lookup failed with an unexpected error: {error}": "A consulta falhou com um erro inesperado: {error}",
+  "The search failed with an unexpected error: {error}": "A busca falhou com um erro inesperado: {error}"
+}

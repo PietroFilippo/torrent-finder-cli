@@ -1,7 +1,13 @@
 """AniList GraphQL resolver — anime director/studio + manga writer lookups.
 
-Keyless public API (https://anilist.co/graphiql). Each function fails soft to an
-empty list on any network/parse error, matching the provider search backends.
+Keyless public API (https://anilist.co/graphiql). The creator lookups raise a
+CatalogError saying why a request failed (rate limit, timeout, …), so a failure
+never reads as "nothing found"; ``_post`` keeps the quiet None-on-failure form
+for the title and topic catalogs.
+
+AniList allows 30 requests a minute at the moment (``X-RateLimit-Limit``), and
+a studio lookup can use 13. After a 429 every request fails at once until the
+wait AniList asked for has passed, so retrying doesn't extend the block.
 
 Roles come back as free-text strings on the staff↔media edge ("Director",
 "Chief Director", "Animation Director", "Story", "Story & Art", …). For anime we
@@ -11,12 +17,22 @@ drop the pure "Art" credit.
 """
 
 # i18n: converted
+import math
+import threading
+import time
+
 import requests
 
 from torrent_finder.i18n import t
+from torrent_finder.resolvers.failures import (BAD_RESPONSE, RATE_LIMITED, CatalogError, WorkList,
+                                               from_exception)
 from torrent_finder.resolvers.types import Entity, Work
 
 _API = "https://graphql.anilist.co"
+SERVICE = "AniList"  # i18n: ignore — service/engine identity, including external category values
+MAX_PAGES = 12  # 50 credits a page: the newest 600 credits of a staff member or studio
+_cooldown = {"until": 0.0, "limit": None}  # after a 429: no requests before "until"
+_last = threading.local()  # the failure behind this thread's last _post() None
 
 # Roles whose name contains "director" but which are NOT the show's director.
 _DIRECTOR_ROLE_EXCLUDE = (
@@ -29,8 +45,19 @@ _DIRECTOR_ROLE_EXCLUDE = (
 _WRITER_ROLE_INCLUDE = ("story", "original creator", "original story")  # i18n: ignore — literal service or release-name match data
 
 
-def _post(query: str, variables: dict) -> dict | None:
-    """POST a GraphQL query; return the ``data`` object or None on failure."""
+def _rate_limit(error: Exception) -> "int | None":
+    """AniList's requests-a-minute allowance from a failed answer's headers."""
+    response = getattr(error, "response", None)
+    value = str((getattr(response, "headers", None) or {}).get("X-RateLimit-Limit") or "")
+    return int(value) if value.isdigit() else None
+
+
+def _query(query: str, variables: dict) -> dict:
+    """POST a GraphQL query and return its ``data``; raise CatalogError saying why not."""
+    wait = _cooldown["until"] - time.time()
+    if wait > 0:
+        raise CatalogError(SERVICE, RATE_LIMITED, status_code=429,
+                           retry_after=max(1, math.ceil(wait)), limit=_cooldown["limit"])
     try:
         resp = requests.post(
             _API,
@@ -40,35 +67,65 @@ def _post(query: str, variables: dict) -> dict | None:
         )
         resp.raise_for_status()
         payload = resp.json()
-    except (requests.RequestException, ValueError):
+    except (requests.RequestException, ValueError) as error:
+        failure = from_exception(SERVICE, error, limit=_rate_limit(error))
+        if failure.reason == RATE_LIMITED:
+            _cooldown.update(until=time.time() + (failure.retry_after or 60), limit=failure.limit)
+        raise failure from error
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(data, dict):
+        raise CatalogError(SERVICE, BAD_RESPONSE)
+    return data
+
+
+def _post(query: str, variables: dict) -> dict | None:
+    """POST a GraphQL query; return the ``data`` object or None on failure.
+
+    ``last_error()`` then says why, for the calling thread.
+    """
+    _last.error = None
+    try:
+        return _query(query, variables)
+    except CatalogError as error:
+        _last.error = error
         return None
-    data = payload.get("data")
-    return data if isinstance(data, dict) else None
 
 
-def _paginate_edges(query: str, base_vars: dict, extract, max_pages: int = 12) -> list:
-    """Page through an AniList connection and return all its edges.
+def last_error() -> "CatalogError | None":
+    """Why this thread's last ``_post`` returned None (None after a success)."""
+    return getattr(_last, "error", None)
+
+
+def _paginate_edges(query: str, base_vars: dict, extract, max_pages: int = MAX_PAGES):
+    """Page through an AniList connection: ``(edges, stopped, capped)``.
 
     ``extract(data)`` returns the connection dict (``{pageInfo, edges}``) for one
     page, or None. Stops at the last page or ``max_pages``, whichever comes
     first. Prolific staff/studios have many 50-edge pages of credits, and
     staffMedia mixes every role — so a director's older *directed* works only
     surface once we read past the recent (and non-director) credits.
+
+    A failed first page raises its CatalogError. A later page's failure is
+    returned as ``stopped`` with the edges read so far, and ``capped`` is True
+    when ``max_pages`` ended the reading while AniList had more pages.
     """
     edges: list = []
-    page = 1
-    while page <= max_pages:
-        data = _post(query, {**base_vars, "page": page})
-        if not data:
-            break
+    for page in range(1, max_pages + 1):
+        try:
+            data = _query(query, {**base_vars, "page": page})
+        except CatalogError as error:
+            if page == 1:
+                raise
+            return edges, error, False
         conn = extract(data)
         if not conn:
             break
         edges.extend(conn.get("edges") or [])
         if not (conn.get("pageInfo") or {}).get("hasNextPage"):
             break
-        page += 1
-    return edges
+    else:
+        return edges, None, True
+    return edges, None, False
 
 
 def _is_director_role(role: str) -> bool:
@@ -142,15 +199,13 @@ query ($id: Int, $page: Int, $type: MediaType) {
 """  # i18n: ignore — service query/protocol, never interface text
 
 
-def staff_search(name: str) -> "list[Entity] | None":
+def staff_search(name: str) -> "list[Entity]":
     """Resolve a person name to candidate staff entities (for disambiguation).
 
-    Returns None when AniList can't be reached (caller shows "service
-    unavailable"); [] when there's genuinely no matching staff.
+    Raises CatalogError when AniList fails (the caller shows why); [] when
+    there's genuinely no matching staff.
     """
-    data = _post(_STAFF_SEARCH_Q, {"search": name})
-    if data is None:
-        return None
+    data = _query(_STAFF_SEARCH_Q, {"search": name})
     out: list[Entity] = []
     for staff in (data.get("Page") or {}).get("staff") or []:
         nm = staff.get("name") or {}
@@ -175,15 +230,16 @@ def staff_search(name: str) -> "list[Entity] | None":
     return out
 
 
-def _staff_works(entity: Entity, media_type: str, role_ok) -> list[Work]:
+def _staff_works(entity: Entity, media_type: str, role_ok) -> WorkList:
     """List a person's media of ``media_type`` (ANIME/MANGA) whose role passes
-    ``role_ok``. Paginated and deduped by media id."""
-    edges = _paginate_edges(
+    ``role_ok``. Paginated and deduped by media id; the WorkList says when a
+    failed page or the page cap left credits unread."""
+    edges, stopped, capped = _paginate_edges(
         _STAFF_MEDIA_Q, {"id": int(entity.id), "type": media_type},
         lambda d: (d.get("Staff") or {}).get("staffMedia"),
     )
     seen: set = set()
-    works: list[Work] = []
+    works = WorkList(service=SERVICE, read=len(edges), stopped=stopped, capped=capped, newest=True)
     for edge in edges:
         role = edge.get("staffRole") or ""
         if not role_ok(role):
@@ -201,7 +257,8 @@ def director_works(entity: Entity, page: int = 1) -> "tuple[list[Work], bool]":
     """List a person's anime where they hold a show-director role.
 
     AniList facets fetch the whole (internally capped) filmography eagerly, so
-    there's never a second page — returns ``(works, has_more=False)``.
+    there's never a second page — returns ``(works, has_more=False)``. Raises
+    CatalogError when the first page fails.
     """
     if page != 1:
         return [], False
@@ -248,14 +305,12 @@ query ($id: Int, $page: Int) {
 """  # i18n: ignore — service query/protocol, never interface text
 
 
-def studio_search(name: str) -> "list[Entity] | None":
+def studio_search(name: str) -> "list[Entity]":
     """Resolve a studio name to candidate studio entities (for disambiguation).
 
-    Returns None when AniList can't be reached; [] when no studio matches.
+    Raises CatalogError when AniList fails; [] when no studio matches.
     """
-    data = _post(_STUDIO_SEARCH_Q, {"search": name})
-    if data is None:
-        return None
+    data = _query(_STUDIO_SEARCH_Q, {"search": name})
     out: list[Entity] = []
     for st in (data.get("Page") or {}).get("studios") or []:
         kind = t("Animation studio") if st.get("isAnimationStudio") else t("Studio")
@@ -274,10 +329,11 @@ def studio_search(name: str) -> "list[Entity] | None":
 
 def studio_works(entity: Entity, page: int = 1) -> "tuple[list[Work], bool]":
     """List a studio's anime (main-studio credits preferred). Eager, single page
-    — returns ``(works, has_more=False)``."""
+    — returns ``(works, has_more=False)``; raises CatalogError when the first
+    page fails."""
     if page != 1:
         return [], False
-    edges = _paginate_edges(
+    edges, stopped, capped = _paginate_edges(
         _STUDIO_MEDIA_Q, {"id": int(entity.id)},
         lambda d: (d.get("Studio") or {}).get("media"),
     )
@@ -286,7 +342,7 @@ def studio_works(entity: Entity, page: int = 1) -> "tuple[list[Work], bool]":
     main = [e for e in edges if e.get("isMainStudio")]
     use = main or edges
     seen: set = set()
-    works: list[Work] = []
+    works = WorkList(service=SERVICE, read=len(edges), stopped=stopped, capped=capped, newest=True)
     for edge in use:
         node = edge.get("node") or {}
         nid = node.get("id")
