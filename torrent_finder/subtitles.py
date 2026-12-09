@@ -12,7 +12,7 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 import requests
 from babelfish import Language
-from subliminal import ProviderPool, Video, save_subtitles, scan_video
+from subliminal import ProviderPool, Video, refine, save_subtitles, scan_video
 from subliminal.cache import region as _subliminal_region
 from subliminal.exceptions import AuthenticationError, DownloadLimitExceeded, ServiceUnavailable
 
@@ -281,6 +281,9 @@ def download_subtitles(torrent_name: str, video_path: Optional[str] = None) -> l
         if video_path and os.path.isfile(video_path):
             try:
                 video = scan_video(video_path)
+                # scan_video reads only the name and size; the hash refiner
+                # computes the OpenSubtitles hash the exact-release match needs.
+                refine(video, refiners=["hash"], providers=SUBTITLE_PROVIDERS, languages=set(languages))
                 hash_matched = True
                 console.print(
                     t("[dim]Matching against downloaded file [/dim][highlight]{value}[/highlight] [dim]for accurate sync.[/dim]", value=escape(os.path.basename(video_path)))
