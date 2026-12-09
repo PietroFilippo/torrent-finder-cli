@@ -64,7 +64,8 @@ class MagnetForContractTests(unittest.TestCase):
                 }
             )
 
-        resolve.assert_called_once_with("https://fitgirl.example/post")
+        # The list collects a precise reason when there is no hash (see fitgirl.resolve_info_hash).
+        resolve.assert_called_once_with("https://fitgirl.example/post", [])
         self.assertTrue(magnet.startswith("magnet:?xt=urn:btih:" + resolved))
         self.assertIn("&dn=FitGirl%20Result&", magnet)
 

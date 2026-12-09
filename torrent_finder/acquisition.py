@@ -316,7 +316,11 @@ class FitGirlAcquisition(MagnetLazyResolve):
 
     def _resolve(self, result) -> str | None:
         from torrent_finder import fitgirl
-        return fitgirl.resolve_info_hash(result.get("fg_post_url") or result.get("page_url") or "")
+        reasons: list[str] = []
+        real_hash = fitgirl.resolve_info_hash(result.get("fg_post_url") or result.get("page_url") or "", reasons)
+        # A precise reason (post removed, browser check) replaces the general one.
+        self.error_text = reasons[0] if reasons else type(self).error_text
+        return real_hash
 
 
 class TorznabAcquisition(MagnetLazyResolve):
