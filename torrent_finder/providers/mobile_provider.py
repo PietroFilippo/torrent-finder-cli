@@ -101,5 +101,10 @@ class MobileProvider(BaseProvider):
         """Free and open-source apps from F-Droid's official repository.
 
         Release tags mean nothing there: "VLC apk" is left to the search for
-        the name alone, which runs too (see expand_queries)."""
-        return [] if self.typed_preset(query) else fdroid.search(query)
+        the name alone, which runs too (see expand_queries), and reads as not
+        searched rather than as an empty answer."""
+        if self.typed_preset(query):
+            from torrent_finder.search_diagnostics import mark_skipped
+            mark_skipped(t("Not searched with the tag: F-Droid has no release tags, so the name alone is searched."))
+            return []
+        return fdroid.search(query)

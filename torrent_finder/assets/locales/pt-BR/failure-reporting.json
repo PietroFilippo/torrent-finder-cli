@@ -1,0 +1,8 @@
+{
+  "{host} showed {check}'s browser check, which the app can't pass.": "{host} mostrou uma verificação de navegador ({check}) que o app não consegue passar.",
+  "The source showed {check}'s browser check, which the app can't pass.": "A fonte mostrou uma verificação de navegador ({check}) que o app não consegue passar.",
+  "{engine} sent rows the app could not read; its format may have changed.": "{engine} enviou resultados que o app não conseguiu ler; o formato pode ter mudado.",
+  "Not searched with the tag: F-Droid has no release tags, so the name alone is searched.": "Não buscado com a tag: o F-Droid não tem tags de release, então só o nome é buscado.",
+  "Not searched: the query is blank.": "Não buscado: a busca está em branco.",
+  "Not searched: Knaben has no category for this search.": "Não buscado: o Knaben não tem categoria para esta busca."
+}

@@ -1,0 +1,163 @@
+"""How search failures are recorded, classified and shown (2026-12-09 audit).
+
+A user's RuTracker searches all read "no results" while Cloudflare blocked
+them. The audit after that fix found more ways a failure still read as an empty
+answer or lost its source's name: a browser check reported as a network error,
+an unreadable answer, rows the app can't read, a source that was never asked,
+and an empty screen that blamed nothing, everything or the wrong thing.
+Responses are fixtures: nothing here reaches the network.
+"""
+
+import unittest
+from unittest.mock import Mock, patch
+
+import requests
+
+import isolation  # noqa: F401  # redirected settings and the shared test baseline
+from torrent_finder import fdroid, knaben
+from torrent_finder.providers.base import BaseProvider, SearchEngine
+from torrent_finder.providers.mobile_provider import MobileProvider
+from torrent_finder.search_control import SharedResults, search_request
+from torrent_finder.search_diagnostics import RequestTrace, record_failure
+from torrent_finder.search_result import SearchResult
+from torrent_finder.search_session import SearchSession
+
+CHECK = "<html><head><title>Just a moment...</title></head><body>cf-chl</body></html>"
+
+
+def row(name="Example", number=1):
+    return SearchResult(name=name, info_hash=f"{number:040x}", source="Nyaa")
+
+
+def page(status, text="", url="https://www.example.org/search?q=x", **headers):
+    """A real requests.Response: raise_for_status and json() behave as in the app."""
+    response = requests.Response()
+    response.status_code, response._content, response.url = status, text.encode("utf-8"), url
+    response.headers.update(headers)
+    response.encoding = "utf-8"
+    return response
+
+
+def asks(answer):
+    """An engine that asks through search_request and raises for an error status, like most do."""
+    def fetch(_query):
+        if isinstance(answer, Exception):
+            try:
+                search_request(Mock(side_effect=answer), "https://www.example.org/search")
+            except requests.RequestException:
+                return []  # swallowed, as many engines do: the trace keeps the reason
+        response = search_request(lambda *args, **kwargs: answer, "https://www.example.org/search")
+        response.raise_for_status()
+        return response.json()
+    return fetch
+
+
+class FixtureProvider(BaseProvider):
+    name = "Fixture"
+    slug = "anime"
+    icon = ""
+    categories = []
+
+    def _init_engines(self):
+        return []
+
+
+def search(*engines, queries=("Example",), **run):
+    provider = FixtureProvider()
+    provider.engines = list(engines)
+    return SearchSession([provider], list(queries)).run(**run)
+
+
+class BlockedPageTests(unittest.TestCase):
+    def test_a_browser_check_names_the_site_and_outlives_the_http_error(self):
+        # Before: "Source returned HTTP 403." was replaced by raise_for_status's
+        # "Network or HTTP request failed.", and the site's name was lost.
+        for headers, text, check in (({}, CHECK, "Cloudflare"), ({"Server": "ddos-guard"}, "", "DDoS-Guard")):
+            with self.subTest(check=check):
+                results = search(SearchEngine("Example", "", asks(page(403, text, **headers))))
+                diagnostic = results.session.diagnostics[0]
+                expected = f"example.org showed {check}'s browser check, which the app can't pass."
+                self.assertEqual((diagnostic.status, diagnostic.message), ("blocked", expected))
+                self.assertFalse(diagnostic.retryable)
+                self.assertEqual(list(results.notices), [expected])  # it names the site: no prefix
+
+    def test_the_check_is_the_reason_even_when_a_later_request_fails(self):
+        def fetch(_query):
+            search_request(lambda *a, **k: page(403, CHECK), "https://www.example.org/search")
+            try:
+                search_request(Mock(side_effect=requests.ConnectionError("x")), "https://www.example.org/mirror")
+            except requests.RequestException:
+                return []
+        diagnostic = search(SearchEngine("Example", "", fetch)).session.diagnostics[0]
+        self.assertEqual(diagnostic.status, "blocked")
+
+    def test_an_error_status_keeps_its_code(self):
+        diagnostic = search(SearchEngine("Example", "", asks(page(503, "Service Unavailable")))).session.diagnostics[0]
+        self.assertEqual((diagnostic.status, diagnostic.message), ("error", "Source returned HTTP 503."))
+
+    def test_an_unreadable_answer_is_not_a_network_failure(self):
+        # requests.JSONDecodeError is a RequestException too.
+        with patch.object(knaben.requests, "get", return_value=page(200, "<html>maintenance</html>")):
+            results = search(SearchEngine("Knaben", "", lambda q: knaben.search(q, [6000000])))
+        diagnostic = results.session.diagnostics[0]
+        self.assertEqual((diagnostic.status, diagnostic.message), ("error", "The source returned an unreadable response."))
+        with RequestTrace() as trace:
+            record_failure(requests.exceptions.InvalidURL("no host"))  # never sent: still a request failure
+            record_failure(requests.ConnectionError("down"))
+        self.assertEqual([message for _status, message in trace.failures], ["Network or HTTP request failed."] * 2)
+
+    def test_evidence_never_breaks_a_search(self):
+        odd = Mock(status_code=403)  # headers and text that aren't text
+        diagnostic = search(SearchEngine("Example", "", lambda q: search_request(lambda *a, **k: odd, "x") and [])
+                            ).session.diagnostics[0]
+        self.assertEqual((diagnostic.status, diagnostic.message), ("error", "Source returned HTTP 403."))
+
+
+class UnreadableRowsTests(unittest.TestCase):
+    def test_rows_without_a_usable_hash_are_a_failure_not_an_empty_answer(self):
+        results = search(SearchEngine("Example", "", lambda q: [{"name": "Example 01"}, {"name": "Example 02"}]))
+        diagnostic = results.session.diagnostics[0]
+        self.assertEqual(diagnostic.status, "error")
+        self.assertTrue(diagnostic.retryable)
+        self.assertEqual(list(results.notices), ["Fixture / Example: Example sent rows the app could not read; "
+                                                 "its format may have changed."])
+
+    def test_some_readable_rows_are_still_results(self):
+        results = search(SearchEngine("Example", "", lambda q: [{"name": "Example 01"}, row("Example 02")]))
+        self.assertEqual(results.session.diagnostics[0].status, "results")
+        self.assertEqual(search(SearchEngine("Example", "", lambda q: [])).session.diagnostics[0].status, "empty")
+
+
+class NotSearchedTests(unittest.TestCase):
+    def test_f_droid_with_a_typed_tag_was_not_searched(self):
+        provider = MobileProvider()
+        next(e for e in provider.engines if e.name == "F-Droid").set_mode("on")
+        with patch.object(MobileProvider, "_search_knaben", lambda self, q: []), \
+             patch.object(MobileProvider, "_search_apibay", lambda self, q: []), \
+             patch.object(fdroid, "search", return_value=[]) as fdroid_search:
+            results = SearchSession([provider], ["Organic Maps apk"]).run()
+        fdroid_search.assert_called_once_with("Organic Maps")
+        attempts = {d.query: d for d in results.session.diagnostics if d.engine == "F-Droid"}
+        self.assertEqual(attempts["Organic Maps apk"].status, "skipped")
+        self.assertIn("F-Droid has no release tags", attempts["Organic Maps apk"].message)
+        self.assertEqual(attempts["Organic Maps"].status, "empty")  # that one was asked
+
+    def test_knaben_without_a_category_or_a_query_was_not_searched(self):
+        with patch.object(knaben.requests, "get", side_effect=AssertionError("no request")):
+            diagnostic = search(SearchEngine("Knaben", "", lambda q: knaben.search(q, []))).session.diagnostics[0]
+            with RequestTrace() as trace:
+                self.assertEqual(knaben.search("   ", [6000000]), [])
+        self.assertEqual((diagnostic.status, diagnostic.message),
+                         ("skipped", "Not searched: Knaben has no category for this search."))
+        self.assertEqual(trace.skipped, "Not searched: the query is blank.")
+
+    def test_reused_rows_send_no_request_and_are_still_an_answer(self):
+        shared = SharedResults(60)
+        engine = SearchEngine("Shared", "", lambda q: shared.run(q, lambda _q: []))
+        search(engine)
+        again = search(engine).session.diagnostics[0]
+        self.assertEqual((again.status, again.requests), ("empty", 0))
+
+
+if __name__ == "__main__":
+    unittest.main()
