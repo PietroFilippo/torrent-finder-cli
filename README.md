@@ -185,7 +185,8 @@ language per shell, and `NO_COLOR` is honoured.
 
 ## Credentials
 
-Everything works without accounts except RuTracker and Madokami. Set logins in
+Everything works without accounts except RuTracker (a login, or your own
+Jackett/Prowlarr) and Madokami. Set logins in
 the app under **Credentials** on the main menu, which verifies them where
 possible, or with environment variables, which take precedence over the saved
 file. [The guide](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/guide.md#credentials) explains each one and how to set
@@ -193,11 +194,12 @@ them.
 
 | Integration | Account | Environment variables |
 |---|---|---|
-| RuTracker | required for that provider | `RUTRACKER_USERNAME`, `RUTRACKER_PASSWORD` |
+| RuTracker | for searching rutracker.org directly, which its Cloudflare check currently blocks | `RUTRACKER_USERNAME`, `RUTRACKER_PASSWORD` |
+| Jackett / Prowlarr | optional, searches RuTracker (and any indexer you add) through your own Jackett or Prowlarr | `TORZNAB_URL` (the Torznab feed), `TORZNAB_APIKEY` |
 | Madokami | required for that provider | `MADOKAMI_USERNAME`, `MADOKAMI_PASSWORD` |
 | Online-Fix | optional | `ONLINE_FIX_USERNAME`, `ONLINE_FIX_PASSWORD` |
 | OpenSubtitles.com | optional, much better subtitles | `OPENSUBTITLES_USERNAME`, `OPENSUBTITLES_PASSWORD`, `OPENSUBTITLES_APIKEY` (optional) |
-| Addic7ed | optional, higher limits for series | `ADDIC7ED_USERNAME`, `ADDIC7ED_PASSWORD` |
+| Addic7ed | optional, higher limits for series | `ADDIC7ED_USERNAME` (your numeric user ID), `ADDIC7ED_PASSWORD` |
 | Jimaku | optional, anime subtitles | `JIMAKU_API_KEY` |
 | TMDB | optional, movie creator search, alternate titles and topics | `TMDB_API_KEY` |
 | IGDB (Twitch) | optional, game creator search, alternate titles and topics | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` |
