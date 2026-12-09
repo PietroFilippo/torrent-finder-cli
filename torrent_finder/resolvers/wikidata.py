@@ -7,9 +7,10 @@ Lower coverage/quality than TMDB, but needs no account.
 
 Director = films/series whose director (P57) is the person.
 Studio   = films whose production company (P272) is the company.
-Both eager (one capped SPARQL query); the name search filters to real
-directors/companies via FILTER EXISTS so it doesn't surface random same-named
-items.
+Both eager (one capped SPARQL query, newest first: a longer filmography says
+so); the name search filters to real directors/companies via FILTER EXISTS so
+it doesn't surface random same-named items. A failed query raises a
+CatalogError saying why.
 """
 
 # i18n: converted
@@ -18,9 +19,11 @@ import re
 
 import requests
 
+from torrent_finder.resolvers.failures import BAD_RESPONSE, CatalogError, WorkList, from_exception
 from torrent_finder.resolvers.types import Entity, Work
 
 _SPARQL = "https://query.wikidata.org/sparql"
+SERVICE = "Wikidata"  # i18n: ignore — service/engine identity, including external category values
 _UA = "torrent-finder-cli/1.0 (creator search; https://github.com/PietroFilippo/movie-finder-cli)"  # i18n: ignore — service query/protocol, never interface text
 _WORKS_LIMIT = 300
 _QID_RE = re.compile(r"Q\d+")
@@ -55,7 +58,8 @@ LIMIT __LIMIT__
 """  # i18n: ignore — service query/protocol, never interface text
 
 
-def _sparql(query: str) -> dict | None:
+def _query(query: str) -> dict:
+    """Run a SPARQL query and return its JSON; raise CatalogError saying why not."""
     try:
         resp = requests.get(
             _SPARQL,
@@ -64,8 +68,18 @@ def _sparql(query: str) -> dict | None:
             timeout=20,
         )
         resp.raise_for_status()
-        return resp.json()
-    except (requests.RequestException, ValueError):
+        payload = resp.json()
+    except (requests.RequestException, ValueError) as error:
+        raise from_exception(SERVICE, error) from error
+    if not isinstance(payload, dict):
+        raise CatalogError(SERVICE, BAD_RESPONSE)
+    return payload
+
+
+def _sparql(query: str) -> dict | None:
+    try:
+        return _query(query)
+    except CatalogError:
         return None
 
 
@@ -73,10 +87,8 @@ def _esc(s: str) -> str:
     return s.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def _search(name: str, prop: str) -> "list[Entity] | None":
-    data = _sparql(_SEARCH_Q.replace("__SEARCH__", _esc(name)).replace("__PROP__", prop))
-    if data is None:
-        return None
+def _search(name: str, prop: str) -> "list[Entity]":
+    data = _query(_SEARCH_Q.replace("__SEARCH__", _esc(name)).replace("__PROP__", prop))
     out: list[Entity] = []
     seen: set = set()
     for b in (data.get("results") or {}).get("bindings") or []:
@@ -95,14 +107,16 @@ def _search(name: str, prop: str) -> "list[Entity] | None":
 def _works(entity: Entity, prop: str) -> "tuple[list[Work], bool]":
     if not _QID_RE.fullmatch(entity.id or ""):
         return [], False
+    # One row past the limit tells a filmography of exactly 300 from a longer one.
     query = (_WORKS_Q.replace("__PROP__", prop)
              .replace("__QID__", entity.id)
-             .replace("__LIMIT__", str(_WORKS_LIMIT)))
-    data = _sparql(query)
-    if data is None:
-        return [], False
-    works: list[Work] = []
-    for b in (data.get("results") or {}).get("bindings") or []:
+             .replace("__LIMIT__", str(_WORKS_LIMIT + 1)))
+    data = _query(query)
+    bindings = (data.get("results") or {}).get("bindings") or []
+    capped = len(bindings) > _WORKS_LIMIT
+    bindings = bindings[:_WORKS_LIMIT]
+    works = WorkList(service=SERVICE, read=len(bindings), capped=capped, newest=True)
+    for b in bindings:
         label = (b.get("label") or {}).get("value")
         if not label:
             continue

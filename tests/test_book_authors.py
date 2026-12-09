@@ -106,7 +106,7 @@ class AuthorSourcesTests(unittest.TestCase):
 
     def test_author_search_and_identify_title_carry_authors(self):
         entity = Entity(id="OL1A", name="Umberto Eco", detail="")
-        with patch.object(openlibrary, "_get", return_value={"numFound": 1, "docs": [
+        with patch.object(openlibrary, "_fetch", return_value={"numFound": 1, "docs": [
                 {"title": "The Name of the Rose", "first_publish_year": 1980}]}):
             works, _ = openlibrary.author_works(entity)
         self.assertEqual(works[0].authors, ECO)

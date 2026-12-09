@@ -39,14 +39,17 @@ class AuthorSearchTests(unittest.TestCase):
         self.assertIn("The Hobbit", entities[0].detail)
         self.assertIn("355 works", entities[0].detail)
 
-    def test_network_failure_returns_none_not_empty(self):
+    def test_network_failure_raises_a_reason_not_empty(self):
         import requests as requests_mod
+        from torrent_finder.resolvers.failures import UNREACHABLE, CatalogError
 
         with patch.object(
             openlibrary.requests, "get",
             side_effect=requests_mod.ConnectionError("down"),
-        ):
-            self.assertIsNone(openlibrary.author_search("tolkien"))
+        ), self.assertRaises(CatalogError) as caught:
+            openlibrary.author_search("tolkien")
+        self.assertEqual(caught.exception.reason, UNREACHABLE)
+        self.assertIn("Open Library", str(caught.exception))
 
 
 class AuthorWorksTests(unittest.TestCase):
