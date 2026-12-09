@@ -1,4 +1,6 @@
 {
+  "APIBay sometimes answers \"No results returned\" for titles it has. Knaben may list them: turn it on in Filters & engines.": "O APIBay às vezes responde \"No results returned\" para títulos que ele tem. O Knaben pode listá-los: ative-o em Filtros e mecanismos.",
+  "APIBay sometimes answers \"No results returned\" for titles it has; a later search may find them.": "O APIBay às vezes responde \"No results returned\" para títulos que ele tem; uma busca mais tarde pode encontrá-los.",
   "SolidTorrents answered without a results list.": "O SolidTorrents respondeu sem uma lista de resultados.",
   "SolidTorrents' {check} browser check blocked the app. The app can't pass that check; try again later.": "A verificação de navegador ({check}) do SolidTorrents bloqueou o app. O app não consegue passar nessa verificação; tente de novo mais tarde.",
   "Nyaa answered with a page that isn't a torrent's page.": "O Nyaa respondeu com uma página que não é a de um torrent.",

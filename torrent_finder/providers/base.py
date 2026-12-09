@@ -19,7 +19,7 @@ from torrent_finder.i18n import N_, t
 from torrent_finder.search_result import SearchResult, normalize_result
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_control import Cooldown, search_request
-from torrent_finder.search_diagnostics import ACCESS_STATUSES, record_failure
+from torrent_finder.search_diagnostics import ACCESS_STATUSES, failure_mark, forget_failures, record_failure
 from torrent_finder.result_view import split_release_tags, title_score
 
 _APIBAY_NUMBER_WORDS = {
@@ -269,6 +269,8 @@ class BaseProvider(ABC):
                 # The RSS feed already covers the latest 75 uploads (catalog
                 # page 1). Deeper retrieval starts at page 2 in the same order.
                 engine.initial_page = 1
+            elif method == "_search_apibay" and engine.empty_hint is None:
+                engine.empty_hint = self._apibay_empty_hint
 
     def _init_engines(self) -> list[SearchEngine]:
         """Define available search engines. Override in subclasses to customize."""
@@ -309,6 +311,16 @@ class BaseProvider(ABC):
             yield fallback
             yield _apibay_title_case(fallback)
 
+    def _apibay_empty_hint(self, query: str) -> str:
+        """Advice when a search finds nothing: APIBay sometimes answers "No
+        results returned" for titles it has (an answer, not a failure), and
+        Knaben may list them."""
+        knaben = next((engine for engine in self.engines if engine.name == "Knaben"), None)  # i18n: ignore — engine identity
+        if knaben is not None and knaben.mode == "off":
+            return t("APIBay sometimes answers \"No results returned\" for titles it has. Knaben may list them: "
+                     "turn it on in Filters & engines.")
+        return t("APIBay sometimes answers \"No results returned\" for titles it has; a later search may find them.")
+
     def _search_apibay(self, query: str) -> list[SearchResult]:
         """Search APIBay live, then use its last successful rows on empties."""
         results = self._search_apibay_live(query)
@@ -344,6 +356,7 @@ class BaseProvider(ABC):
             # than twenty requests without fixing poisoned queries.
             tried: set[str] = set()
             answered = False
+            mark = failure_mark()
             for quoter in (quote, quote_plus):
                 params = urlencode(query_params, quote_via=quoter)
                 if params in tried:
@@ -368,12 +381,20 @@ class BaseProvider(ABC):
                     record_failure(message=t("APIBay returned an invalid results list."))
                     continue
                 answered = True
+                # One encoding answered: the other's failure doesn't make this
+                # answer incomplete (here or after "No results returned" below).
+                forget_failures(mark)
                 rows = [item for item in data if isinstance(item, dict)]
                 if not rows:
                     continue
                 if len(rows) == 1 and str(rows[0].get("id")) == "0":
+                    # "No results returned": an answer, not a failure, although
+                    # APIBay sometimes gives it for titles it has (see
+                    # _apibay_empty_hint).
                     continue
                 return rows
+            if answered:
+                forget_failures(mark)
             return [] if answered else None
 
         wanted = {str(category) for category in self.categories}
