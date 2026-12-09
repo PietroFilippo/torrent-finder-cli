@@ -19,7 +19,7 @@ import requests
 from rich.console import Console
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
-from torrent_finder import fdroid, knaben
+from torrent_finder import acquisition, fdroid, knaben
 from torrent_finder.providers.base import BaseProvider, SearchEngine
 from torrent_finder.providers.mobile_provider import MobileProvider
 from torrent_finder.result_view import missing_titles_note
@@ -263,6 +263,30 @@ class MissingTitlesTests(unittest.TestCase):
         self.assertEqual(len(missing_titles_note(results).splitlines()), 2)
         # Beta's line, Gamma's line and Gamma's timeout notice: three notices, not two.
         self.assertIn("3 search notices", render(results, 160, 40))
+
+
+class BatchLinkTests(unittest.TestCase):
+    def test_a_failed_lazy_magnet_leaves_its_page_for_the_batch_summary(self):
+        row = SearchResult(name="Game", info_hash="fg:1", source="FitGirl", page_url="https://fitgirl.test/game",
+                           handle={"fg_post_url": "https://fitgirl.test/game"})
+        with patch("torrent_finder.fitgirl.resolve_info_hash", return_value=None):
+            outcome = acquisition.for_result(row).batch_item(row, download_dir="", cancel_event=threading.Event(),
+                                                             set_status=lambda _status: None)
+        self.assertEqual((outcome.ok, outcome.manual_url), (False, "https://fitgirl.test/game"))
+
+    def test_a_resolver_reason_is_printed_and_none_keeps_the_generic_text(self):
+        row = SearchResult(name="Game", info_hash="fg:1", source="FitGirl", page_url="https://fitgirl.test/game",
+                           handle={"fg_post_url": "https://fitgirl.test/game"})
+        for answer, words in ((None, "post layout changed or site unreachable"),
+                              (SearchError("FitGirl showed DDoS-Guard's browser check."), "DDoS-Guard")):
+            screen = Console(file=io.StringIO(), width=200)
+            with self.subTest(words=words), \
+                 patch("torrent_finder.fitgirl.resolve_info_hash",
+                       **({"side_effect": answer} if isinstance(answer, Exception) else {"return_value": answer})), \
+                 patch.object(acquisition, "console", screen), patch.object(acquisition.readchar, "readkey"), \
+                 patch("torrent_finder.utils.start_esc_listener", return_value=threading.Event()):
+                self.assertEqual(acquisition.for_result(row).pick(row).action, "back")
+            self.assertIn(words, screen.file.getvalue())
 
 
 if __name__ == "__main__":

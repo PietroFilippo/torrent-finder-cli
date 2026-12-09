@@ -251,5 +251,83 @@ class SearchPageTests(LoggedIn):
         self.assertEqual(str(self.search()), "Source returned HTTP 502.")
 
 
+class TopicResolveTests(LoggedIn):
+    """2026-12-09 audit: every failed pick read "login expired or topic unavailable"."""
+
+    TOPIC = "https://rutracker.org/forum/viewtopic.php?t=111"
+
+    def resolve(self):
+        with self.assertRaises(SearchError) as caught:
+            rutracker.resolve_info_hash("111")
+        return caught.exception
+
+    def test_a_magnet_on_the_topic_page(self):
+        self.answer('<a href="magnet:?xt=urn:btih:' + "A" * 40 + '">magnet</a>', url=self.TOPIC)
+        self.assertEqual(rutracker.resolve_info_hash("111"), "a" * 40)
+        self.assertIsNone(rutracker.resolve_info_hash(""))
+
+    def test_a_blocked_login_says_so_and_links_the_topic(self):
+        rutracker._session = None
+        with patch.object(rutracker, "_login", return_value=(None, "blocked")) as login:
+            first, again = self.resolve(), self.resolve()
+        self.assertEqual(login.call_count, 1)  # the pause holds for picks too
+        for error in (first, again):
+            self.assertEqual(error.status, "blocked")
+            self.assertIn("Cloudflare browser check", str(error))
+            self.assertIn(f"Open the topic in your browser: {self.TOPIC}", str(error))
+            self.assertNotIn("login expired", str(error))
+
+    def test_a_challenge_on_the_topic_page_starts_the_pause(self):
+        self.answer(CHALLENGE, 403, url=self.TOPIC)
+        error = self.resolve()
+        self.assertEqual(error.status, "blocked")
+        self.assertGreater(rutracker._blocked_until, 0)
+        self.assertIn(self.TOPIC, str(error))
+
+    def test_other_failures_name_themselves(self):
+        cases = (
+            (dict(text="<html>Forbidden</html>", status=403), "refused the app access to this topic"),
+            (dict(text="<html>Not found</html>", status=404), "no longer has topic 111"),
+            (dict(text="<html>Oops</html>", status=500), "HTTP 500"),
+            (dict(text="<html>Тема не найдена</html>"), "has no magnet link"),
+        )
+        for page, words in cases:
+            with self.subTest(words=words):
+                self.answer(url=self.TOPIC, **page)
+                self.assertIn(words, str(self.resolve()))
+        self.session.get.side_effect = requests.ConnectionError("down")
+        self.assertIn("could not be reached", str(self.resolve()))
+
+    def test_a_login_that_keeps_expiring_is_not_retried_forever(self):
+        self.answer("<form>login</form>", url="https://rutracker.org/forum/login.php")
+        with patch.object(rutracker, "_login", return_value=(self.session, "ok")) as login:
+            error = self.resolve()
+        self.assertEqual(login.call_count, 1)
+        self.assertEqual(error.status, "login_error")
+        self.assertIn("kept sending the app to its login page", str(error))
+
+    def test_the_pick_prints_the_reason_and_a_batch_keeps_the_topic_link(self):
+        import io
+        import threading
+
+        from rich.console import Console
+        from torrent_finder import acquisition
+        row = SearchResult(name="Saki 01", info_hash="111", source="RuTracker", page_url=self.TOPIC,
+                           handle={"rt_topic_id": "111"})
+        self.answer(CHALLENGE, 403, url=self.TOPIC)
+        screen = Console(file=io.StringIO(), width=300)
+        with patch.object(acquisition, "console", screen), patch.object(acquisition.readchar, "readkey"), \
+             patch("torrent_finder.utils.start_esc_listener", return_value=threading.Event()):
+            self.assertEqual(acquisition.for_result(row).pick(row).action, "back")
+        shown = " ".join(screen.file.getvalue().split())
+        self.assertIn("Cloudflare browser check", shown)
+        self.assertNotIn("login expired", shown)
+        outcome = acquisition.for_result(row).batch_item(row, download_dir="", cancel_event=threading.Event(),
+                                                         set_status=lambda _status: None)
+        self.assertFalse(outcome.ok)
+        self.assertEqual(outcome.manual_url, self.TOPIC)  # "Grab manually" in the batch summary
+        self.assertIsNone(acquisition.magnet_for(row))  # copy-magnets stays quiet
+
+
 if __name__ == "__main__":
     unittest.main()

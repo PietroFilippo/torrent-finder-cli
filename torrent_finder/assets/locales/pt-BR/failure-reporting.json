@@ -22,5 +22,18 @@
   "Couldn't search {missing} of {total} titles (timed out): {titles}{more}": "Não foi possível buscar {missing} de {total} títulos (tempo esgotado): {titles}{more}",
   "Couldn't search {missing} of {total} titles: {titles}{more}": "Não foi possível buscar {missing} de {total} títulos: {titles}{more}",
   "RuTracker refused the app access to its search (HTTP 403). This is not a login problem.": "O RuTracker recusou o acesso do app à busca (HTTP 403). Não é um problema de login.",
-  "RuTracker returned a page the app can't read; its layout may have changed.": "O RuTracker retornou uma página que o app não consegue ler; o layout pode ter mudado."
+  "RuTracker returned a page the app can't read; its layout may have changed.": "O RuTracker retornou uma página que o app não consegue ler; o layout pode ter mudado.",
+  "{reason} Open the topic in your browser: {url}": "{reason} Abra o tópico no seu navegador: {url}",
+  "RuTracker kept sending the app to its login page. Try again later.": "O RuTracker continuou mandando o app para a página de login. Tente de novo mais tarde.",
+  "RuTracker refused the app access to this topic (HTTP 403).": "O RuTracker recusou o acesso do app a este tópico (HTTP 403).",
+  "RuTracker no longer has topic {topic}.": "O RuTracker não tem mais o tópico {topic}.",
+  "RuTracker answered the topic page with HTTP {code}. Try again later.": "O RuTracker respondeu à página do tópico com HTTP {code}. Tente de novo mais tarde.",
+  "RuTracker's topic page has no magnet link; the topic may have been removed or closed.": "A página do tópico no RuTracker não tem link magnet; o tópico pode ter sido removido ou fechado.",
+  "Jackett/Prowlarr sent a download the app can't read (not a torrent or magnet).": "O Jackett/Prowlarr enviou um download que o app não consegue ler (nem torrent nem magnet).",
+  "Jackett/Prowlarr no longer has this torrent (HTTP 404). Search again for a fresh link.": "O Jackett/Prowlarr não tem mais este torrent (HTTP 404). Busque de novo para obter um link novo.",
+  "Jackett/Prowlarr couldn't fetch the torrent from the indexer (HTTP {status}).": "O Jackett/Prowlarr não conseguiu obter o torrent do indexador (HTTP {status}).",
+  "Jackett/Prowlarr at {host} didn't send the torrent in time. Try again.": "O Jackett/Prowlarr em {host} não enviou o torrent a tempo. Tente de novo.",
+  "Jackett/Prowlarr redirected the download too many times.": "O Jackett/Prowlarr redirecionou o download vezes demais.",
+  "Couldn't get the magnet from RuTracker: the result names no topic.": "Não foi possível obter o magnet do RuTracker: o resultado não indica um tópico.",
+  "Couldn't get the torrent from Jackett/Prowlarr: the result has no download link.": "Não foi possível obter o torrent do Jackett/Prowlarr: o resultado não tem link de download."
 }

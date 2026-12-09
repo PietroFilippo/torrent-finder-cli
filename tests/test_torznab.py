@@ -3,10 +3,13 @@ manager, since RuTracker shows Cloudflare's check to programs (user report,
 2026-12-09). Responses are fixtures: nothing here reaches the network."""
 
 import hashlib
+import io
+import threading
 import unittest
 from unittest.mock import Mock, patch
 
 import requests
+from rich.console import Console
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
 from torrent_finder import acquisition, credential_registry, rutracker, torznab
@@ -114,9 +117,47 @@ class PickTests(unittest.TestCase):
         moved = response(status=302, headers={"location": "magnet:?xt=urn:btih:" + "C" * 40})
         with saved(), patch.object(torznab.requests, "get", return_value=moved):
             self.assertEqual(torznab.resolve_info_hash("http://127.0.0.1:9117/dl/x"), "c" * 40)
-        for answer in (response(b"<html>gone</html>"), response(status=404), requests.ConnectionError("down")):
+        self.assertIsNone(torznab.resolve_info_hash(""))  # no link: nothing to say
+
+    def test_a_failed_pick_says_why(self):
+        """A refused key, a gone torrent and a stopped Jackett were one None (2026-12-09 audit)."""
+        link = "http://127.0.0.1:9117/dl/rutracker/?jackett_apikey=&path=Q2"
+        cases = (
+            (response(status=401), "rejected_login", "rejected the API key"),
+            (response(status=403), "rejected_login", "rejected the API key"),
+            (response(status=404), "error", "no longer has this torrent"),
+            (response(status=500), "error", "couldn't fetch the torrent from the indexer (HTTP 500)"),
+            (requests.ConnectionError("down"), "error", "at 127.0.0.1:9117 could not be reached"),
+            (requests.ReadTimeout("slow"), "timeout", "didn't send the torrent in time"),
+            (response(b"<html>gone</html>"), "error", "can't read (not a torrent or magnet)"),
+            (response(status=302, headers={"location": "magnet:?xt=urn:btih:nothex"}), "error", "can't read"),
+        )
+        for answer, status, words in cases:
             with self.subTest(answer=answer), saved(), patch.object(torznab.requests, "get", side_effect=[answer]):
-                self.assertIsNone(torznab.resolve_info_hash("http://127.0.0.1:9117/dl/x"))
+                with self.assertRaises(SearchError) as caught:
+                    torznab.resolve_info_hash(link)
+            self.assertEqual(caught.exception.status, status)
+            self.assertIn(words, str(caught.exception))
+            self.assertNotIn(KEY, str(caught.exception))  # the link carries the key; the message never does
+        # Sent on to the tracker, a refusal is the tracker's, not a wrong key.
+        moved = response(status=302, headers={"location": "https://tracker.example/dl/1.torrent"})
+        with saved(), patch.object(torznab.requests, "get", side_effect=[moved, response(status=403)]):
+            with self.assertRaises(SearchError) as caught:
+                torznab.resolve_info_hash(link)
+        self.assertEqual(caught.exception.status, "error")
+        self.assertIn("from the indexer (HTTP 403)", str(caught.exception))
+
+    def test_the_pick_prints_the_reason(self):
+        row = torznab.SearchResult(name="Third", info_hash="torznab:" + "e" * 40, source="Jackett/Prowlarr",
+                                   handle={"tz_torrent_url": "http://127.0.0.1:9117/dl/x?jackett_apikey="})
+        screen = Console(file=io.StringIO(), width=200)
+        with saved(), patch.object(torznab.requests, "get", side_effect=[response(status=404)]), \
+             patch.object(acquisition, "console", screen), patch.object(acquisition.readchar, "readkey"), \
+             patch("torrent_finder.utils.start_esc_listener", return_value=threading.Event()):
+            outcome = acquisition.for_result(row).pick(row)
+        self.assertEqual(outcome.action, "back")
+        self.assertIn("no longer has this torrent", screen.file.getvalue())
+        self.assertNotIn("is it running", screen.file.getvalue())  # the old catch-all guess
 
     def test_rows_pick_through_their_own_adapter(self):
         with saved(), patch.object(torznab.requests, "get", return_value=response(FEED)):

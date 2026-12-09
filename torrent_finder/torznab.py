@@ -93,6 +93,11 @@ def with_key(url: str, key: str) -> str:
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
 
 
+def _host(url: str) -> str:
+    """*url*'s host and port for a message, without any user:password@."""
+    return urlsplit(url).netloc.rpartition("@")[2]
+
+
 def _magnet_hash(magnet: str) -> str:
     """The v1 info hash a magnet names, or ""."""
     if not magnet.startswith("magnet:"):
@@ -162,10 +167,10 @@ def search(query: str, categories: "tuple[int, ...]" = ()) -> list[SearchResult]
     except requests.Timeout:
         # A search caps each request's wait (search_control); Jackett may still be asking the tracker.
         raise SearchError(t("Jackett/Prowlarr at {host} didn't answer in time; it may still be asking the "
-                            "tracker. Press r to try again.", host=urlsplit(feed).netloc), status="timeout") from None
+                            "tracker. Press r to try again.", host=_host(feed)), status="timeout") from None
     except requests.RequestException:
         raise SearchError(t("Jackett/Prowlarr at {host} could not be reached. Is it running?",
-                            host=urlsplit(feed).netloc), status="error") from None
+                            host=_host(feed)), status="error") from None
     root = _answer(response)
     if root.tag != "rss":
         raise SearchError(t("Jackett/Prowlarr answered with something that isn't a Torznab feed (HTTP {status}). "
@@ -201,27 +206,53 @@ _CATEGORY_HELP = N_("Your own Jackett or Prowlarr (for example its RuTracker ind
 
 def resolve_info_hash(torrent_url: str) -> "str | None":
     """The info hash behind a row's download link (a .torrent, or a redirect
-    to a magnet), with the saved API key filled back in; None when it fails."""
+    to a magnet), with the saved API key filled back in. None without a link;
+    otherwise ``SearchError`` says what went wrong: a refused key, a torrent the
+    indexer no longer has, no answer, or a download that is no torrent. The
+    message never holds the link, which carries the key."""
     if not torrent_url:
         return None
     from torrent_finder.qbittorrent import ClientError, torrent_payload
     url = with_key(torrent_url, get_credential(API_KEY) or "")
+    host = _host(url)
+    unreadable = SearchError(t("Jackett/Prowlarr sent a download the app can't read (not a torrent or magnet)."),
+                             status="error")
     try:
         for _hop in range(6):
             response = requests.get(url, timeout=30, allow_redirects=False)
             location = response.headers.get("location", "")
             if response.is_redirect and location:
                 if location.startswith("magnet:"):
-                    return _magnet_hash(location) or None
+                    return _hash_or_raise(_magnet_hash(location), unreadable)
                 url = urljoin(url, location)
                 continue
-            response.raise_for_status()
+            if response.status_code in (401, 403) and _host(url) == host:  # not a host it redirected to
+                raise SearchError(t("Jackett/Prowlarr rejected the API key. Check it in Credentials."),
+                                  status="rejected_login")
+            if response.status_code == 404:
+                raise SearchError(t("Jackett/Prowlarr no longer has this torrent (HTTP 404). Search again for a "
+                                    "fresh link."), status="error")
+            if response.status_code >= 400:
+                raise SearchError(t("Jackett/Prowlarr couldn't fetch the torrent from the indexer (HTTP {status}).",
+                                    status=response.status_code), status="error")
             if response.content[:7] == b"magnet:":
-                return _magnet_hash(response.text.strip()) or None
+                return _hash_or_raise(_magnet_hash(response.text.strip()), unreadable)
             return torrent_payload(response.content).info_hash.lower()
-    except (requests.RequestException, ClientError, ValueError):
-        return None
-    return None
+    except requests.Timeout:
+        raise SearchError(t("Jackett/Prowlarr at {host} didn't send the torrent in time. Try again.", host=host),
+                          status="timeout") from None
+    except requests.RequestException:
+        raise SearchError(t("Jackett/Prowlarr at {host} could not be reached. Is it running?", host=host),
+                          status="error") from None
+    except (ClientError, ValueError):
+        raise unreadable from None
+    raise SearchError(t("Jackett/Prowlarr redirected the download too many times."), status="error")
+
+
+def _hash_or_raise(info_hash: str, error: SearchError) -> str:
+    if not info_hash:
+        raise error
+    return info_hash
 
 
 def verify(url: str, key: str) -> tuple["bool | None", str]:

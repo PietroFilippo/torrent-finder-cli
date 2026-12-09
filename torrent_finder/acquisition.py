@@ -191,11 +191,16 @@ class MagnetDirect:
         info_hash = result.get("info_hash") or ""
         return build_magnet(info_hash, result.get("name", "Unknown")) if info_hash else None
 
+    def magnet_or_reason(self, result) -> "tuple[str | None, str]":
+        """``(magnet, "")``, or ``(None, why)`` when there is none."""
+        magnet = self.magnet(result)
+        return (magnet, "") if magnet else (None, t("The source could not resolve a magnet for this result."))
+
     def client_payload(self, result):
         from torrent_finder.qbittorrent import magnet_payload, ClientError
-        magnet = self.magnet(result)
+        magnet, reason = self.magnet_or_reason(result)
         if not magnet:
-            raise ClientError(t("The source could not resolve a magnet for this result."))
+            raise ClientError(reason)
         return magnet_payload(magnet)
 
     def pick(self, result) -> PickOutcome:
@@ -207,7 +212,8 @@ class MagnetDirect:
     def batch_item(self, result, *, download_dir, cancel_event, set_status) -> BatchItemOutcome:
         magnet = self.magnet(result)
         if not magnet:
-            return BatchItemOutcome(ok=False)
+            # The listing's page still has it (a FitGirl post, a RuTracker topic).
+            return BatchItemOutcome(ok=False, manual_url=result.get("page_url") or "")
         from torrent_finder.downloader import open_magnet
         try:
             open_magnet(magnet)
@@ -268,27 +274,43 @@ class MagnetLazyResolve(MagnetDirect):
     """The real hash lives on the topic/post page — resolve on demand.
 
     Subclasses supply ``_resolve`` (a network call returning the hash or
-    None), plus the status/error copy for the interactive pick.
+    None), plus the status/error copy for the interactive pick. A resolver
+    that knows why it failed raises ``SearchError`` with the reason, which is
+    shown instead of the generic ``error_text`` (RuTracker's Cloudflare check,
+    a refused Jackett key); one that returns None gets ``error_text``.
     """
 
     style = "magnet-lazy-resolve"
 
     label = ""          # site name for the status line
-    error_text = ""     # printed when resolution fails
+    error_text = ""     # printed when resolution fails without a reason
 
     def _resolve(self, result) -> str | None:
         raise NotImplementedError
 
+    def resolve(self, result) -> "tuple[str | None, str]":
+        """``(hash, "")``, or ``(None, why)``: the resolver's reason, else ``error_text``."""
+        from torrent_finder.search_errors import SearchError
+        try:
+            real_hash = self._resolve(result)
+        except SearchError as error:
+            return None, str(error) or t(self.error_text)
+        return (real_hash, "") if real_hash else (None, t(self.error_text))
+
     def magnet(self, result) -> str | None:
-        real_hash = self._resolve(result)
-        return build_magnet(real_hash, result.get("name", "Unknown")) if real_hash else None
+        return self.magnet_or_reason(result)[0]
+
+    def magnet_or_reason(self, result) -> "tuple[str | None, str]":
+        real_hash, reason = self.resolve(result)
+        return (build_magnet(real_hash, result.get("name", "Unknown")), "") if real_hash else (None, reason)
 
     def pick(self, result) -> PickOutcome:
-        real_hash, cancelled = _wait_with_esc(t("Fetching magnet from {label}…", label=self.label), self._resolve, result)
+        resolved, cancelled = _wait_with_esc(t("Fetching magnet from {label}…", label=self.label), self.resolve, result)
         if cancelled:
             return PickOutcome("back")
+        real_hash, reason = resolved
         if not real_hash:
-            console.print(f"[error] {t(self.error_text)}[/error]")
+            console.print(f"[error] {escape(reason)}[/error]")
             console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
             readchar.readkey()
             return PickOutcome("back")
@@ -303,7 +325,8 @@ class MagnetLazyResolve(MagnetDirect):
 
 class RuTrackerAcquisition(MagnetLazyResolve):
     label = "RuTracker"  # i18n: ignore — stable identity, source/tool data or public English value
-    error_text = N_("Couldn't get the magnet from RuTracker (login expired or topic unavailable).")
+    # rutracker.resolve_info_hash says why it failed; this is for a row without a topic.
+    error_text = N_("Couldn't get the magnet from RuTracker: the result names no topic.")
 
     def _resolve(self, result) -> str | None:
         from torrent_finder import rutracker
@@ -328,8 +351,8 @@ class TorznabAcquisition(MagnetLazyResolve):
     link whose .torrent is read when picked (torznab.resolve_info_hash)."""
 
     label = "Jackett/Prowlarr"  # i18n: ignore — stable identity, source/tool data or public English value
-    error_text = N_("Couldn't get the torrent from Jackett/Prowlarr (is it running, and does the indexer still "
-                    "have it?).")
+    # torznab.resolve_info_hash says why it failed; this is for a row without a hash or link.
+    error_text = N_("Couldn't get the torrent from Jackett/Prowlarr: the result has no download link.")
 
     def _resolve(self, result) -> str | None:
         from torrent_finder import torznab
