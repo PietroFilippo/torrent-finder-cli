@@ -204,8 +204,9 @@ General Manga's Madokami without a login.
     (an access problem, not a wrong password), waits five minutes before
     trying again, and ends with a link to the same search on rutracker.org:
     Ctrl+click it in Windows Terminal.
-  When no source of a search could run, the results screen says **Search
-  failed** and why, not "no results".
+  Picking a RuTracker result says why a magnet couldn't be fetched (the
+  Cloudflare check, the five-minute pause, a removed topic), with a link to
+  the topic in your browser.
 - **Anime** searches Nyaa's English-translated category by default
   ([other categories](#anime-and-manga-sources)).
 - **General Manga** searches Nyaa Literature and The Pirate Bay's Comics, and
@@ -270,7 +271,8 @@ other refusal says it refused access.
 
 At the search prompt, **Ctrl+N** adds another title; **Enter** searches them
 all together, and the results merge into one list. A **From** column shows which
-title each result came from.
+title each result came from. Titles that couldn't be searched (timed out or
+failed) are listed apart from titles that found no torrents.
 
 ### While a search runs
 
@@ -614,9 +616,20 @@ on rows it hides; sorting keeps them.
 
 ### Diagnostics and retry
 
+**An empty results screen says why.** "No results" means the sources
+answered and had nothing. **Search failed** means none answered, with the
+first reason; **Search incomplete** means some answered with nothing and the
+others couldn't be searched (two reasons, then **n** for the rest); **Search
+stopped** means you showed the results before every source answered (**r**
+searches the rest). Reasons name the provider and engine, or the site for an
+access problem.
+
 **n**, even after an empty search, shows each provider, engine and query:
 rows returned and kept, which filter removed rows, time taken, cached rows,
-login failures, request errors and timeouts. Counts are before duplicates are
+login failures, request errors and timeouts. A site's browser check (Cloudflare,
+DDoS-Guard) is **blocked** and names the site; rows the app can no longer read
+count as a failure, not as empty; an engine that had nothing to search (a tag
+F-Droid can't use, a blank query) shows **not searched**. Counts are before duplicates are
 merged. A saved login is configuration, not proof that it works; the menu
 offers to verify it.
 
@@ -710,6 +723,8 @@ creator search) and press **Enter**:
 - **Send selection to qBittorrent WebUI**: magnets and Online-Fix torrent files.
 - **Download all with aria2c**: one parallel process, no client needed.
 - **Copy all magnet links**: RuTracker and FitGirl links are resolved on demand.
+  Items whose magnet couldn't be fetched are listed under **Grab manually**
+  with their page.
 
 Online-Fix, Madokami, Libgen and F-Droid entries have no magnet and are skipped
 by aria2c and copying.
