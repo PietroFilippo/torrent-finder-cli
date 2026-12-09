@@ -82,6 +82,7 @@
   "Name": "Nome",
   "Details {start}-{end}/{total} ({scroll})": "Detalhes {start}-{end}/{total} ({scroll})",
   "no matching results": "nenhum resultado",
+  "search failed": "busca falhou",
   "{start}–{end} of {total}": "{start}–{end} de {total}",
   "page {page}/{pages}": "página {page}/{pages}",
   "{n} picked": {
@@ -95,6 +96,7 @@
   "r retry": "r repetir",
   "n diagnostics • {retry} • m more": "n diagnósticos • {retry} • m mais",
   "No results • n explains the search": "Sem resultados • n explica a busca",
+  "Search failed • n explains why": "A busca falhou • n explica o motivo",
   "{added} added • {total} total • n: diagnostics": "{added} a mais • {total} no total • n: diagnósticos",
   "No failed sources to retry": "Nenhuma fonte com falha para repetir",
   "No more pages available • n: details": "Não há mais páginas • n: detalhes",
@@ -125,5 +127,7 @@
   "Shows every fetched result again.": "Mostra de novo todos os resultados obtidos.",
   "f refine/sort • Esc back to the search": "f refinar/ordenar • Esc voltar à busca",
   "No results came back for this search. Esc goes back to edit it.": "A busca não trouxe resultados. Esc volta para editá-la.",
+  "No source could be searched, so nothing came back: {reason}": "Nenhuma fonte pôde ser buscada, então nada voltou: {reason}",
+  "No source could be searched.": "Nenhuma fonte pôde ser buscada.",
   "↑/↓ scroll  •  Enter read  •  / search  •  C category: {category}  •  X clear  •  Esc back": "↑/↓ rolar  •  Enter ler  •  / buscar  •  C categoria: {category}  •  X limpar  •  Esc voltar"
 }
