@@ -34,5 +34,20 @@
   },
   "film count unavailable": "contagem de filmes indisponível",
   "The lookup failed with an unexpected error: {error}": "A consulta falhou com um erro inesperado: {error}",
-  "The search failed with an unexpected error: {error}": "A busca falhou com um erro inesperado: {error}"
+  "The search failed with an unexpected error: {error}": "A busca falhou com um erro inesperado: {error}",
+  "Could not fetch public IP info.": "Não foi possível consultar o IP público.",
+  "Checked through {fallback} instead. {primary}: {reason}.": "Consultado via {fallback}. {primary}: {reason}.",
+  "! No VPN provider name in the network org, and this lookup has no proxy flags. Your real IP may be visible.": "! Nenhum nome de serviço VPN na organização da rede, e esta consulta não traz indicadores de proxy. Seu IP real pode estar visível.",
+  "no answer within {n} second": {
+    "one": "sem resposta em {n} segundo",
+    "other": "sem resposta em {n} segundos"
+  },
+  "couldn't connect (offline, or plain HTTP is blocked on this network)": "não foi possível conectar (sem conexão, ou HTTP simples bloqueado nesta rede)",
+  "couldn't connect (offline?)": "não foi possível conectar (sem conexão?)",
+  "rate limited (45 lookups a minute per address; VPN exits share addresses)": "limite de consultas atingido (45 por minuto por endereço; saídas de VPN compartilham endereços)",
+  "rate limited (too many lookups from this address)": "limite de consultas atingido (consultas demais deste endereço)",
+  "lookup failed ({message})": "a consulta falhou ({message})",
+  "answered HTTP {status}": "respondeu HTTP {status}",
+  "sent something other than its JSON answer (a captive portal or filter?)": "enviou algo diferente da resposta JSON esperada (portal cativo ou filtro?)",
+  "request failed ({error})": "a requisição falhou ({error})"
 }

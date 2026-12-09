@@ -1,6 +1,7 @@
 """Network exposure warning shown at startup."""
 
 # i18n: converted
+import math
 import os
 import re
 import sys
@@ -12,7 +13,7 @@ from rich.console import Group
 from rich.text import Text
 
 from torrent_finder.constants import console
-from torrent_finder.i18n import N_, t
+from torrent_finder.i18n import N_, t, tn
 from torrent_finder.state import load_setting, save_setting
 from torrent_finder.ui import display, theme
 from torrent_finder.ui.selector import _render
@@ -48,24 +49,109 @@ VPN_ORG_HINTS = (
 )
 
 
-def _fetch_network_info(timeout: float = 3.0) -> dict | None:
-    """Query ip-api.com for public IP + proxy/hosting flags. None on failure.
+PRIMARY_SERVICE = "ip-api.com"  # i18n: ignore — service/engine identity, including external category values
+FALLBACK_SERVICE = "ipinfo.io"  # i18n: ignore — service/engine identity, including external category values
+
+
+class LookupFailure:
+    """Why the public-IP lookup found nothing: falsy, with ``(service, reason)``
+    pairs for each service tried."""
+
+    def __init__(self, reasons=()):
+        self.reasons = list(reasons)
+
+    def __bool__(self) -> bool:
+        return False
+
+
+class _Unavailable(Exception):
+    """A lookup service gave no usable answer; ``reason`` says why (translated)."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _get_json(url: str, timeout: float, *, params=None, rate_reason: str, connect_reason: str) -> dict:
+    """GET a JSON object, or raise _Unavailable worded for the cause."""
+    try:
+        resp = requests.get(url, params=params, headers={"Accept": "application/json"}, timeout=timeout)
+    except requests.Timeout:
+        seconds = max(1, math.ceil(timeout))
+        raise _Unavailable(tn("no answer within {n} second", "no answer within {n} seconds", seconds)) from None
+    except requests.RequestException:
+        raise _Unavailable(connect_reason) from None
+    except Exception as error:  # never let the startup check crash the app
+        raise _Unavailable(t("request failed ({error})", error=type(error).__name__)) from None
+    status = resp.status_code if isinstance(resp.status_code, int) else 200
+    if status == 429:
+        raise _Unavailable(rate_reason)
+    if status >= 400:
+        raise _Unavailable(t("answered HTTP {status}", status=status))
+    try:
+        data = resp.json()
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        raise _Unavailable(t("sent something other than its JSON answer (a captive portal or filter?)"))
+    return data
+
+
+def _ip_api(timeout: float) -> dict:
+    """ip-api.com: public IP + proxy/hosting/mobile flags.
 
     Free endpoint is HTTP only; response is plaintext but only used locally.
+    It allows 45 lookups a minute per address, and a VPN exit's address is
+    shared by many users, so a 429 there is common.
+    """
+    data = _get_json(
+        "http://ip-api.com/json/", timeout,
+        params={"fields": "status,message,country,city,isp,org,as,asname,proxy,hosting,mobile,query"},
+        rate_reason=t("rate limited (45 lookups a minute per address; VPN exits share addresses)"),
+        connect_reason=t("couldn't connect (offline, or plain HTTP is blocked on this network)"),
+    )
+    if data.get("status") != "success":
+        raise _Unavailable(t("lookup failed ({message})", message=data.get("message") or data.get("status") or "?"))
+    return data
+
+
+def _ipinfo(timeout: float) -> dict:
+    """ipinfo.io over HTTPS, keyless: the IP, place and network org, mapped to
+    ip-api's fields. It has no proxy/hosting flags (``flags`` False)."""
+    data = _get_json(
+        "https://ipinfo.io/json", timeout,
+        rate_reason=t("rate limited (too many lookups from this address)"),
+        connect_reason=t("couldn't connect (offline?)"),
+    )
+    ip = data.get("ip")
+    if not isinstance(ip, str) or not ip:
+        raise _Unavailable(t("sent something other than its JSON answer (a captive portal or filter?)"))
+    org = str(data.get("org") or "")  # "AS9009 M247 Europe SRL"
+    match = re.match(r"(AS\d+)\s+(.+)", org)
+    return {
+        "status": "success", "query": ip,
+        "isp": match.group(2) if match else org, "org": "", "as": org, "asname": "",
+        "country": str(data.get("country") or ""), "city": str(data.get("city") or ""),
+        "proxy": False, "hosting": False, "mobile": False, "flags": False,
+    }
+
+
+def _fetch_network_info(timeout: float = 3.0) -> "dict | LookupFailure":
+    """Public IP + network info, or a falsy LookupFailure saying why not.
+
+    Asks ip-api.com first (it flags proxies and datacenters); when that fails
+    for any reason, ipinfo.io over HTTPS. Info from the fallback carries
+    ``via`` (its name) and ``primary_reason`` (why ip-api.com failed).
     """
     try:
-        resp = requests.get(
-            "http://ip-api.com/json/",
-            params={"fields": "status,country,city,isp,org,as,asname,proxy,hosting,mobile,query"},
-            timeout=timeout,
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        if data.get("status") != "success":
-            return None
-        return data
-    except Exception:
-        return None
+        return _ip_api(timeout)
+    except _Unavailable as primary:
+        try:
+            info = _ipinfo(timeout)
+        except _Unavailable as fallback:
+            return LookupFailure([(PRIMARY_SERVICE, primary.reason), (FALLBACK_SERVICE, fallback.reason)])
+        info.update(via=FALLBACK_SERVICE, primary_reason=primary.reason)
+        return info
 
 
 def _looks_like_vpn(org: str) -> bool:
@@ -144,14 +230,27 @@ def show_security_warning(force: bool = False) -> bool:
                            style=f"bold {theme.GOOD}")
         elif _looks_like_vpn(f"{isp} {org} {asname}"):
             verdict = Text(t("✓ VPN provider name detected in network org."), style=f"bold {theme.GOOD}")
+        elif info.get("flags") is False:  # the fallback can't tell a datacenter from a home ISP
+            verdict = Text(t("! No VPN provider name in the network org, and this lookup has no proxy flags. "
+                             "Your real IP may be visible."), style=f"bold {theme.BAD}")
         elif is_mobile:
             verdict = Text(t("! Mobile carrier IP — no VPN. Carrier and peers see this IP."),
                            style=f"bold {theme.BAD}")
         else:
             verdict = Text(t("! Residential ISP IP — no VPN detected. Your real IP is visible."),
                            style=f"bold {theme.BAD}")
+        if info.get("via"):
+            verdict = Text.assemble(verdict, ("\n" + t("Checked through {fallback} instead. {primary}: {reason}.",
+                                                       fallback=info["via"], primary=PRIMARY_SERVICE,
+                                                       reason=info.get("primary_reason") or "?"), theme.MUTED))
     else:
-        verdict = Text(t("Could not fetch public IP info (offline?)."), style=theme.MUTED)
+        reasons = getattr(info, "reasons", None)
+        if reasons:
+            verdict = Text(t("Could not fetch public IP info."), style=theme.MUTED)
+            for service, reason in reasons:
+                verdict.append(f"\n{service}: {reason}.", style=theme.MUTED)
+        else:
+            verdict = Text(t("Could not fetch public IP info (offline?)."), style=theme.MUTED)
 
     warning = Text(t(
         "Any download or stream joins a public BitTorrent swarm. "
