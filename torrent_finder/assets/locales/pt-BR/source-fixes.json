@@ -1,11 +1,13 @@
 {
+  "SolidTorrents answered without a results list.": "O SolidTorrents respondeu sem uma lista de resultados.",
+  "SolidTorrents' {check} browser check blocked the app. The app can't pass that check; try again later.": "A verificação de navegador ({check}) do SolidTorrents bloqueou o app. O app não consegue passar nessa verificação; tente de novo mais tarde.",
   "Nyaa answered with a page that isn't a torrent's page.": "O Nyaa respondeu com uma página que não é a de um torrent.",
   "Nyaa no longer has this torrent (its page is gone).": "O Nyaa não tem mais este torrent (a página dele não existe mais).",
   "The Pirate Bay no longer has this torrent.": "O The Pirate Bay não tem mais este torrent.",
   "The Pirate Bay's API answered with something that isn't torrent details.": "A API do The Pirate Bay respondeu com algo que não são os detalhes de um torrent.",
   "{source} returned HTTP {code}.": "{source} retornou HTTP {code}.",
   "{source}'s {check} browser check blocked the app. The app can't pass that check; open the page in your browser.": "A verificação de navegador ({check}) do {source} bloqueou o app. O app não consegue passar nessa verificação; abra a página no seu navegador.",
-  "Libgen's mirrors returned pages that aren't search results.":"Os espelhos do Libgen retornaram páginas que não são resultados de busca.",
+  "Libgen's mirrors returned pages that aren't search results.": "Os espelhos do Libgen retornaram páginas que não são resultados de busca.",
   "Libgen's {check} browser check blocked the app. The app can't pass that check; try again later, or search in your browser: {url}": "A verificação de navegador ({check}) do Libgen bloqueou o app. O app não consegue passar nessa verificação; tente de novo mais tarde ou busque no seu navegador: {url}",
   "The server didn't send the file (it answered with a web page or an error instead).": "O servidor não enviou o arquivo (respondeu com uma página da web ou um erro).",
   "YTS answered with a page that is not its API; its address may have moved.": "O YTS respondeu com uma página que não é a API dele; o endereço pode ter mudado."

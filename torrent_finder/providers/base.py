@@ -49,6 +49,20 @@ _FILTER_REASONS = {
 
 # Every provider that searches SolidTorrents shares its rate-limit pause.
 _SOLIDTORRENTS_COOLDOWN = Cooldown("SolidTorrents")  # i18n: ignore — service/engine identity, including external category values
+# solidtorrents.to redirects to bitsearch.to (and on to bitsearch.eu), same API.
+_SOLIDTORRENTS_SITE = "https://bitsearch.to"
+_SOLIDTORRENTS_API = _SOLIDTORRENTS_SITE + "/api/v1/search"
+# Its numeric categories for each provider's solidtorrents_category (the API
+# ignores names): 2 Movies, 3 TV, 4 Anime, 5 Software, 6 Games, 8 Books.
+# Movies & Series asks for movies and TV. Unknown names ask without a category.
+_SOLIDTORRENTS_CATEGORIES = {
+    "Movie": (2, 3),  # i18n: ignore — provider setting values
+    "Anime": (4,),  # i18n: ignore — provider setting values
+    "Apps": (5,),  # i18n: ignore — provider setting values
+    "Game": (6,),  # i18n: ignore — provider setting values
+    "eBook": (8,),  # i18n: ignore — provider setting values
+}
+_SOLIDTORRENTS_ADULT = 9  # never requested; dropped from uncategorized answers
 
 _APIBAY_FALLBACK_IGNORED = {
     "a",
@@ -435,30 +449,57 @@ class BaseProvider(ABC):
         return results
 
     def _search_solidtorrents(self, query: str) -> list[SearchResult]:
-        """Search SolidTorrents API for the query. A rate limit pauses it app-wide
-        for its Retry-After (see ``_SOLIDTORRENTS_COOLDOWN``) and is reported."""
+        """Search SolidTorrents (now bitsearch) for the query, one request per
+        category number of this provider. A rate limit pauses it app-wide for
+        its Retry-After (see ``_SOLIDTORRENTS_COOLDOWN``) and is reported.
+
+        The API ignores category names and takes one number per request; the
+        adult category is never asked for, and its rows are dropped if a
+        search without a category returns them."""
+        results: list[SearchResult] = []
+        seen: set[str] = set()
+        for category in _SOLIDTORRENTS_CATEGORIES.get(self.solidtorrents_category, (None,)):
+            for row in self._solidtorrents_page(query, category):
+                if row.info_hash not in seen:
+                    seen.add(row.info_hash)
+                    results.append(row)
+        return results
+
+    def _solidtorrents_page(self, query: str, category: int | None) -> list[SearchResult]:
+        from torrent_finder.search_diagnostics import challenge
         results: list[SearchResult] = []
         _SOLIDTORRENTS_COOLDOWN.check()
+        params: dict[str, str | int] = {"q": query}
+        if category is not None:
+            params["category"] = category
         try:
-            response = search_request(requests.get,
-                "https://solidtorrents.to/api/v1/search",
-                params={"q": query, "category": self.solidtorrents_category},
-                timeout=10
-            )
+            response = search_request(requests.get, _SOLIDTORRENTS_API, params=params, timeout=10)
             _SOLIDTORRENTS_COOLDOWN.note(response)
+            check = challenge(response)
+            if check:
+                raise SearchError(t("SolidTorrents' {check} browser check blocked the app. The app can't pass "
+                                    "that check; try again later.", check=check), status="blocked")
             response.raise_for_status()
             data = response.json()
-            for r in data.get("results", []):
-                # The slug segment is ignored by the site; only the id matters.
-                rid = r.get("_id") or r.get("id")
+            rows = data.get("results") if isinstance(data, dict) else None
+            if not isinstance(rows, list):
+                record_failure(message=t("SolidTorrents answered without a results list."))
+                return results
+            for r in rows:
+                if not isinstance(r, dict) or str(r.get("category")) == str(_SOLIDTORRENTS_ADULT):
+                    continue
+                # Seeders were under "swarm" before; they are top-level now.
+                swarm = r.get("swarm") if isinstance(r.get("swarm"), dict) else {}
+                rid = r.get("id") or r.get("_id")
                 results.append(SearchResult(
-                    name=r.get("title", "Unknown"),
-                    info_hash=r.get("infohash", "").lower(),
-                    seeders=r.get("swarm", {}).get("seeders", 0),
-                    leechers=r.get("swarm", {}).get("leechers", 0),
+                    name=r.get("title") or "Unknown",  # i18n: ignore — fallback name is also a saved result
+                    info_hash=str(r.get("infohash") or "").lower(),
+                    seeders=r.get("seeders", swarm.get("seeders", 0)),
+                    leechers=r.get("leechers", swarm.get("leechers", 0)),
                     size=r.get("size", 0),
                     source="SolidTorrents",  # i18n: ignore — service/engine identity, including external category values
-                    page_url=f"https://solidtorrents.to/torrents/t/{rid}" if rid else "",
+                    page_url=f"{_SOLIDTORRENTS_SITE}/torrent/{rid}" if rid else "",
+                    uploaded_at=r.get("createdAt") or 0,
                 ))
         except SearchError:
             raise
