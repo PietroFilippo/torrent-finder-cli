@@ -24,6 +24,7 @@ HANDLE_KEYS = frozenset({
     "mdk_path",
     "lg_md5",
     "fd_package",
+    "tz_torrent_url",
 })
 
 _FIELD_KEYS = {

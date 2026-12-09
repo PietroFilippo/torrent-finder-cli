@@ -22,6 +22,8 @@ import threading
 import time
 from html import unescape
 
+from urllib.parse import quote_plus
+
 import requests
 
 from torrent_finder.i18n import N_, t
@@ -142,12 +144,30 @@ def _get_session() -> requests.Session:
         return _session
 
 
+def browser_search_url(query: str) -> str:
+    """The same search on rutracker.org, for a browser that passes its checks."""
+    return f"{_BASE}/tracker.php?nm={quote_plus(query)}"
+
+
+def _with_browser_link(error: SearchError, query: str) -> SearchError:
+    """*error* with a link to the same search in the browser, when the browser
+    can do what the app can't: pass Cloudflare's check, or a captcha, or log in."""
+    if error.status not in ("blocked", "login_error"):
+        return error
+    return SearchError(t("{reason} Search it in your browser: {url}", reason=str(error),
+                         url=browser_search_url(query)), status=error.status)
+
+
 def search(query: str) -> list[SearchResult]:
     """Search RuTracker. Returns SearchResult rows with the topic id as a placeholder
     ``info_hash`` (resolve the real one with ``resolve_info_hash`` on select).
-    Login and access problems raise ``SearchError`` with a specific status."""
+    Login and access problems raise ``SearchError`` with a specific status;
+    those a browser gets past also link to the same search on rutracker.org."""
     global _session, _blocked_until, _blocked_reason
-    session = _get_session()
+    try:
+        session = _get_session()
+    except SearchError as error:
+        raise _with_browser_link(error, query) from None
     try:
         r = search_request(session.get, f"{_BASE}/tracker.php", params={"nm": query}, timeout=30)
     except requests.RequestException:
@@ -155,7 +175,7 @@ def search(query: str) -> list[SearchResult]:
     if _is_challenge(r):
         with _session_lock:
             _blocked_until, _blocked_reason = time.monotonic() + _BLOCK_BACKOFF, "blocked"
-        raise _login_error("blocked")
+        raise _with_browser_link(_login_error("blocked"), query)
     if r.status_code in (401, 403) or "login.php" in r.url:
         with _session_lock:
             _session = None  # log in again on the next search

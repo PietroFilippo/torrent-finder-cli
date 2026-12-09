@@ -30,6 +30,7 @@ class CredentialRegistryTests(unittest.TestCase):
                 "addic7ed",
                 "jimaku",
                 "rutracker",
+                "torznab",
                 "online_fix",
                 "madokami",
                 "tmdb",
@@ -118,6 +119,7 @@ class CredentialVerifierTests(unittest.TestCase):
                 "torrent_finder.rutracker.test_credentials",
                 ("RUTRACKER_USERNAME", "RUTRACKER_PASSWORD"),
             ),
+            ("torznab", "torrent_finder.torznab.verify", ("TORZNAB_URL", "TORZNAB_APIKEY")),
             (
                 "online_fix",
                 "torrent_finder.online_fix.test_credentials",
