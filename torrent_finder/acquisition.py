@@ -339,10 +339,13 @@ class FitGirlAcquisition(MagnetLazyResolve):
 
     def _resolve(self, result) -> str | None:
         from torrent_finder import fitgirl
+        from torrent_finder.search_errors import SearchError
         reasons: list[str] = []
         real_hash = fitgirl.resolve_info_hash(result.get("fg_post_url") or result.get("page_url") or "", reasons)
-        # A precise reason (post removed, browser check) replaces the general one.
-        self.error_text = reasons[0] if reasons else type(self).error_text
+        if not real_hash and reasons:
+            # A precise reason (post removed, browser check) replaces the general one. Raised, not
+            # stored: this adapter is shared, and a stored reason would outlive its pick.
+            raise SearchError(reasons[0])
         return real_hash
 
 
