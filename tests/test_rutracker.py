@@ -120,5 +120,53 @@ class BlockedInSearchTests(unittest.TestCase):
         self.assertIn(str(blocked), results.notices)
 
 
+class EmptyBecauseBlockedTests(unittest.TestCase):
+    """User report, 2026-12-09: every RuTracker search showed "no results". Its
+    Cloudflare check blocked the login, but the screen led with "No results came
+    back" and, under 28 rows, never showed the reason."""
+
+    def search(self, *providers):
+        blocked = rutracker._login_error("blocked")
+        with patch.object(rutracker, "_get_session", side_effect=blocked):
+            return SearchSession(list(providers), ["Mahjong"], combined=len(providers) > 1).run(), str(blocked)
+
+    def test_a_search_no_source_could_run_says_so(self):
+        from torrent_finder.ui import table
+        results, reason = self.search(RuTrackerProvider())
+        self.assertEqual(table.unsearched_reason(results), reason)
+        self.assertEqual(table.results_status(0, 0, 0, 0, 1, frozenset(), failed=True), "search failed")
+
+    def test_nothing_found_by_a_source_that_answered_is_still_no_results(self):
+        from torrent_finder.ui import table
+
+        class EmptyAnime(AnimeProvider):
+            def _init_engines(self):
+                return [SearchEngine("Nyaa", "", lambda query: [])]
+        results, _reason = self.search(RuTrackerProvider(), EmptyAnime())
+        self.assertEqual(table.unsearched_reason(results), "")  # Nyaa answered: nothing is there
+        self.assertEqual(table.unsearched_reason([]), "")  # no session, no diagnosis
+
+    def test_the_reason_leads_the_empty_table_in_any_window(self):
+        import io
+        import re
+
+        import readchar
+        from rich.console import Console
+        from torrent_finder.ui import table
+        results, reason = self.search(RuTrackerProvider())
+        for width, height in ((144, 36), (120, 26), (80, 24)):
+            with self.subTest(size=(width, height)):
+                screen = Console(file=io.StringIO(), width=width, height=height, color_system=None,
+                                 force_terminal=True)
+                with patch.object(table, "console", screen), \
+                     patch.object(table.readchar, "readkey", side_effect=[readchar.key.ESC]):
+                    table.interactive_select(results)
+                shown = " ".join(re.sub(r"\x1b\[[0-9;?]*[A-Za-z]|[║│]", " ", screen.file.getvalue()).split())
+                self.assertIn("No source could be searched, so nothing came back", shown)
+                self.assertIn(" ".join(reason.split()[:8]), shown)  # the reason itself, wrapped or not
+                self.assertNotIn("No results came back", shown)
+                self.assertIn("Search failed", shown)
+
+
 if __name__ == "__main__":
     unittest.main()

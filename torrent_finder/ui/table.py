@@ -373,6 +373,14 @@ def _notes_compact(note: str) -> bool:
     return _rows() < 28 or len(note.splitlines()) > 2
 
 
+def _indented(text: str, width: int | None = None) -> str:
+    """*text* wrapped to the window's inner width, every line behind the margin,
+    so a long notice's second line does not start against the frame."""
+    inner = theme.inner_width(width or console.size.width)
+    lines = Text(text).wrap(console, max(8, inner))
+    return "\n".join(theme.MARGIN + line.plain.rstrip() for line in lines)
+
+
 def _note_preview(note: str, count: int | None = None) -> Text:
     """Keep partial-search notices from crowding results out of short windows.
     *count* is how many notices *note* holds (one may span several lines)."""
@@ -382,7 +390,7 @@ def _note_preview(note: str, count: int | None = None) -> Text:
                     style=theme.WARN, no_wrap=True, overflow="ellipsis")
     preview = Text(style=theme.WARN, overflow="fold")
     for line in note.splitlines():
-        preview.append(theme.MARGIN + line + "\n")
+        preview.append(_indented(line) + "\n")
     preview.append(theme.MARGIN + t("n: read search notices"))
     return preview
 
@@ -483,6 +491,7 @@ def build_table(
     describe=None,
     announcement: str = "",
     received: int = 0,
+    failure: str = "",
 ) -> Table:
     """Build a borderless result table whose columns collapse by width."""
     width = console.size.width
@@ -508,10 +517,15 @@ def build_table(
         caption_justify="left",
     )
     if not total:
-        # *received* results that the refinement hides, or none came back at all.
-        why = (t("Nothing to show: the refinement hides every result. f changes it.") if received
-               else t("No results came back for this search. Esc goes back to edit it."))
-        notice = Text("\n" + theme.MARGIN + why + "\n", style=theme.WARN)
+        # *received* results that the refinement hides, none came back, or no
+        # source could be searched (*failure* says why: "no results" would be wrong).
+        if received:
+            why = t("Nothing to show: the refinement hides every result. f changes it.")
+        elif failure:
+            why = t("No source could be searched, so nothing came back: {reason}", reason=failure)
+        else:
+            why = t("No results came back for this search. Esc goes back to edit it.")
+        notice = Text("\n" + _indented(why, width) + "\n", style=theme.WARN)
         notice.append_text(table.caption)
         table.caption = notice
         table.show_header = False  # column names over no rows say nothing
@@ -610,11 +624,26 @@ def build_table(
     return table
 
 
+def unsearched_reason(results) -> str:
+    """Why an empty search found nothing when none of its sources answered: the
+    first failure's message (RuTracker's Cloudflare check, a rejected login, a
+    timeout). "" when there are results, no session, or any source answered:
+    then "no results" is true."""
+    session = getattr(results, "session", None)
+    if results or session is None:
+        return ""
+    ran = [d for d in session.diagnostics if d.status not in {"off", "auto", "skipped", "pending", "searching"}]
+    if not ran or any(d.status in {"results", "empty", "filtered"} for d in ran):
+        return ""
+    failed = next((d for d in ran if d.message), None)
+    return failed.message if failed else t("No source could be searched.")
+
+
 def results_status(scroll_offset: int, visible_count: int, total: int, current_page: int,
-                   total_pages: int, picked: "frozenset[int]") -> str:
-    """Header status: visible rows, page and picks."""
+                   total_pages: int, picked: "frozenset[int]", failed: bool = False) -> str:
+    """Header status: visible rows, page and picks; *failed* when no source could be searched."""
     if not total:
-        return t("no matching results")
+        return t("search failed") if failed else t("no matching results")
     end_idx = min(scroll_offset + visible_count, total)
     parts = [t("{start}–{end} of {total}", start=scroll_offset + 1, end=end_idx, total=total)]
     if total_pages > 1:
@@ -765,8 +794,12 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
     def framed(tbl):
         """The whole results screen: header, view line, notices, table, details, keys."""
         nonlocal counts_revision, source_counts
+        reason = unsearched_reason(results)
         status = results_status(current if expanded else scroll_offset, 1 if expanded else visible_count,
-                                total, current_page, total_pages, frozenset(picked))
+                                total, current_page, total_pages, frozenset(picked), failed=bool(reason))
+        # The table names the failure itself; the preview keeps the other notices.
+        shown_notices = [notice for notice in current_notices() if notice != reason]
+        note = "\n".join(shown_notices)
         if not theme.FRAMED:
             status = " · ".join(part for part in (downloads_ui.badge(), status) if part)
         width, full_height = console.size.width, console.size.height
@@ -807,18 +840,19 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                     controls.append(theme.KEY_GAP)
                 controls.append_text(segment)
             if not results and not feedback:
-                view_status = Text(theme.MARGIN + t("No results • n explains the search"), style=theme.WARN,
-                                   no_wrap=True, overflow="ellipsis")
+                view_status = Text(theme.MARGIN + (t("Search failed • n explains why") if reason
+                                                   else t("No results • n explains the search")),
+                                   style=theme.WARN, no_wrap=True, overflow="ellipsis")
             if note and _notes_compact(note):  # no extra line: the count rides on the controls
-                count = len(current_notices())
+                count = len(shown_notices)
                 controls.append(theme.KEY_GAP)
                 controls.append(tn("{n} search notice", "{n} search notices", count), style=theme.WARN)
             elif note:
-                return frames.Framed(Group(*parts, view_status, controls, _note_preview(note, len(current_notices())), tbl),
+                return frames.Framed(Group(*parts, view_status, controls, _note_preview(note, len(shown_notices)), tbl),
                                      title, status, announcement)
             return frames.Framed(Group(*parts, view_status, controls, tbl), title, status, announcement)
         if note:
-            return frames.Framed(Group(*parts, view_status, _note_preview(note, len(current_notices())), tbl),
+            return frames.Framed(Group(*parts, view_status, _note_preview(note, len(shown_notices)), tbl),
                                  title, status, announcement)
         return frames.Framed(Group(*parts, view_status, tbl), title, status, announcement)
 
@@ -834,6 +868,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
             picked=frozenset(picked), show_from=show_from,
             original_indices=view_indexes[global_offset:global_offset + total],
             expanded=expanded, detail_offset=detail_offset, describe=notes(), announcement=simple_notice, received=len(results),
+                        failure=unsearched_reason(results),
         )),
         console=console,
         refresh_per_second=15,
@@ -904,6 +939,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                         picked=frozenset(picked), show_from=show_from,
                         original_indices=view_indexes[global_offset:global_offset + total],
                         expanded=expanded, detail_offset=detail_offset, describe=notes(), announcement=simple_notice, received=len(results),
+                        failure=unsearched_reason(results),
                     )), refresh=True
                 )
 
@@ -1178,6 +1214,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                         picked=frozenset(picked), show_from=show_from,
                         original_indices=view_indexes[global_offset:global_offset + total],
                         expanded=expanded, detail_offset=detail_offset, describe=notes(), announcement=simple_notice, received=len(results),
+                        failure=unsearched_reason(results),
                     )), refresh=True
                 )
         finally:

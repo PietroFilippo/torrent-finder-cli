@@ -183,6 +183,8 @@ not independent catalogs.
   RuTracker currently blocks scripted logins with Cloudflare's browser check;
   the search then reports **blocked** (an access problem, not a wrong password)
   and waits five minutes before trying again. The app does not get around the check.
+  When no source of a search could run, the results screen says **Search
+  failed** and why, not "no results".
 - **Anime** searches Nyaa's English-translated category by default
   ([other categories](#anime-and-manga-sources)).
 - **General Manga** searches Nyaa Literature and The Pirate Bay's Comics, and
