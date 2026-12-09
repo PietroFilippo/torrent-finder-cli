@@ -159,7 +159,7 @@ def search(query: str) -> list[SearchResult]:
     ``info_hash`` (resolve the real one with ``resolve_info_hash`` on select).
     Login and access problems raise ``SearchError`` with a specific status;
     those a browser gets past also link to the same search on rutracker.org."""
-    global _session, _blocked_until, _blocked_reason
+    global _blocked_until, _blocked_reason
     try:
         session = _get_session()
     except SearchError as error:
@@ -224,31 +224,56 @@ def _session_ended() -> SearchError:
     return SearchError(t("RuTracker ended the login session. Press r to log in again."), status="login_error")
 
 
+def _topic_error(error: SearchError, topic_id: str) -> SearchError:
+    """*error* with the topic's address, when a browser can do what the app can't."""
+    if error.status not in ("blocked", "login_error"):
+        return error
+    return SearchError(t("{reason} Open the topic in your browser: {url}", reason=str(error),
+                         url=f"{_BASE}/viewtopic.php?t={topic_id}"), status=error.status)
+
+
 def resolve_info_hash(topic_id: str) -> str | None:
     """Fetch a topic page and pull out its real info hash (search rows don't
-    carry magnets). Returns a 40-char lowercase hex hash, or None."""
-    global _session
+    carry magnets). Returns a 40-char lowercase hex hash, None without a topic,
+    or raises ``SearchError`` saying why not: Cloudflare's check (on the login or
+    the topic page, or the pause after one), a refused login, no answer, or a
+    topic page without a magnet."""
+    global _blocked_until, _blocked_reason
     if not topic_id:
         return None
     for _attempt in range(2):
         try:
             session = _get_session()
-        except SearchError:
-            return None
+        except SearchError as error:
+            raise _topic_error(error, topic_id) from None
         try:
             r = session.get(f"{_BASE}/viewtopic.php", params={"t": topic_id}, timeout=25)
-            r.encoding = "cp1251"
         except requests.RequestException:
-            return None
-        if "login.php" not in r.url:
+            raise _login_error("unreachable") from None
+        if _is_challenge(r):
+            with _session_lock:
+                _blocked_until, _blocked_reason = time.monotonic() + _BLOCK_BACKOFF, "blocked"
+            raise _topic_error(_login_error("blocked"), topic_id)
+        if r.status_code != 401 and "login.php" not in r.url:
             break
-        with _session_lock:
-            if _session is session:
-                _session = None  # the login expired: log in again once
+        _drop_session(session)  # the login expired: log in again once
     else:
-        return None
+        raise _topic_error(SearchError(t("RuTracker kept sending the app to its login page. Try again later."),
+                                       status="login_error"), topic_id)
+    if r.status_code == 403:
+        raise _topic_error(SearchError(t("RuTracker refused the app access to this topic (HTTP 403)."),
+                                       status="blocked"), topic_id)
+    if r.status_code == 404:
+        raise SearchError(t("RuTracker no longer has topic {topic}.", topic=topic_id), status="error")
+    if r.status_code >= 400:
+        raise SearchError(t("RuTracker answered the topic page with HTTP {code}. Try again later.",
+                            code=r.status_code), status="error")
+    r.encoding = "cp1251"
     m = re.search(r"magnet:\?xt=urn:btih:([A-Fa-f0-9]{40})", r.text)
-    return m.group(1).lower() if m else None
+    if not m:
+        raise SearchError(t("RuTracker's topic page has no magnet link; the topic may have been removed or "
+                            "closed."), status="error")
+    return m.group(1).lower()
 
 
 def test_credentials(username: str, password: str) -> tuple[bool | None, str]:

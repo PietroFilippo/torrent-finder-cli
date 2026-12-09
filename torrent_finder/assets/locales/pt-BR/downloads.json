@@ -5,7 +5,6 @@
   "The source could not resolve a magnet for this result.": "A fonte não conseguiu obter um link magnet para este resultado.",
   "[accent]{message}[/accent] [dim]Esc to cancel[/dim]": "[accent]{message}[/accent] [dim]Esc para cancelar[/dim]",
   "Fetching magnet from {label}…": "Obtendo link magnet de {label}…",
-  "Couldn't get the magnet from RuTracker (login expired or topic unavailable).": "Não foi possível obter o link magnet do RuTracker (login expirado ou tópico indisponível).",
   "Couldn't get the magnet from FitGirl (post layout changed or site unreachable).": "Não foi possível obter o link magnet do FitGirl (layout do post alterado ou site inacessível).",
   "Could not obtain Online-Fix torrent metadata. Open its listing manually.": "Não foi possível obter os metadados do torrent do Online-Fix. Abra a página manualmente.",
   "Fetching .torrent from online-fix.me…": "Obtendo .torrent de online-fix.me…",

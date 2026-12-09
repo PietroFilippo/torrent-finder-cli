@@ -1,5 +1,4 @@
 {
-  "Couldn't get the torrent from Jackett/Prowlarr (is it running, and does the indexer still have it?).": "Não foi possível obter o torrent do Jackett/Prowlarr (ele está rodando, e o indexador ainda o tem?).",
   "Couldn't reach Jackett/Prowlarr at that address. Is it running?": "Não foi possível acessar o Jackett/Prowlarr nesse endereço. Ele está rodando?",
   "Enter the feed's full http:// or https:// address.": "Digite o endereço completo do feed, com http:// ou https://.",
   "Feed answered": "O feed respondeu",
