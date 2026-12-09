@@ -44,36 +44,41 @@ def _clean_title(torrent_name: str) -> str:
     return name
 
 
-def _search_entries(query: str, key: str) -> list[dict]:
+def _get_list(url: str, key: str, params: Optional[dict] = None) -> Optional[list]:
+    """GET a Jimaku list. ``None`` when the request failed, after saying why:
+    an empty list is a real "nothing here", a failure is not."""
     try:
-        resp = requests.get(
-            f"{_BASE}/entries/search",
-            params={"query": query},
-            headers=_headers(key),
-            timeout=15,
-        )
-        if resp.status_code == 401:
-            console.print(t("[warning]Jimaku rejected the API key (401).[/warning]"))
-            return []
-        resp.raise_for_status()
+        resp = requests.get(url, params=params, headers=_headers(key), timeout=15)
+    except requests.Timeout:
+        return _unreachable(t("timed out"))
+    except requests.RequestException:
+        return _unreachable(t("unreachable"))
+    if resp.status_code == 401:
+        console.print(t("[warning]Jimaku rejected the API key (401) — check it in Credentials. Trying subliminal instead.[/warning]"))
+        return None
+    if resp.status_code != 200:
+        return _unreachable(f"HTTP {resp.status_code}")  # i18n: ignore — status code
+    try:
         data = resp.json()
-        return data if isinstance(data, list) else []
-    except Exception:
-        return []
+    except ValueError:
+        data = None
+    if not isinstance(data, list):
+        return _unreachable(t("unexpected response"))
+    return data
 
 
-def _list_files(entry_id: int, key: str) -> list[dict]:
-    try:
-        resp = requests.get(
-            f"{_BASE}/entries/{entry_id}/files",
-            headers=_headers(key),
-            timeout=15,
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        return data if isinstance(data, list) else []
-    except Exception:
-        return []
+def _unreachable(reason: str) -> None:
+    console.print(t("[warning]Jimaku couldn't be reached ({reason}) — trying subliminal instead.[/warning]",
+                    reason=escape(reason)))
+    return None
+
+
+def _search_entries(query: str, key: str) -> Optional[list[dict]]:
+    return _get_list(f"{_BASE}/entries/search", key, params={"query": query})
+
+
+def _list_files(entry_id: int, key: str) -> Optional[list[dict]]:
+    return _get_list(f"{_BASE}/entries/{entry_id}/files", key)
 
 
 def _download(url: str, name: str, key: str) -> Optional[str]:
@@ -120,6 +125,8 @@ def search_and_download(torrent_name: str) -> Optional[str]:
 
     with console.status(t("[accent]Querying Jimaku...[/accent]"), spinner=theme.SPINNER):
         entries = _search_entries(query, key)
+    if entries is None:  # failed, and said why
+        return None
     if not entries:
         console.print(t("[warning]No Jimaku series matched — trying subliminal instead.[/warning]"))
         return None
@@ -137,7 +144,9 @@ def search_and_download(torrent_name: str) -> Optional[str]:
 
     with console.status(t("[accent]Loading subtitle files...[/accent]"), spinner=theme.SPINNER):
         files = _list_files(entry.get("id"), key)
-    files = [f for f in files if isinstance(f.get("name"), str) and f.get("url")]
+    if files is None:  # failed, and said why
+        return None
+    files = [f for f in files if isinstance(f, dict) and isinstance(f.get("name"), str) and f.get("url")]
     if not files:
         console.print(t("[warning]That series has no downloadable files — trying subliminal instead.[/warning]"))
         return None
