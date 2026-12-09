@@ -21,6 +21,7 @@ from subliminal.exceptions import AuthenticationError, DownloadLimitExceeded, Se
 from subliminal.extensions import provider_manager
 from subliminal.providers import Provider
 from subliminal.providers.opensubtitlescom import OpenSubtitlesComError
+from subliminal.refiners import hash as hash_refiner
 from subliminal.subtitle import Subtitle
 from subliminal.video import Episode
 
@@ -95,6 +96,7 @@ class SubtitleSearchTests(unittest.TestCase):
     def search(self, name, providers, languages="eng", video_path=None):
         """Run the subtitle search against fake providers; returns (paths, output)."""
         with patch.object(subliminal_core, "provider_manager", providers), \
+             patch.object(hash_refiner, "provider_manager", providers), \
              patch.object(self.console, "input", return_value=languages):
             paths = subtitles.download_subtitles(name, video_path=video_path)
         return paths, self.console.file.getvalue()
@@ -187,6 +189,18 @@ class SubtitleSearchTests(unittest.TestCase):
             "addic7ed": fake_provider("addic7ed", list_error=requests.ConnectionError()),
         })
         self.assertIn("Não foi possível buscar em OpenSubtitles.com (HTTP 429), Addic7ed (inacessível).", output)
+
+    def test_a_downloaded_video_is_matched_by_its_hash(self):
+        video_path = os.path.join(self.folder, f"{MOVIE}.mkv")
+        with open(video_path, "wb") as video:
+            video.truncate(11 * 1024 * 1024)  # the hash refiner skips files of 10 MB or less
+        seen = []
+        _, output = self.search(MOVIE, {
+            "opensubtitlescom": fake_provider("opensubtitlescom", found=("eng",), seen=seen),
+            "addic7ed": fake_provider("addic7ed", episodes_only=True),
+        }, video_path=video_path)
+        self.assertIn("for accurate sync", output)
+        self.assertEqual(seen, [{"opensubtitlescom": hash_refiner.hash_opensubtitles(video_path)}])
 
 
 class FailureReasonTests(unittest.TestCase):
