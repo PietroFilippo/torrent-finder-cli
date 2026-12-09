@@ -10,6 +10,11 @@ filename, and replacing one would silently lose it.
 
 Names come from servers, so ``safe_filename`` reduces each to one ordinary
 file name inside the download folder before anything is written.
+
+A server that answers with a web page (an expired link, a login or hotlink
+page, an anti-bot check) instead of the file is refused with ``NotTheFile``:
+saving it under the book's or torrent's name would look like a finished
+download.
 """
 
 # i18n: converted
@@ -23,6 +28,34 @@ from torrent_finder.i18n import t
 
 class Cancelled(Exception):
     """The caller's cancel_event fired mid-transfer."""
+
+
+class NotTheFile(OSError):
+    """The server sent something other than the expected file (usually an HTML
+    page). An ``OSError``, so callers that treat a failed write as "not
+    downloaded" handle it the same way."""
+
+
+_HTML_NAMES = (".htm", ".html", ".xhtml", ".mht", ".mhtml")
+_HTML_START = (b"<!doctype html", b"<html", b"<head", b"<body")
+
+
+def _not_the_file() -> str:
+    return t("The server didn't send the file (it answered with a web page or an error instead).")
+
+
+def _is_web_page(resp, first_chunk: bytes) -> bool:
+    """Whether a response is an HTML page: by its Content-Type, or by how its
+    body starts when the type is missing or generic."""
+    headers = getattr(resp, "headers", None) or {}
+    try:
+        kind = str(headers.get("Content-Type", "") or "").split(";")[0].strip().lower()
+    except AttributeError:
+        kind = ""
+    if kind in ("text/html", "application/xhtml+xml"):
+        return True
+    start = first_chunk.lstrip(b"\xef\xbb\xbf \t\r\n")[:32].lower()
+    return start.startswith(_HTML_START)
 
 
 # Windows: antivirus briefly holds a file that was just closed.
@@ -53,13 +86,16 @@ def safe_filename(name: str, fallback: str = "download") -> str:
     return name
 
 
-def save_response(resp, dest_dir: str, filename: str, cancel_event=None, progress_cb=None) -> str:
+def save_response(resp, dest_dir: str, filename: str, cancel_event=None, progress_cb=None,
+                  *, starts_with: bytes = b"") -> str:
     """Stream a ``requests`` response body into a new file in *dest_dir*; return its path.
 
     ``cancel_event`` is checked between chunks and ``progress_cb(bytes_done,
     total_or_None)`` runs per chunk, the total coming from Content-Length when
     the server sends one. *filename* is made safe first (``safe_filename``).
-    Raises ``Cancelled`` or the underlying error.
+    Raises ``Cancelled`` or the underlying error, and ``NotTheFile`` (nothing
+    saved) when the body is a web page although *filename* isn't one, or
+    doesn't begin with *starts_with* (e.g. ``b"d"`` for a ``.torrent``).
     """
     filename = safe_filename(filename)
     dest = os.path.join(dest_dir, filename)
@@ -69,15 +105,21 @@ def save_response(resp, dest_dir: str, filename: str, cancel_event=None, progres
         total = int(resp.headers.get("Content-Length", "")) or None
     except ValueError:
         total = None
+    page_allowed = filename.lower().endswith(_HTML_NAMES)
     fd, temporary = tempfile.mkstemp(prefix=filename + ".", suffix=".part", dir=dest_dir)
     try:
         with os.fdopen(fd, "wb") as fh:
             done = 0
+            checked = False
             if progress_cb:
                 progress_cb(0, total)
             for chunk in resp.iter_content(chunk_size=65536):
                 if cancel_event is not None and cancel_event.is_set():
                     raise Cancelled()
+                if chunk and not checked:
+                    checked = True
+                    if (not page_allowed and _is_web_page(resp, chunk)) or not chunk.startswith(starts_with):
+                        raise NotTheFile(_not_the_file())
                 if chunk:
                     fh.write(chunk)
                     done += len(chunk)
@@ -87,6 +129,8 @@ def save_response(resp, dest_dir: str, filename: str, cancel_event=None, progres
         # file is removed below instead of being published under its name.
         if cancel_event is not None and cancel_event.is_set():
             raise Cancelled()
+        if starts_with and not checked:
+            raise NotTheFile(_not_the_file())  # an empty body is no .torrent either
         return _promote(temporary, dest, cancel_event)
     except BaseException:
         try:
