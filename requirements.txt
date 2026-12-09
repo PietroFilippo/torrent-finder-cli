@@ -1,6 +1,6 @@
 requests
 rich
 readchar
-subliminal
+subliminal>=2.8
 babelfish
 packaging
