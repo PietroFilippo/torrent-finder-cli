@@ -8,7 +8,8 @@ Its JSON endpoint rejects search queries, so search scrapes the HTML table
 
 The shape:
 
-  1. search ``/index.php?req=<query>`` — one result row per file, carrying
+  1. search ``/index.php?req=<query>`` in the Libgen and Fiction topics — one
+     result row per file (25 a page, newest first), carrying
      title/author/language/size/extension plus the file's md5 (the stable
      identity used as placeholder ``info_hash``),
   2. a picked result resolves ``/ads.php?md5=…`` to the keyed ``get.php``
@@ -28,6 +29,8 @@ import requests
 # i18n: converted
 
 from torrent_finder.direct_download import Cancelled, save_response
+from torrent_finder.i18n import t
+from torrent_finder.search_errors import SearchError
 from torrent_finder.search_result import SearchResult
 from torrent_finder.search_control import search_request
 
@@ -36,7 +39,16 @@ _UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.
 
 _ROW_RE = re.compile(r"<tr[^>]*>(.*?)</tr>", re.S)
 _CELL_RE = re.compile(r"<td[^>]*>(.*?)</td>", re.S)
-_MD5_RE = re.compile(r"ads\.php\?md5=([a-fA-F0-9]{32})")
+# Rows link the file's md5 through ads.php, get.php or both (comics and
+# magazines often only through get.php).
+_MD5_RE = re.compile(r"(?:ads|get)\.php\?md5=([a-fA-F0-9]{32})")
+# Only a search page has the results table; one with no hits still shows the
+# Files tab with its count ("Files 0"). Error and anti-bot pages have neither.
+_RESULTS_TABLE = 'id="tablelibgen"'
+_FILES_COUNT_RE = re.compile(r'curtab=f"[^>]*>\s*Files\s*<span class="badge[^"]*">\s*\d+')
+# Books and Fiction only: the other topics (comics, magazines, articles,
+# standards) list issues named like "#1 2009-jun" that bury the books asked for.
+_SEARCH_TOPICS = (("topics[]", "l"), ("topics[]", "f"))  # i18n: ignore — query parameters
 # Anchored at href, not <a: the preceding tooltip attribute embeds literal
 # "<br>" tags, which any [^>]* spanning the whole tag would trip over.
 _TITLE_RE = re.compile(r'href="edition\.php[^"]*"[^>]*>(.*?)</a>', re.S)
@@ -123,27 +135,56 @@ def search(query: str) -> list[SearchResult]:
 
     Returns rows whose placeholder ``info_hash`` is the file md5 (prefixed so
     it can't collide with real hashes). A pick downloads the file directly
-    (``LibgenAcquisition``), never the magnet pipeline. Empty list on error.
+    (``LibgenAcquisition``), never the magnet pipeline.
+
+    [] when a mirror served a search page without hits. When none served a
+    search page at all the search failed: ``SearchError`` with status
+    "blocked" if a mirror answered with an anti-bot check, else a recorded
+    failure (network errors are recorded as they happen).
     """
-    from torrent_finder.search_diagnostics import failure_mark, forget_failures
+    from torrent_finder.search_diagnostics import challenge, failure_mark, forget_failures, record_failure
     mark = failure_mark()
+    answered = False  # a mirror served a real search page without hits
+    blocked = ""      # the anti-bot check a mirror answered with
+    unrecognized = False
     for mirror in _MIRRORS:
         try:
             r = search_request(requests.get,
                 f"{mirror}/index.php",
-                params={"req": query, "res": 100},
+                # res=100 is ignored at the moment (25 rows a page), but harmless.
+                params=[("req", query), ("res", 100), *_SEARCH_TOPICS],
                 headers=_UA,
                 timeout=25,
             )
-            if r.status_code != 200:
-                continue
         except requests.RequestException:
+            continue
+        if r.status_code != 200:
+            blocked = challenge(r) or blocked
             continue
         results = _parse_rows(r.text, mirror)
         if results:
             forget_failures(mark)  # an earlier mirror's failure doesn't make this answer incomplete
             return results
+        if is_search_page(r.text):
+            answered = True
+        else:
+            unrecognized = True
+    if answered:
+        forget_failures(mark)  # a mirror answered: no hits, not a failure
+        return []
+    if blocked:
+        raise SearchError(t("Libgen's {check} browser check blocked the app. The app can't pass that check; "
+                            "try again later, or search in your browser: {url}",
+                            check=blocked, url=_MIRRORS[0]), status="blocked")
+    if unrecognized:
+        record_failure(message=t("Libgen's mirrors returned pages that aren't search results."))
     return []
+
+
+def is_search_page(html: str) -> bool:
+    """Whether *html* is a Libgen search page (with or without hits), not an
+    error, maintenance or anti-bot page."""
+    return _RESULTS_TABLE in html or bool(_FILES_COUNT_RE.search(html))
 
 
 def resolve_download_url(md5: str, cancel_event=None) -> str | None:
@@ -206,6 +247,10 @@ def download_file(url: str, dest_dir: str, fallback_name: str,
     can share one (see ``direct_download``). Books are usually small but
     audio/scan files aren't: ``cancel_event`` is checked between chunks and
     ``progress_cb(bytes_done, total_or_None)`` runs per chunk.
+
+    None, with nothing saved, when the server answers with a web page instead
+    of the file: a get.php link without its key leads to one (see
+    ``direct_download.NotTheFile``).
     """
     if not url:
         return None
