@@ -24,7 +24,7 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 import requests
 
 from torrent_finder.credentials import get_credential
-from torrent_finder.i18n import N_, t
+from torrent_finder.i18n import t
 from torrent_finder.search_control import search_request
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_result import SearchResult
@@ -201,15 +201,15 @@ def verify(url: str, key: str) -> tuple["bool | None", str]:
     None when nothing answers."""
     feed = feed_url(url)
     if not feed:
-        return False, N_("Enter the feed's full http:// or https:// address.")
+        return False, t("Enter the feed's full http:// or https:// address.")
     try:
         response = requests.get(feed, params={"t": "caps", "apikey": key}, timeout=15)
     except requests.RequestException:
-        return None, N_("Couldn't reach Jackett/Prowlarr at that address. Is it running?")
+        return None, t("Couldn't reach Jackett/Prowlarr at that address. Is it running?")
     try:
         root = _answer(response)
     except SearchError as error:  # a rejected key, an error answer or a page that is no feed
         return False, str(error)
     if root.tag != "caps":
-        return False, N_("That address answered, but not as a Torznab feed. Copy the feed from Jackett or Prowlarr.")
-    return True, N_("Feed answered")
+        return False, t("That address answered, but not as a Torznab feed. Copy the feed from Jackett or Prowlarr.")
+    return True, t("Feed answered")
