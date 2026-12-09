@@ -64,6 +64,32 @@ def _clean(html: str) -> str:
 
 
 # --------------------------------------------------------------------------- #
+# Origin answers that aren't the details
+# --------------------------------------------------------------------------- #
+# Messages with values stay English like the others and are matched back in
+# info_label to be shown in the interface language.
+_HTTP_ERROR = N_("{source} returned HTTP {code}.")
+_BLOCKED = N_("{source}'s {check} browser check blocked the app. The app can't pass that check; "
+              "open the page in your browser.")
+_TEMPLATES = (_HTTP_ERROR, _BLOCKED)
+
+
+def _page_problem(response, source: str, gone: str = "") -> str:
+    """Why *response* isn't the origin's details, or "": an anti-bot check,
+    *gone* for a 404 (when given), or another HTTP error."""
+    from torrent_finder.search_diagnostics import challenge
+    check = challenge(response)
+    if check:
+        return _BLOCKED.format(source=source, check=check)
+    code = getattr(response, "status_code", 200)
+    if code == 404 and gone:
+        return gone
+    if code != 200:
+        return _HTTP_ERROR.format(source=source, code=code)
+    return ""
+
+
+# --------------------------------------------------------------------------- #
 # Nyaa
 # --------------------------------------------------------------------------- #
 def _nyaa_field(html: str, label: str) -> str:
@@ -81,9 +107,15 @@ def _fetch_nyaa(result: dict):
     if not url:
         return None, N_("No Nyaa page link for this result.")
     try:
-        html = requests.get(url, headers=_UA, timeout=20).text
+        response = requests.get(url, headers=_UA, timeout=20)
+        html = response.text
     except Exception as e:
         return None, f"Couldn't reach Nyaa ({type(e).__name__})."  # i18n: ignore — stable identity, source/tool data or public English value
+    problem = _page_problem(response, "Nyaa", N_("Nyaa no longer has this torrent (its page is gone)."))  # i18n: ignore — source identity
+    if problem:
+        return None, problem
+    if "Info hash:" not in html:  # i18n: ignore — Nyaa's page text
+        return None, N_("Nyaa answered with a page that isn't a torrent's page.")
 
     title_m = re.search(r"<h3 class=\"panel-title\">(.*?)</h3>", html, re.S)
     info = TorrentInfo(
@@ -126,31 +158,49 @@ def _fetch_apibay(result: dict):
         return None, N_("No PirateBay id for this result.")
     try:
         # apibay.org is slow (~20s behind Cloudflare) — use a generous timeout.
-        d = requests.get("https://apibay.org/t.php", params={"id": tid}, timeout=25, headers=_UA).json()
-        files = requests.get("https://apibay.org/f.php", params={"id": tid}, timeout=25, headers=_UA).json()
+        response = requests.get("https://apibay.org/t.php", params={"id": tid}, timeout=25, headers=_UA)
+        problem = _page_problem(response, "The Pirate Bay")  # i18n: ignore — source identity
+        if problem:
+            return None, problem
+        d = response.json()
     except Exception as e:
         return None, f"Couldn't reach PirateBay API ({type(e).__name__})."  # i18n: ignore — stable identity, source/tool data or public English value
+    if not isinstance(d, dict):
+        return None, N_("The Pirate Bay's API answered with something that isn't torrent details.")
+    # A removed torrent: {"id": 0, "name": "Torrent does not exsist.", ...} (sic).
+    if str(d.get("id", "")) == "0":
+        return None, N_("The Pirate Bay no longer has this torrent.")
+    try:
+        files = requests.get("https://apibay.org/f.php", params={"id": tid}, timeout=25, headers=_UA).json()
+    except Exception:
+        files = []  # the details are still worth showing without the file list
 
     info = TorrentInfo(
         source="Apibay",  # i18n: ignore — stable identity, source/tool data or public English value
         title=d.get("name", result.get("name", "")),
         page_url=result.get("page_url", ""),
-        category=str(d.get("category", "")),
+        category=_apibay_category(d.get("category", "")),
         uploader=d.get("username", ""),
         seeders=str(d.get("seeders", "")),
         leechers=str(d.get("leechers", "")),
-        size=str(d.get("size", "")),
+        size=_human_size(d.get("size")) if str(d.get("size", "")).isdigit() else str(d.get("size", "")),
         info_hash=d.get("info_hash", result.get("info_hash", "")),
         description=_clean(d.get("descr", "")),
     )
-    if isinstance(d.get("added"), str) and d["added"].isdigit():
+    added = str(d.get("added", ""))  # an int now; a numeric string before
+    if added.isdigit() and int(added):
         import datetime
-        info.date = datetime.datetime.fromtimestamp(int(d["added"])).strftime("%Y-%m-%d")
+        info.date = datetime.datetime.fromtimestamp(int(added)).strftime("%Y-%m-%d")
     if isinstance(files, list):
         for f in files:
+            if not isinstance(f, dict):
+                continue
             name = f.get("name")
             if isinstance(name, list):
                 name = name[0] if name else ""
+            elif not isinstance(name, str):
+                # [{"name": {"0": "Filelist not found"}, ...}]: no list, not a file.
+                continue
             size = f.get("size")
             if isinstance(size, list):
                 size = size[0] if size else 0
@@ -160,31 +210,119 @@ def _fetch_apibay(result: dict):
     return info, ""
 
 
+# The Pirate Bay's own category names (its data, shown as the site words them).
+_APIBAY_GROUPS = {1: "Audio", 2: "Video", 3: "Applications", 4: "Games", 5: "Porn", 6: "Other"}  # i18n: ignore — The Pirate Bay's category names
+_APIBAY_CATEGORIES = {  # i18n: ignore — The Pirate Bay's category names
+    101: "Music", 102: "Audio books", 103: "Sound clips", 104: "FLAC", 199: "Other",  # i18n: ignore — The Pirate Bay's category names
+    201: "Movies", 202: "Movies DVDR", 203: "Music videos", 204: "Movie clips", 205: "TV shows",  # i18n: ignore — The Pirate Bay's category names
+    206: "Handheld", 207: "HD - Movies", 208: "HD - TV shows", 209: "3D", 210: "CAM/TS",  # i18n: ignore — The Pirate Bay's category names
+    211: "UHD/4k - Movies", 212: "UHD/4k - TV shows", 299: "Other",  # i18n: ignore — The Pirate Bay's category names
+    301: "Windows", 302: "Mac", 303: "UNIX", 304: "Handheld", 305: "IOS (iPad/iPhone)", 306: "Android",  # i18n: ignore — The Pirate Bay's category names
+    399: "Other OS",  # i18n: ignore — The Pirate Bay's category names
+    401: "PC", 402: "Mac", 403: "PSx", 404: "XBOX360", 405: "Wii", 406: "Handheld",  # i18n: ignore — The Pirate Bay's category names
+    407: "IOS (iPad/iPhone)", 408: "Android", 499: "Other",  # i18n: ignore — The Pirate Bay's category names
+    501: "Movies", 502: "Movies DVDR", 503: "Pictures", 504: "Games", 505: "HD - Movies",  # i18n: ignore — The Pirate Bay's category names
+    506: "Movie clips", 507: "UHD/4k - Movies", 599: "Other",  # i18n: ignore — The Pirate Bay's category names
+    601: "E-books", 602: "Comics", 603: "Pictures", 604: "Covers", 605: "Physibles", 699: "Other",  # i18n: ignore — The Pirate Bay's category names
+}
+
+
+def _apibay_category(code) -> str:
+    """"Video > HD - Movies" for 207; the code itself when it's unknown."""
+    try:
+        number = int(code)
+    except (TypeError, ValueError):
+        return str(code or "")
+    group, name = _APIBAY_GROUPS.get(number // 100), _APIBAY_CATEGORIES.get(number)
+    if group and name:
+        return f"{group} > {name}"
+    return group or str(number)
+
+
 # --------------------------------------------------------------------------- #
 # YTS
 # --------------------------------------------------------------------------- #
-def _fetch_yts(result: dict):
-    url = result.get("page_url", "")
-    try:
-        r = requests.get(
-            "https://yts.mx/api/v2/list_movies.json",
-            params={"query_term": result.get("name", "")[:60], "limit": 1, "with_rt_ratings": "true"},
-            timeout=15,
-        ).json()
-        movies = r.get("data", {}).get("movies", []) or []
-    except Exception as e:
-        return None, f"Couldn't reach YTS ({type(e).__name__})."  # i18n: ignore — stable identity, source/tool data or public English value
-    if not movies:
+_YTS_NOT_API = N_("YTS answered with a page that is not its API; its address may have moved.")
+# A YTS row's name: "Dune (1984) [2160p bluray]".
+_YTS_NAME_RE = re.compile(r"^(?P<title>.*?)\s*\((?P<year>\d{4})\)\s*(?:\[[^\]]*\])?\s*$")
+
+
+def _yts_api(endpoint: str, params: dict):
+    """``(data, "")`` from the first YTS API host that answers, else ``(None, reason)``."""
+    from torrent_finder.providers.movie_provider import YTS_API_BASES
+    from torrent_finder.search_diagnostics import challenge
+    reason = ""
+    for base in YTS_API_BASES:
+        try:
+            response = requests.get(base + endpoint, params=params, headers=_UA, timeout=15)
+            check = challenge(response)
+            if check:
+                reason = _BLOCKED.format(source="YTS", check=check)
+                continue
+            payload = response.json()
+        except ValueError:  # first: requests' JSONDecodeError is a RequestException too
+            reason = _YTS_NOT_API
+            continue
+        except Exception as e:
+            reason = reason or f"Couldn't reach YTS ({type(e).__name__})."  # i18n: ignore — stable identity, source/tool data or public English value
+            continue
+        data = payload.get("data") if isinstance(payload, dict) and payload.get("status") == "ok" else None
+        if isinstance(data, dict):
+            return data, ""
+        reason = _YTS_NOT_API
+    return None, reason
+
+
+def _yts_movie(result: dict):
+    """``(movie, "")`` for a YTS row, else ``(None, reason)``: by the id the row
+    carries, or for older rows by the title and year in its name."""
+    movie_id = result.get("yts_id")
+    if movie_id:
+        data, reason = _yts_api("movie_details.json", {"movie_id": movie_id})
+        movie = data.get("movie") if data else None
+        if isinstance(movie, dict) and movie.get("id"):
+            return movie, ""
+        return None, reason or N_("YTS returned no details for this title.")
+    name = str(result.get("name", ""))
+    match = _YTS_NAME_RE.match(name)
+    title = (match["title"] if match else re.sub(r"\s*\[[^\]]*\]\s*$", "", name)).strip()
+    year = int(match["year"]) if match else 0
+    if not title:
         return None, N_("YTS returned no details for this title.")
-    mv = movies[0]
+    data, reason = _yts_api("list_movies.json", {"query_term": title[:60], "limit": 20})
+    if data is None:
+        return None, reason
+    # Row names are YTS's own title_long, so the title matches exactly; the
+    # year tells remakes apart ("Dune" 1984 and 2021).
+    wanted = " ".join(title.casefold().split())
+    for movie in data.get("movies") or []:
+        if (isinstance(movie, dict) and " ".join(str(movie.get("title", "")).casefold().split()) == wanted
+                and (not year or movie.get("year") == year)):
+            return movie, ""
+    return None, N_("YTS returned no details for this title.")
+
+
+def _fetch_yts(result: dict):
+    movie, reason = _yts_movie(result)
+    if movie is None:
+        return None, reason
+    mv = movie
     info = TorrentInfo(
         source="YTS",
         title=mv.get("title_long", result.get("name", "")),
-        page_url=url or mv.get("url", ""),
+        page_url=result.get("page_url", "") or mv.get("url", ""),
         category=", ".join(mv.get("genres", []) or []),
         date=str(mv.get("year", "")),
-        description=_clean(mv.get("summary") or mv.get("description_full") or ""),
+        info_hash=str(result.get("info_hash", "")),
+        description=_clean(mv.get("summary") or mv.get("description_full") or mv.get("description_intro") or ""),
     )
+    wanted_hash = str(result.get("info_hash", "")).lower()
+    torrent = next((tr for tr in mv.get("torrents") or []
+                    if isinstance(tr, dict) and str(tr.get("hash", "")).lower() == wanted_hash), None)
+    if torrent:
+        info.seeders = str(torrent.get("seeds", ""))
+        info.leechers = str(torrent.get("peers", ""))
+        info.size = torrent.get("size") or _human_size(torrent.get("size_bytes"))
     rating = mv.get("rating")
     if rating:
         info.description = f"IMDb rating: {rating}/10\n\n" + info.description  # i18n: ignore — stable identity, source/tool data or public English value
@@ -315,6 +453,11 @@ def info_label(message: str) -> str:
     if match:
         return tn("yes — {n} embedded track(s): {tracks} (ffprobe)",
                   "yes — {n} embedded track(s): {tracks} (ffprobe)", int(match[1]), tracks=match[2])
+    for template in _TEMPLATES:
+        pattern = re.sub(r"\\\{(\w+)\\\}", r"(?P<\1>.*?)", re.escape(template))
+        match = re.fullmatch(pattern, message, re.S)
+        if match:
+            return t(template, **match.groupdict())
     return t(message)
 
 
