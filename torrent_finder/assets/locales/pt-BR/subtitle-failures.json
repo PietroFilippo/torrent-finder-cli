@@ -1,6 +1,8 @@
 {
   "[warning]Couldn't download from {sources}.[/warning]": "[warning]Não foi possível baixar de {sources}.[/warning]",
   "[warning]Couldn't search {sources}.[/warning]": "[warning]Não foi possível buscar em {sources}.[/warning]",
+  "[warning]Jimaku couldn't be reached ({reason}) — trying subliminal instead.[/warning]": "[warning]Não foi possível acessar o Jimaku ({reason}) — tentando subliminal.[/warning]",
+  "[warning]Jimaku rejected the API key (401) — check it in Credentials. Trying subliminal instead.[/warning]": "[warning]O Jimaku recusou a chave de API (401) — confira em Credenciais. Tentando subliminal.[/warning]",
   "download limit reached": "limite de downloads atingido",
   "unreachable": "inacessível"
 }
