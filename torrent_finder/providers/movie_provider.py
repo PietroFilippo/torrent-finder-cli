@@ -6,41 +6,73 @@ from typing import Iterator
 import requests
 
 from torrent_finder.filters import FilterConfig, FilterPreset
-from torrent_finder.i18n import N_
+from torrent_finder.i18n import N_, t
 from torrent_finder.language_tags import has_brazilian_audio, has_portuguese_subtitles
 from torrent_finder.providers.base import _MAX_QUERY_EXPANSIONS, BaseProvider, SearchEngine
 from torrent_finder.result_view import movie_title_score, split_release_tags
+from torrent_finder.search_diagnostics import failure_mark, forget_failures, record_failure
 from torrent_finder.search_result import SearchResult
 from torrent_finder.search_control import search_request
 from torrent_finder.resolvers import CreatorFacet, movies
 
 
-_YTS_API_URLS = (
-    "https://movies-api.accel.li/api/v2/list_movies.json",
-    "https://yts.gg/api/v2/list_movies.json",
+# The YTS API (v2), current host first. yts.gg now redirects to yts.pw, whose
+# answers announce the move to movies-api.accel.li. torrent_info uses these too.
+YTS_API_BASES = (
+    "https://movies-api.accel.li/api/v2/",
+    "https://yts.pw/api/v2/",
 )
 
+
+def yts_movies(payload) -> list[dict] | None:
+    """The movie list of a YTS API answer: [] for a genuine "no movies"
+    (``status: ok``, ``movie_count: 0`` and no list), None when *payload*
+    isn't a successful API answer at all."""
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        return None
+    data = payload.get("data")
+    if not isinstance(data, dict):
+        return None
+    found = data.get("movies")
+    if isinstance(found, list):
+        return found
+    if found is None and data.get("movie_count") == 0:
+        return []
+    return None
+
+
 def _fetch_yts_movies(query: str) -> list[dict]:
-    for api_url in _YTS_API_URLS:
+    """Movies YTS lists for *query*, asking the next host only when one fails.
+
+    A network or HTTP failure is recorded as it happens; an answer that isn't
+    the API (an HTML page, ``status`` other than "ok") is recorded once every
+    host has failed. A host that answers forgets the earlier hosts' failures.
+    """
+    mark = failure_mark()
+    not_api = False
+    for base in YTS_API_BASES:
         try:
             response = search_request(requests.get,
-                api_url,
+                base + "list_movies.json",
                 params={"query_term": query, "limit": 50},
                 timeout=10,
                 headers={"User-Agent": "Mozilla/5.0"},
             )
             response.raise_for_status()
             payload = response.json()
-            data = payload.get("data") if isinstance(payload, dict) else None
-            movies = data.get("movies") if isinstance(data, dict) else None
-            if (
-                isinstance(payload, dict)
-                and payload.get("status") == "ok"
-                and isinstance(movies, list)
-            ):
-                return movies
-        except (requests.RequestException, ValueError):
+        except requests.RequestException:
             continue
+        except ValueError:
+            not_api = True
+            continue
+        found = yts_movies(payload)
+        if found is None:
+            not_api = True
+            continue
+        forget_failures(mark)
+        return found
+    if not_api:
+        record_failure(message=t("YTS answered with a page that is not its API; its address may have moved."))
     return []
 
 
@@ -165,6 +197,9 @@ class MovieProvider(BaseProvider):
                     source="YTS",
                     page_url=movie.get("url", ""),
                     uploaded_at=torrent.get("date_uploaded_unix", 0),
+                    # The info screen asks YTS for this movie by id; the
+                    # row's name ("Dune (1984) [2160p bluray]") finds nothing.
+                    extra={"yts_id": movie.get("id")} if movie.get("id") else {},
                 ))
         return results
 
@@ -172,7 +207,12 @@ class MovieProvider(BaseProvider):
         yield from super()._apibay_retry_queries(query)
 
         query_key = " ".join(query.casefold().split())
-        for movie in _fetch_yts_movies(query):
+        # This lookup runs inside Apibay's attempt: YTS being down or moved
+        # must not make Apibay's answer look failed.
+        mark = failure_mark()
+        found = _fetch_yts_movies(query)
+        forget_failures(mark)
+        for movie in found:
             title = str(movie.get("title", "")).strip()
             if " ".join(title.casefold().split()) != query_key:
                 continue
