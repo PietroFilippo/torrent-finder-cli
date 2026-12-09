@@ -71,14 +71,10 @@ def _strip_tags(html: str) -> str:
 
 
 def _is_challenge(response: requests.Response) -> bool:
-    """Cloudflare's "Just a moment…" browser check, which a script can't pass.
-
-    Ordinary Cloudflare pages also load its challenge-platform script, so the
-    marker alone isn't enough: the check comes with an error status.
-    """
-    return response.headers.get("cf-mitigated") == "challenge" or (
-        response.status_code in (403, 429, 503)
-        and ("Just a moment" in response.text or "cf-chl" in response.text))
+    """Cloudflare's "Just a moment…" browser check (or DDoS-Guard's), which a
+    script can't pass; see search_diagnostics.challenge."""
+    from torrent_finder.search_diagnostics import challenge
+    return bool(challenge(response))
 
 
 def _login(username: str, password: str) -> tuple[requests.Session | None, str]:
