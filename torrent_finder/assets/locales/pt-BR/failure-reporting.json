@@ -4,5 +4,21 @@
   "{engine} sent rows the app could not read; its format may have changed.": "{engine} enviou resultados que o app não conseguiu ler; o formato pode ter mudado.",
   "Not searched with the tag: F-Droid has no release tags, so the name alone is searched.": "Não buscado com a tag: o F-Droid não tem tags de release, então só o nome é buscado.",
   "Not searched: the query is blank.": "Não buscado: a busca está em branco.",
-  "Not searched: Knaben has no category for this search.": "Não buscado: o Knaben não tem categoria para esta busca."
+  "Not searched: Knaben has no category for this search.": "Não buscado: o Knaben não tem categoria para esta busca.",
+  "(+{n} more: n lists them)": {
+    "one": "(+{n} mais: n mostra a lista)",
+    "other": "(+{n} mais: n mostra a lista)"
+  },
+  "No source answered, so nothing came back: {reason}": "Nenhuma fonte respondeu, então nada voltou: {reason}",
+  "No source answered.": "Nenhuma fonte respondeu.",
+  "Nothing found by the sources that answered; {n} couldn't be searched: {reasons}": {
+    "one": "As fontes que responderam não encontraram nada; {n} não pôde ser buscada: {reasons}",
+    "other": "As fontes que responderam não encontraram nada; {n} não puderam ser buscadas: {reasons}"
+  },
+  "You stopped the search before every source answered, so nothing came back. r searches the rest.": "Você parou a busca antes de todas as fontes responderem, então nada voltou. r busca o restante.",
+  "search stopped": "busca parada",
+  "Search incomplete • n explains why": "Busca incompleta • n explica o motivo",
+  "Search stopped • n explains the search": "Busca parada • n explica a busca",
+  "Couldn't search {missing} of {total} titles (timed out): {titles}{more}": "Não foi possível buscar {missing} de {total} títulos (tempo esgotado): {titles}{more}",
+  "Couldn't search {missing} of {total} titles: {titles}{more}": "Não foi possível buscar {missing} de {total} títulos: {titles}{more}"
 }

@@ -111,6 +111,8 @@ class SearchSession:
         # Other spellings searched because a title found nothing: spelling -> typed query.
         self.alias_of = {}
         self.notes = []
+        # The user ended the latest action (Enter or Esc) before every source answered.
+        self.stopped_by_user = False
         self._busy = threading.Lock()
         # Engine -> whether it can search now (a saved login), asked once per session.
         self._availability = {}
@@ -389,9 +391,8 @@ class SearchSession:
                                         r.get("preference_score", 0)), reverse=True)
         elif any(typed.values()):
             ordered.sort(key=typed_hits, reverse=True)
-        notices = list(dict.fromkeys(d.message if d.status in ACCESS_STATUSES
-                                    else t("{provider} / {engine}: {message}", provider=d.provider, engine=d.engine, message=d.message)
-                                    for d in self.diagnostics if d.retryable or d.status in ACCESS_STATUSES))
+        notices = list(dict.fromkeys(d.notice() for d in self.diagnostics
+                                     if d.retryable or d.status in ACCESS_STATUSES))
         notices += self.notes
         for slug, presets in typed.items():
             rows = [r for r in ordered if (r.get("provider_slug") or self.providers[0].slug) == slug]
@@ -504,6 +505,7 @@ class SearchSession:
                     spelling_round = False  # one round: other spellings are not respelled
                     for task in self._other_spelling_tasks(control):
                         pending[executor.submit(self._execute, task, control, slots)] = task
+                        selected.append(task)
                     if not pending:
                         break
                     publish()
@@ -512,6 +514,7 @@ class SearchSession:
                 for future in done:
                     self._commit(pending.pop(future), future.result())
                 for task in self._auto_ready():
+                    selected.append(task)  # pending until it runs, or interrupted below
                     if not control.stopped():
                         pending[executor.submit(self._execute, task, control, slots)] = task
                 if done:
@@ -520,10 +523,12 @@ class SearchSession:
             # Freeze this action before an abandoned worker can finish. No
             # worker mutates tasks, and callbacks only run on this coordinator.
             executor.shutdown(wait=False, cancel_futures=True)
+            by_user = control.finish.is_set() or control.cancel.is_set()
+            self.stopped_by_user = by_user and any(task.diagnostic.status in {"pending", "interrupted"}
+                                                   for task in selected)
             for task in self.tasks:
                 if task.diagnostic.status == "pending":
-                    reason = (t("stopped waiting; showing results received so far.")
-                              if control.finish.is_set() or control.cancel.is_set()
+                    reason = (t("stopped waiting; showing results received so far.") if by_user
                               else t("search time limit reached; showing results received so far."))
                     task.diagnostic = replace(task.diagnostic, status="interrupted", requests=None,
                                               seconds=time.monotonic() - action_started,

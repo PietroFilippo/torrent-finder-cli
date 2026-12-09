@@ -517,12 +517,13 @@ def build_table(
         caption_justify="left",
     )
     if not total:
-        # *received* results that the refinement hides, none came back, or no
-        # source could be searched (*failure* says why: "no results" would be wrong).
+        # *received* results that the refinement hides, none came back, or some
+        # or all sources couldn't be searched (*failure* is the line saying why,
+        # from empty_reason_line: "no results" would be wrong).
         if received:
             why = t("Nothing to show: the refinement hides every result. f changes it.")
         elif failure:
-            why = t("No source could be searched, so nothing came back: {reason}", reason=failure)
+            why = failure
         else:
             why = t("No results came back for this search. Esc goes back to edit it.")
         notice = Text("\n" + _indented(why, width) + "\n", style=theme.WARN)
@@ -624,25 +625,78 @@ def build_table(
     return table
 
 
-def unsearched_reason(results) -> str:
-    """Why an empty search found nothing when none of its sources answered: the
-    first failure's message (RuTracker's Cloudflare check, a rejected login, a
-    timeout). "" when there are results, no session, or any source answered:
-    then "no results" is true."""
+@dataclass(frozen=True)
+class EmptySearch:
+    """Why a search came back with no rows.
+
+    *kind* is "" when "no results" is simply true (there are rows, no session,
+    or every source that ran answered), "failed" when no source answered,
+    "partial" when some failed and the rest found nothing, and "stopped" when
+    the user ended the search before every source answered. *reasons* are the
+    failures as search notices, each naming its source; *failed* counts the
+    sources that couldn't be searched.
+    """
+    kind: str = ""
+    reasons: tuple = ()
+    failed: int = 0
+
+
+_ANSWERED = frozenset({"results", "empty", "filtered"})
+_NOT_RUN = frozenset({"off", "auto", "skipped", "pending", "searching"})
+_REASONS_SHOWN = 2  # the table's line; n lists every notice
+
+
+def empty_search(results) -> EmptySearch:
+    """How the empty results screen explains *results* (see EmptySearch)."""
     session = getattr(results, "session", None)
     if results or session is None:
+        return EmptySearch()
+    ran = [d for d in session.diagnostics if d.status not in _NOT_RUN]
+    failed = [d for d in ran if d.status not in _ANSWERED]
+    if not failed:
+        return EmptySearch()
+    if getattr(session, "stopped_by_user", False) and any(d.status == "interrupted" for d in failed):
+        return EmptySearch("stopped")
+    reasons = tuple(dict.fromkeys(d.notice() for d in failed if d.message))
+    sources = len({(d.provider, d.engine) for d in failed})
+    return EmptySearch("partial" if any(d.status in _ANSWERED for d in ran) else "failed", reasons, sources)
+
+
+def empty_reason_line(outcome: EmptySearch) -> str:
+    """The table's line for an empty search that *outcome* explains ("" when "no results" is true)."""
+    shown = " ".join(outcome.reasons[:_REASONS_SHOWN])
+    if len(outcome.reasons) > _REASONS_SHOWN:
+        shown += " " + tn("(+{n} more: n lists them)", "(+{n} more: n lists them)",
+                          len(outcome.reasons) - _REASONS_SHOWN)
+    if outcome.kind == "failed":
+        return t("No source answered, so nothing came back: {reason}", reason=shown or t("No source answered."))
+    if outcome.kind == "partial":
+        return tn("Nothing found by the sources that answered; {n} couldn't be searched: {reasons}",
+                  "Nothing found by the sources that answered; {n} couldn't be searched: {reasons}",
+                  outcome.failed, reasons=shown)
+    if outcome.kind == "stopped":
+        return t("You stopped the search before every source answered, so nothing came back. r searches the rest.")
+    return ""
+
+
+def unsearched_reason(results) -> str:
+    """Why an empty search found nothing when none of its sources answered: the
+    first failure as a notice (RuTracker's Cloudflare check, a rejected login,
+    "Movies / YTS: Request timed out…"). "" when there are results, no session,
+    any source answered (then "no results" is true) or the user stopped it."""
+    outcome = empty_search(results)
+    if outcome.kind != "failed":
         return ""
-    ran = [d for d in session.diagnostics if d.status not in {"off", "auto", "skipped", "pending", "searching"}]
-    if not ran or any(d.status in {"results", "empty", "filtered"} for d in ran):
-        return ""
-    failed = next((d for d in ran if d.message), None)
-    return failed.message if failed else t("No source could be searched.")
+    return outcome.reasons[0] if outcome.reasons else t("No source answered.")
 
 
 def results_status(scroll_offset: int, visible_count: int, total: int, current_page: int,
-                   total_pages: int, picked: "frozenset[int]", failed: bool = False) -> str:
-    """Header status: visible rows, page and picks; *failed* when no source could be searched."""
+                   total_pages: int, picked: "frozenset[int]", failed: bool = False, stopped: bool = False) -> str:
+    """Header status: visible rows, page and picks; *failed* when no source
+    answered, *stopped* when the user stopped the search first."""
     if not total:
+        if stopped:
+            return t("search stopped")
         return t("search failed") if failed else t("no matching results")
     end_idx = min(scroll_offset + visible_count, total)
     parts = [t("{start}–{end} of {total}", start=scroll_offset + 1, end=end_idx, total=total)]
@@ -727,7 +781,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
     def current_notices() -> list[str]:
         """The caller's context, the missing titles and the search's notices, each notice once."""
         from torrent_finder.result_view import missing_titles_note
-        chunks = [missing_titles_note(results), context, *getattr(results, "notices", ())]
+        chunks = [*missing_titles_note(results).splitlines(), context, *getattr(results, "notices", ())]
         return list(dict.fromkeys(chunk for chunk in chunks if chunk and chunk.strip()))
 
     def current_note() -> str:
@@ -794,11 +848,13 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
     def framed(tbl):
         """The whole results screen: header, view line, notices, table, details, keys."""
         nonlocal counts_revision, source_counts
-        reason = unsearched_reason(results)
+        empty = empty_search(results)
         status = results_status(current if expanded else scroll_offset, 1 if expanded else visible_count,
-                                total, current_page, total_pages, frozenset(picked), failed=bool(reason))
-        # The table names the failure itself; the preview keeps the other notices.
-        shown_notices = [notice for notice in current_notices() if notice != reason]
+                                total, current_page, total_pages, frozenset(picked),
+                                failed=empty.kind == "failed", stopped=empty.kind == "stopped")
+        # The table names the failures it shows; the preview keeps the other notices.
+        in_table = set(empty.reasons[:_REASONS_SHOWN])
+        shown_notices = [notice for notice in current_notices() if notice not in in_table]
         note = "\n".join(shown_notices)
         if not theme.FRAMED:
             status = " · ".join(part for part in (downloads_ui.badge(), status) if part)
@@ -840,9 +896,11 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                     controls.append(theme.KEY_GAP)
                 controls.append_text(segment)
             if not results and not feedback:
-                view_status = Text(theme.MARGIN + (t("Search failed • n explains why") if reason
-                                                   else t("No results • n explains the search")),
-                                   style=theme.WARN, no_wrap=True, overflow="ellipsis")
+                line = {"failed": t("Search failed • n explains why"),
+                        "partial": t("Search incomplete • n explains why"),
+                        "stopped": t("Search stopped • n explains the search")}.get(
+                            empty.kind, t("No results • n explains the search"))
+                view_status = Text(theme.MARGIN + line, style=theme.WARN, no_wrap=True, overflow="ellipsis")
             if note and _notes_compact(note):  # no extra line: the count rides on the controls
                 count = len(shown_notices)
                 controls.append(theme.KEY_GAP)
@@ -868,7 +926,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
             picked=frozenset(picked), show_from=show_from,
             original_indices=view_indexes[global_offset:global_offset + total],
             expanded=expanded, detail_offset=detail_offset, describe=notes(), announcement=simple_notice, received=len(results),
-                        failure=unsearched_reason(results),
+            failure=empty_reason_line(empty_search(results)),
         )),
         console=console,
         refresh_per_second=15,
@@ -939,7 +997,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                         picked=frozenset(picked), show_from=show_from,
                         original_indices=view_indexes[global_offset:global_offset + total],
                         expanded=expanded, detail_offset=detail_offset, describe=notes(), announcement=simple_notice, received=len(results),
-                        failure=unsearched_reason(results),
+                        failure=empty_reason_line(empty_search(results)),
                     )), refresh=True
                 )
 
@@ -1214,7 +1272,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                         picked=frozenset(picked), show_from=show_from,
                         original_indices=view_indexes[global_offset:global_offset + total],
                         expanded=expanded, detail_offset=detail_offset, describe=notes(), announcement=simple_notice, received=len(results),
-                        failure=unsearched_reason(results),
+                        failure=empty_reason_line(empty_search(results)),
                     )), refresh=True
                 )
         finally:
