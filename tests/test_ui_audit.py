@@ -482,7 +482,7 @@ class BatchCopyTests(unittest.TestCase):
             with self.subTest(chosen=chosen), patch.object(main, "console", screen), patch.object(main, "clear_screen"), \
                  patch.object(main, "_magnet_for", side_effect=lambda row: "magnet:?x" if row["name"] == "Dune" else None), \
                  patch.object(main, "_copy_to_clipboard", return_value=True), patch.object(main, "wait_key"):
-                main._batch_copy_magnets(get_provider("games"), rows, chosen)
+                main._batch_copy_magnets(rows, chosen)
             said = screen.file.getvalue()
             self.assertIn("Couldn't fetch the magnet of 1", said)
             self.assertIn("Grab manually: https://fitgirl-repacks.site/hades/", said)

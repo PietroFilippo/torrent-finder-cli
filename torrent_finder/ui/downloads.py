@@ -854,7 +854,7 @@ def setting_label() -> str:
 
 
 SETTING_HELP = N_("Downloads keep going while you search: aria2c torrents and direct downloads (Madokami, "
-                  "Libgen, F-Droid). Downloads (D on the main menu) follows them. 'In this screen' watches each "
+                  "book libraries, F-Droid). Downloads (D on the main menu) follows them. 'In this screen' watches each "
                   "download here instead.")
 
 
