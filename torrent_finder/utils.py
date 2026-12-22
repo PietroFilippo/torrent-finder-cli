@@ -5,6 +5,8 @@ import threading
 import time
 from urllib.parse import quote
 
+import readchar
+
 from torrent_finder.constants import TRACKERS
 from torrent_finder.i18n import t, tn
 from torrent_finder.ui import theme
@@ -64,6 +66,14 @@ def start_esc_listener(cancel_event: "threading.Event", *, finish_event=None) ->
 
     threading.Thread(target=listen, daemon=True).start()
     return stop
+
+
+def wait_key() -> None:
+    """Wait at "Press any key"; Ctrl+C is a key like any other there, never a way out of the app."""
+    try:
+        readchar.readkey()
+    except KeyboardInterrupt:
+        pass
 
 
 def parse_timestamp(iso_ts: object):

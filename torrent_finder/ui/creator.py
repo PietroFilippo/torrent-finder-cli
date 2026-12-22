@@ -27,7 +27,7 @@ from torrent_finder.ui.prompts import (PROMPT, _make_banner_panel, filter_menu,
                                       get_query_with_shortcut, input_screen)
 from torrent_finder.ui import theme
 from torrent_finder.ui.selector import SelectItem, arrow_select
-from torrent_finder.utils import start_esc_listener
+from torrent_finder.utils import start_esc_listener, wait_key
 
 _WORKS_PAGE = 100   # titles per page in the works picker (and the no-pagination threshold)
 
@@ -94,7 +94,7 @@ def _failure_text(failure, facet) -> str:
 def _notice(msg: str) -> None:
     console.print(f"[warning] {escape(msg)}[/warning]")
     console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-    readchar.readkey()
+    wait_key()
 
 
 def _role_episode_note(role: str) -> str:

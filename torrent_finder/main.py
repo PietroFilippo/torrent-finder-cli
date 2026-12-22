@@ -70,7 +70,7 @@ from torrent_finder.updates import (
     RestartRequested, UpdateCheck, check_for_update, consume_update_report, notice_line,
     relaunch, remove_moved_launchers, run_update, status_label,
 )
-from torrent_finder.utils import start_esc_listener
+from torrent_finder.utils import start_esc_listener, wait_key
 
 # Maps download-method values returned by download_method_prompt to the
 # stable method names stored in stats.
@@ -406,7 +406,7 @@ def _batch_copy_magnets(results: list, idxs: list[int]) -> None:
     if not magnets:
         console.print(t('[warning] No magnet links in this selection (e.g. all Online-Fix / Madokami).[/warning]'))
         console.print(t('[muted]Press [key]any key[/key] to continue…[/muted]'))
-        readchar.readkey()
+        wait_key()
         clear_screen()
         return
 
@@ -427,7 +427,7 @@ def _batch_copy_magnets(results: list, idxs: list[int]) -> None:
             skipped,
             count=skipped))
     console.print(t('[muted]Press [key]any key[/key] to continue…[/muted]'))
-    readchar.readkey()
+    wait_key()
     clear_screen()
 
 
@@ -461,7 +461,7 @@ def _batch_aria2(provider, results: list, idxs: list[int]) -> str:
     if not magnets:
         console.print(t('[warning] Nothing to download via aria2c — no magnet links (e.g. all Online-Fix / Madokami).[/warning]'))
         console.print(t('[muted]Press [key]any key[/key] to continue…[/muted]'))
-        readchar.readkey()
+        wait_key()
         clear_screen()
         return "back"
 
@@ -484,7 +484,7 @@ def _batch_aria2(provider, results: list, idxs: list[int]) -> str:
             record_torrent_picked(provider_for_result(r, provider).slug, int(r.get("seeders", 0) or 0))
     if not ok:
         console.print(t('[muted]Press [key]any key[/key] to return to download options…[/muted]'))
-        readchar.readkey()
+        wait_key()
         return "back"
     from torrent_finder import unpack
     from torrent_finder.constants import get_download_dir
@@ -695,15 +695,17 @@ def browse_results(provider, results, note: str = "") -> str:
     child process or cancel event. This boundary catches any remaining nested
     menu/status interrupt so it can never fall through to ``main()`` and exit.
     """
+    from torrent_finder.ui.table import ResultsViewState
     note = _history_notice(provider, note)
+    view_state = ResultsViewState()  # kept across an interrupt: the filter, order, ticks and focus stay
     while True:
         try:
-            return _browse_results(provider, results, note=note)
+            return _browse_results(provider, results, note=note, view_state=view_state)
         except KeyboardInterrupt:
             clear_screen()
 
 
-def _browse_results(provider, results, note: str = "") -> str:
+def _browse_results(provider, results, note: str = "", view_state=None) -> str:
     """Show the torrent results table + download-method UI for ``results``.
 
     Returns ``"back"`` if the user Esc'd the results table (caller steps back a
@@ -714,7 +716,7 @@ def _browse_results(provider, results, note: str = "") -> str:
     the same session; standalone acquisitions handle their own completion.
     """
     from torrent_finder.ui.table import ResultsViewState
-    view_state = ResultsViewState()
+    view_state = view_state or ResultsViewState()
     while True:
         clear_screen()
         from torrent_finder.bookmarks import save_results
@@ -846,7 +848,7 @@ def _browse_results(provider, results, note: str = "") -> str:
                 if not has_aria2():
                     console.print(t('[error]aria2c required to list files. Install from https://aria2.github.io/[/error]\n'))
                     console.print(t('[muted]Press [key]any key[/key] to continue…[/muted]'))
-                    readchar.readkey()
+                    wait_key()
                     continue
                 cancelled, metadata = _fetch_session_files(session)
                 if cancelled:
@@ -856,7 +858,7 @@ def _browse_results(provider, results, note: str = "") -> str:
                     console.print(t('[error] Could not fetch file list (timeout or no metadata peers).[/error]'))
                     console.print(t('[dim]Choose Browse torrent files again to retry.[/dim]\n'))
                     console.print(t('[muted]Press [key]any key[/key] to continue…[/muted]'))
-                    readchar.readkey()
+                    wait_key()
                     continue
                 picked = episode_select_prompt(metadata.files, preselected=session.selected_files)
                 if picked is not None:
@@ -884,7 +886,7 @@ def _browse_results(provider, results, note: str = "") -> str:
                     console.print(t("[error] Couldn't open the magnet link: {error}[/error]", error=escape(error.strerror or str(error))))
                     console.print(t('[dim]Is a torrent client set to open magnet links? You can also use Copy magnet link and add it in your client.[/dim]\n'))
                     console.print(t('[muted]Press [key]any key[/key] to return to download options…[/muted]'))
-                    readchar.readkey()
+                    wait_key()
                     continue
                 record_magnet_dispatch()
                 console.print(t('[success] Magnet link handed to your torrent client.[/success]\n'))
@@ -909,7 +911,7 @@ def _browse_results(provider, results, note: str = "") -> str:
                 stream = stream_with_peerflix if method == "stream_p" else stream_with_webtorrent
                 stream(session)
                 console.print(t('\n[muted]Press [key]any key[/key] to continue…[/muted]'))
-                readchar.readkey()
+                wait_key()
                 continue
             elif method == "aria" and _background_on():
                 if _background_single(session, selected_provider) == "next":
@@ -925,7 +927,7 @@ def _browse_results(provider, results, note: str = "") -> str:
                     record_method_complete("aria")
                 if not ok:
                     console.print(t('\n[muted]Press [key]any key[/key] to return to download options…[/muted]'))
-                    readchar.readkey()
+                    wait_key()
                     continue
                 if download_complete_prompt(t('Download finished'), summary=_unpack_torrent(session, started)) == "next":
                     return "next"
@@ -938,7 +940,7 @@ def _browse_results(provider, results, note: str = "") -> str:
                     record_method_complete("peerflix_download")
                 if not ok:
                     console.print(t('\n[muted]Press [key]any key[/key] to return to download options…[/muted]'))
-                    readchar.readkey()
+                    wait_key()
                     continue
                 if download_complete_prompt(t('Download finished'), summary=_unpack_torrent(session, started)) == "next":
                     return "next"
@@ -951,7 +953,7 @@ def _browse_results(provider, results, note: str = "") -> str:
                     record_method_complete("webtorrent_download")
                 if not ok:
                     console.print(t('\n[muted]Press [key]any key[/key] to return to download options…[/muted]'))
-                    readchar.readkey()
+                    wait_key()
                     continue
                 if download_complete_prompt(t('Download finished'), summary=_unpack_torrent(session, started)) == "next":
                     return "next"
@@ -999,7 +1001,7 @@ def _browse_results(provider, results, note: str = "") -> str:
                         t('[success]Saved[/success] [highlight]{name}[/highlight][success].[/success]', name=escape(_os.path.basename(sub_paths[0])))
                     )
                 console.print(t('\n[muted]Press [key]any key[/key] to continue…[/muted]'))
-                readchar.readkey()
+                wait_key()
                 continue
             elif method == "cancel":  # "Done with this torrent" → what's next
                 clear_screen()

@@ -13,7 +13,7 @@ from rich.console import Console
 
 from torrent_finder import i18n, main
 from torrent_finder.providers import get_provider
-from torrent_finder.ui import selector, theme, titles
+from torrent_finder.ui import creator, prompts, selector, theme, titles
 from torrent_finder.ui.selector import SelectItem
 
 
@@ -145,3 +145,34 @@ class FooterTests(unittest.TestCase):
         i18n.use("pt-BR")
         frames, _ = frames_of(lambda: titles.title_search_flow(get_provider("movies"), None, None), [])
         self.assertIn("Esc", frames[0])
+
+
+class InterruptTests(unittest.TestCase):
+    """Ctrl+C is Back in every nested screen; only the main menu, the search prompt and What's Next quit."""
+
+    def setUp(self):
+        isolate_store(self)
+
+    def test_ctrl_c_on_a_notice_goes_back_instead_of_quitting_the_app(self):
+        with patch.object(creator.readchar, "readkey", side_effect=KeyboardInterrupt), patch.object(creator, "console"):
+            creator._notice("Configure TMDB_API_KEY in Credentials.")
+
+    def test_ctrl_c_after_an_unusable_folder_goes_back(self):
+        with patch.object(prompts, "arrow_select", side_effect=lambda items, **_kw: 2), \
+             patch.object(prompts, "get_query_with_shortcut", return_value="D:/nowhere"), \
+             patch("os.makedirs", side_effect=OSError("no such drive")), patch.object(prompts.console, "print"), \
+             patch.object(prompts.readchar, "readkey", side_effect=KeyboardInterrupt):
+            prompts.download_dir_prompt()
+
+    def test_an_interrupted_pick_returns_to_the_same_results_view(self):
+        views = []
+
+        def table(_results, **kwargs):
+            views.append(kwargs["view_state"])
+            views[-1].query = "1080p"
+            return ("one", 0) if len(views) == 1 else None
+        with patch.object(main, "interactive_select", side_effect=table), patch.object(main, "clear_screen"), \
+             patch.object(main.acquisition, "for_result", side_effect=KeyboardInterrupt), \
+             patch("torrent_finder.qbittorrent.configured", return_value=True):
+            self.assertEqual(main.browse_results(get_provider("movies"), [{"name": "Dune"}]), "back")
+        self.assertIs(views[0], views[1], "the filter, order, ticks and focus were forgotten")
