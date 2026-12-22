@@ -28,6 +28,8 @@ class TorrentMetadata:
 
 # File lists fetched this session, by info hash (see unpicked_cleanup).
 _known: dict[str, TorrentMetadata] = {}
+# File numbers picked this session, by info hash and folder; 0 is the whole torrent.
+_picked: dict[tuple[str, str], set[int]] = {}
 
 
 def has_aria2() -> bool:
@@ -207,25 +209,32 @@ def unpicked_cleanup(magnet: str, folder: str, select):
     a picked one. Its own --bt-remove-unselected-file deletes every unpicked
     file, including those an earlier pick from the same torrent downloaded, and
     leaves their pieces marked as present, so picking one again gives an empty
-    or damaged file. Here a file that already existed is kept, and the pieces of
-    a removed one are cleared in aria2c's control file. Does nothing when the
-    file list was not fetched this session.
+    or damaged file. Here a file that already existed is kept, as is one that any
+    other pick of the session chose (both may be queued before either exists),
+    and the pieces of a removed one are cleared in aria2c's control file. Does
+    nothing when the file list was not fetched this session.
     """
     info_hash = _extract_info_hash(magnet)
+    folder = os.path.abspath(folder)
+    picked = _picked.setdefault((info_hash or magnet, os.path.normcase(os.path.realpath(folder))), set())
+    picked.update(select or (0,))
     metadata = _known.get(info_hash or "")
     if metadata is None or not select or not metadata.piece_length:
         return lambda: None
-    root = os.path.join(folder, metadata.name)
+    root = os.path.normpath(os.path.join(folder, metadata.name))
+    if os.path.dirname(root) != folder:
+        return lambda: None  # a name that leads out of the download folder
     created, offset = [], 0
     for item in metadata.files:
         start, offset = offset, offset + item.size_bytes
-        parts = item.name.split("/")
-        path = os.path.join(root, *parts)
-        if item.index not in select and not {"", ".", ".."} & set(parts) and not os.path.lexists(path):
-            created.append((path, start, offset))
+        # Names are the torrent's: "..\\" or "C:\\" in one may lead out of its folder.
+        path = os.path.normpath(os.path.join(root, *item.name.split("/")))
+        if path.startswith(root + os.sep) and not os.path.lexists(path):
+            created.append((item.index, path, start, offset))
 
     def cleanup() -> None:
-        written = [entry for entry in created if os.path.isfile(entry[0])]
+        written = [] if 0 in picked else [(path, start, end) for index, path, start, end in created
+                                          if index not in picked and os.path.isfile(path)]
         if written and _forget_pieces(root + ".aria2", info_hash, metadata.piece_length,
                                       [(start, end) for _path, start, end in written]):
             for path, _start, _end in written:

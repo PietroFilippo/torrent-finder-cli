@@ -24,9 +24,10 @@ class PickedFilesTests(unittest.TestCase):
         self.addCleanup(root.cleanup)
         self.folder = root.name
         metadata = TorrentMetadata("Show", [TorrentFile(i, f"ep{i}.mkv", 10) for i in (1, 2, 3)], piece_length=8)
-        known = patch.dict(torrent_meta._known, {HASH: metadata})
-        known.start()
-        self.addCleanup(known.stop)
+        for registry, value in ((torrent_meta._known, {HASH: metadata}), (torrent_meta._picked, {})):
+            patcher = patch.dict(registry, value, clear=True)
+            patcher.start()
+            self.addCleanup(patcher.stop)
         os.mkdir(os.path.join(self.folder, "Show"))
 
     def write(self, index):
@@ -78,6 +79,36 @@ class PickedFilesTests(unittest.TestCase):
             manager._finish(job.id)
         self.assertEqual(manager.snapshot()[0].state, "done")
         self.assert_only_the_neighbour_went()
+
+    def test_two_picks_queued_before_either_file_exists_keep_both(self):
+        engine = Mock(log_path="", proc=None)
+        engine.add_uri.side_effect = ["1", "2"]
+        manager = downloads.JobManager(engine)
+        self.addCleanup(manager.shutdown)
+        with patch.object(downloads, "prepare_download_dir", return_value=self.folder), \
+                patch.object(manager, "_start_workers"), patch.object(downloads.stats, "record_method_complete"):
+            first, second = (manager.enqueue_aria2("Show", MAGNET, [pick], source="s", provider_slug="p", method="m")
+                             for pick in (1, 3))
+            self.write(1)
+            manager._finish(first.id)
+            manager.remove(first.id)  # cleared from the list: still a file the user picked
+            self.finish_ep3()
+            manager._finish(second.id)
+        self.assert_only_the_neighbour_went()
+
+    def test_names_that_lead_out_of_the_torrents_folder_are_never_touched(self):
+        outside = os.path.join(self.folder, "notes.txt")
+        names = ["..\\notes.txt", "../notes.txt", outside]
+        torrent_meta._known[HASH] = TorrentMetadata(
+            "Show", [TorrentFile(1, "ep1.mkv", 10), *(TorrentFile(i, name, 10) for i, name in enumerate(names, 2))],
+            piece_length=8)
+        cleanup = torrent_meta.unpicked_cleanup(MAGNET, self.folder, [1])
+        self.write(1)
+        with open(outside, "w") as file:
+            file.write("mine")
+        with patch.object(torrent_meta, "_forget_pieces", return_value=True):
+            cleanup()
+        self.assertTrue(os.path.exists(outside))
 
     def test_nothing_is_removed_when_the_control_file_is_not_understood(self):
         cleanup = torrent_meta.unpicked_cleanup(MAGNET, self.folder, [3])
