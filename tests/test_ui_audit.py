@@ -502,3 +502,15 @@ class InspectorTests(unittest.TestCase):
         for line in recent:
             self.assertTrue(line.endswith("11mo ago"))
             self.assertLessEqual(len(line), narrowest)
+
+
+class AnnouncementTests(unittest.TestCase):
+    def test_a_message_can_be_said_again_once_it_left_the_screen(self):
+        chrome.clear_messages()
+        self.addCleanup(chrome.clear_messages)
+        chrome.announce("The update waits")
+        self.assertEqual(chrome.take_message(), "The update waits")
+        chrome.announce("The update waits")  # still on screen: not queued twice
+        self.assertEqual(chrome.take_message(), "")
+        chrome.announce("The update waits")  # U again, from a screen that no longer shows it
+        self.assertEqual(chrome.take_message(), "The update waits")

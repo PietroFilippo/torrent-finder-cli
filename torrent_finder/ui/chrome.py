@@ -55,6 +55,7 @@ def take_message() -> str:
     """The announcement a new screen shows on its message line, with --More-- when others wait."""
     with _messages_lock:
         if not _session.messages:
+            _session.shown = ""  # it leaves the screen here, so the same message may be said again
             return ""
         _session.shown = _session.messages.pop(0)
         return _session.shown + (t(" [reverse]--More--[/reverse]") if _session.messages else "")
