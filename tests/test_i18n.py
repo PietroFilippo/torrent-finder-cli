@@ -2,6 +2,7 @@
 
 import contextlib
 import ctypes
+import functools
 import io
 import json
 import os
@@ -363,6 +364,14 @@ GLOSSARY = {
 
 
 class ShippedCatalogueTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Reading every module takes seconds and the code doesn't change meanwhile: once is enough.
+        for name in ("extract", "bare_literals"):
+            patcher = patch.object(tool, name, functools.lru_cache(maxsize=None)(getattr(tool, name)))
+            patcher.start()
+            cls.addClassCleanup(patcher.stop)
+
     def test_the_code_and_every_shipped_catalogue_pass_every_check(self):
         problems = tool.check()
         self.assertEqual([], [str(problem) for problem in problems])
