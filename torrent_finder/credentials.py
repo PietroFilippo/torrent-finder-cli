@@ -228,7 +228,7 @@ def export_file_values() -> dict:
     with _transaction():
         _migrate_legacy_file()
         data = _read_credentials(_CRED_FILE) if _CRED_FILE.exists() else {}
-        return {env: data[key] for env, key in _FILE_KEYS.items() if key in data}
+        return {env: data[key] for env, key in _FILE_KEYS.items() if isinstance(data.get(key), str)}
 
 
 def import_file_values(values: dict, *, replace=False) -> None:
