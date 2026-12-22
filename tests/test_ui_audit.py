@@ -410,6 +410,16 @@ class ResultsTableTests(unittest.TestCase):
     def rows(count):
         return [{"name": f"Release {i:03}", "source": "Knaben", "seeders": 3, "info_hash": f"{i:040x}"} for i in range(count)]
 
+    def test_a_tall_window_fills_its_page_with_results(self):
+        frames, _ = table_frames(self.rows(100), [], width=236, height=58)
+        shown = re.findall(r"Release (\d{3})", frames[-1])
+        self.assertGreater(len(set(shown)), 35)
+        self.assertIn("page 1/3", frames[-1])
+        frames, answer = table_frames(self.rows(100), [K.RIGHT, K.RIGHT, K.END, K.ENTER], width=236, height=58)
+        self.assertEqual(answer, ("one", 99))
+        frames, _ = table_frames(self.rows(100), [], width=80, height=24)
+        self.assertIn("page 1/5", frames[-1])  # a short window keeps 20 a page and scrolls
+
     def test_a_name_with_line_breaks_or_escape_codes_takes_one_plain_row(self):
         rows = [{"name": "Dune\nPart\tTwo \x1b[2J\x1b]0;title\x07 [bold]1080p", "source": "Knaben"}, *self.rows(40)]
         frames, _ = table_frames(rows, [K.DOWN], width=60, height=24)
