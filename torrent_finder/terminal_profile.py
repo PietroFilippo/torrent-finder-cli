@@ -504,7 +504,10 @@ def write(palette, painting: str, environ=None, *, font: "Font | None" = None, s
     # caches pictures by path, so each look has its own file).
     for old in target.glob(f"{APP}-*.png"):
         if old not in (image, lantern):
-            old.unlink()
+            try:
+                old.unlink()
+            except OSError:
+                pass  # held open (a virus scan, a tab still showing it): the next write removes it
     return path
 
 
