@@ -95,14 +95,28 @@ MadokamiProvider.looks_up_aliases = False
 # and draws it one column narrower; terminals (Windows Terminal, and CI's
 # Linux) use the full width, so tests do too, on every platform.
 import rich.console  # noqa: E402
+import rich.style  # noqa: E402
 
 rich.console.detect_legacy_windows = lambda: False
+
+# Rich keeps a style's escape codes from its first use, in the colours that
+# console had: a test of true colour passed or failed by what ran before it.
+_make_ansi_codes = rich.style.Style._make_ansi_codes
+
+
+def _ansi_codes_for_this_console(self, color_system):
+    codes = _make_ansi_codes(self, color_system)
+    self._ansi = None
+    return codes
+
+
+rich.style.Style._make_ansi_codes = _ansi_codes_for_this_console
 
 # Athanor is the app's default design, but most layout tests describe the
 # Simple design's frames, and tests that start the app apply its startup
 # appearance: every test starts and ends on this baseline. Tests of Athanor
 # or of the Windows Terminal profile opt in themselves.
-from torrent_finder import i18n, paintings, terminal_profile  # noqa: E402
+from torrent_finder import i18n, paintings, security, terminal_profile  # noqa: E402
 from torrent_finder.ui import appearance, display, theme  # noqa: E402
 from torrent_finder.ui import downloads as downloads_ui  # noqa: E402
 
@@ -136,6 +150,7 @@ def restore_baseline() -> None:
     os.environ.pop(i18n.ENV, None)
     i18n.use("en")
     i18n._session["source"] = "system"
+    security._exposure["state"] = None  # no network check ran yet, whatever an earlier test's one found
 
 
 def _screens_closed() -> None:
