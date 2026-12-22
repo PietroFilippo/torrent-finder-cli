@@ -16,8 +16,26 @@ from torrent_finder import store
 _STATS_KEY = "stats"
 
 
+# Counters kept per name; every other counter is one number, and first_use a date.
+_BY_NAME = frozenset({"searches_by_provider", "top_queries", "preset_usage", "creator_searches_by_facet",
+                      "top_creators", "torrents_picked_by_provider", "method_picks", "method_completed"})
+
+
+def _is_count(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
 def _get_stats() -> dict:
-    return store.read().get(_STATS_KEY, {})
+    """The saved counters, without values of the wrong kind (a hand-edited file)."""
+    stats = store.read().get(_STATS_KEY)
+    usable = {}
+    for key, value in stats.items() if isinstance(stats, dict) else ():
+        if key in _BY_NAME:
+            if isinstance(value, dict):
+                usable[key] = {name: count for name, count in value.items() if _is_count(count)}
+        elif key == "first_use" or _is_count(value):
+            usable[key] = value
+    return usable
 
 
 def _record(change) -> None:
@@ -127,7 +145,7 @@ def reset_stats() -> None:
 # ---------------------------------------------------------------------------
 
 def get_all_stats() -> dict:
-    """Return the raw stats dict."""
+    """Return the usable saved counters."""
     return _get_stats()
 
 

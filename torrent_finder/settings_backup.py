@@ -157,8 +157,10 @@ def export_settings(path, *, history=False):
     if store.problem() is not None:
         raise ValueError(t("Existing settings cannot be read; repair them before exporting."))
     current = store.read()
-    data = {"providers": deepcopy(current.get("providers", {})),
-            "settings": {k: deepcopy(v) for k, v in current.get("settings", {}).items() if k in PREFERENCES}}
+    providers, settings = (value if isinstance(value, dict) else {}
+                           for value in (current.get("providers"), current.get("settings")))
+    data = {"providers": deepcopy(providers),
+            "settings": {k: deepcopy(v) for k, v in settings.items() if k in PREFERENCES}}
     if history:
         data["history"] = load_history()  # full form: backups stay self-contained
     appearance = data["settings"].get("appearance")

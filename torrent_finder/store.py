@@ -135,26 +135,32 @@ def _file_signature(path: str):
     return status.st_mtime_ns, status.st_size, status.st_ino
 
 
+def _text(value) -> str:
+    return value if isinstance(value, str) else ""
+
+
 def _history_identity(entry: dict) -> tuple:
     if entry.get("kind", "keyword") == "creator":
         return (
             "creator",
-            entry.get("provider", ""),
-            entry.get("facet", ""),
-            (entry.get("name", "") or "").lower(),
+            _text(entry.get("provider")),
+            _text(entry.get("facet")),
+            _text(entry.get("name")).lower(),
         )
+    queries = entry.get("queries")
     return (
         "keyword",
-        entry.get("provider", ""),
-        (entry.get("query", "") or "").lower(),
-        tuple(q.casefold() for q in entry.get("queries", []) if isinstance(q, str)),
+        _text(entry.get("provider")),
+        _text(entry.get("query")).lower(),
+        tuple(q.casefold() for q in queries if isinstance(q, str)) if isinstance(queries, list) else (),
     )
 
 
 def _merge_history(copies: list[tuple[float, dict]]) -> list[dict]:
     indexed = []
     for _, data in copies:
-        for entry in data.get("history", []):
+        history = data.get("history")
+        for entry in history if isinstance(history, list) else ():
             if isinstance(entry, dict):
                 indexed.append((len(indexed), entry))
 

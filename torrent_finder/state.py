@@ -43,7 +43,7 @@ def _migrate_legacy_names(data: dict) -> bool:
     if isinstance(history, list):
         for entry in history:
             prov = entry.get("provider") if isinstance(entry, dict) else None
-            if prov in _LEGACY_NAME_TO_SLUG:
+            if isinstance(prov, str) and prov in _LEGACY_NAME_TO_SLUG:
                 entry["provider"] = _LEGACY_NAME_TO_SLUG[prov]
                 changed = True
 
@@ -99,13 +99,33 @@ def load_state(providers) -> None:
         store.update(_migrate_legacy_names)
     if _knaben_on_by_default(deepcopy(store.read())):
         store.update(_knaben_on_by_default)
-    provider_states = store.read().get("providers", {})
+    provider_states = store.read().get("providers")
+    if not isinstance(provider_states, dict):
+        return
     for provider in providers:
         pstate = provider_states.get(provider.slug)
-        if not pstate:
-            continue
+        if pstate and isinstance(pstate, dict):
+            apply_provider_state(provider, _well_formed(pstate))
 
-        apply_provider_state(provider, pstate)
+
+_PROVIDER_SHAPES = {"engines": dict, "active_presets": list, "preferred_presets": list,
+                    "explicitly_disabled_engines": list, "nyaa_category": str}
+
+
+def _well_formed(pstate: dict) -> dict:
+    """*pstate* without values of the wrong kind (a hand edit, another version's
+    file): each falls back to its default instead of stopping the app from starting."""
+    from torrent_finder.name_rules import NameRules
+    usable = {key: value for key, value in pstate.items()
+              if key not in _PROVIDER_SHAPES or isinstance(value, _PROVIDER_SHAPES[key])}
+    if "explicitly_disabled_engines" in usable:
+        usable["explicitly_disabled_engines"] = [
+            name for name in usable["explicitly_disabled_engines"] if isinstance(name, str)]
+    try:
+        NameRules.restore(usable.get("name_rules", {}))
+    except ValueError:
+        del usable["name_rules"]
+    return usable
 
 
 def apply_provider_state(provider, pstate: dict) -> None:
@@ -243,9 +263,11 @@ def compact_history(data: dict) -> None:
 
 
 def _saved_history() -> list[dict]:
-    """History as stored: combined searches refer to their profile by id."""
-    history = store.read().get("history", [])
-    return history if isinstance(history, list) else []
+    """History as stored: combined searches refer to their profile by id.
+    Entries without a text query and provider (a hand edit) are left out."""
+    history = store.read().get("history")
+    return [entry for entry in history if isinstance(entry, dict) and isinstance(entry.get("query"), str)
+            and isinstance(entry.get("provider"), str)] if isinstance(history, list) else []
 
 
 def load_history() -> list[dict]:
@@ -255,16 +277,13 @@ def load_history() -> list[dict]:
     combined search also has its ``search_profile``, expanded from the shared
     copy kept in the saved file.
     """
-    data = store.read()
-    profiles = data.get(_HISTORY_PROFILES)
-    history = data.get("history", [])
-    if not isinstance(history, list):
-        return []
+    profiles = store.read().get(_HISTORY_PROFILES)
+    history = _saved_history()
     if not isinstance(profiles, dict):
         return history
     expanded = []
     for entry in history:
-        if isinstance(entry, dict) and "search_profile_id" in entry:
+        if "search_profile_id" in entry:
             profile = profiles.get(entry["search_profile_id"])
             entry = {key: value for key, value in entry.items() if key != "search_profile_id"}
             if isinstance(profile, dict):
@@ -313,9 +332,9 @@ def add_history_entry(
             return (e.get("kind") == "creator"
                     and e.get("provider") == provider_name
                     and e.get("facet") == facet
-                    and (e.get("name", "") or "").lower() == (name or "").lower())
+                    and str(e.get("name") or "").lower() == (name or "").lower())
         return (e.get("kind", "keyword") == "keyword"
-                and (e.get("query", "") or "").lower() == query.lower()
+                and str(e.get("query") or "").lower() == query.lower()
                 and e.get("provider") == provider_name
                 and e.get("queries") == queries)
 

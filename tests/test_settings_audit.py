@@ -60,5 +60,58 @@ class StartFreshInTwoWindowsTests(unittest.TestCase):
         self.assertEqual([entry.name for entry in path.parent.glob("*unreadable*")], [])
 
 
+class WrongKindsOfValueTests(unittest.TestCase):
+    """A hand-edited or foreign settings file never stops the app or a screen."""
+
+    def test_the_app_starts_and_keeps_the_provider_choices_it_can_read(self):
+        for broken in ({"engines": None}, {"active_presets": None}, {"preferred_presets": 3},
+                       {"explicitly_disabled_engines": [["Apibay"]]}, {"name_rules": "x"},
+                       {"name_rules": {"newer_rule": "x"}}, {"nyaa_category": []}):
+            with self.subTest(broken=broken):
+                isolate_store(self, {"providers": {"movies": {"result_sort": "seeds", **broken}}})
+                provider = type(next(p for p in PROVIDERS if p.slug == "movies"))()
+                state.load_state([provider])
+                self.assertEqual(provider.result_sort, "seeds")
+        for providers in (None, ["movies"], {"movies": "on"}):
+            with self.subTest(providers=providers):
+                isolate_store(self, {"providers": providers})
+                state.load_state([type(next(p for p in PROVIDERS if p.slug == "movies"))()])
+
+    def test_history_screens_and_new_searches_skip_odd_entries(self):
+        good = {"query": "dune", "provider": "movies", "timestamp": "2026-10-03T12:00:00+00:00", "presets": []}
+        isolate_store(self, {"history": ["text", {"query": 5, "provider": "movies"},
+                                         {"query": "x", "provider": ["movies"]}, good]})
+        state.load_state([])
+        self.assertEqual(state.load_history(), [good])
+        self.assertEqual(state.history_queries("movies"), ["dune"])
+        self.assertEqual(state.creator_history("movies", "director"), [])
+        self.assertEqual(list(state.history_notes("movies")), ["dune"])
+        state.add_history_entry("alien", "movies")
+        self.assertEqual(state.history_queries("movies"), ["alien", "dune"])
+
+    def test_a_history_import_merges_into_odd_entries(self):
+        imported = {"history": [{"query": "dune", "provider": "movies", "timestamp": "2026-10-03T12:00:00+00:00"}]}
+        for history in (None, [{"query": 5}, {"query": "x", "provider": []}, {"kind": "creator", "name": 5}]):
+            with self.subTest(history=history):
+                isolate_store(self, {"history": history})
+                store.commit(settings_backup.import_change(imported, "merge"))
+                self.assertEqual(state.history_queries("movies"), ["dune"])
+
+    def test_the_stats_screen_skips_odd_counters(self):
+        from torrent_finder.ui import stats as screen
+        for saved in ([1], {"top_queries": None, "searches_by_provider": 3, "total_runtime_s": None},
+                      {"top_queries": {"dune": "many", "alien": 2}, "picked_count": "x", "session_count": "x"}):
+            with self.subTest(saved=saved):
+                isolate_store(self, {"stats": saved})
+                screen._build_items(stats.get_all_stats())
+                self.assertIn("0 sessions", screen.header_status(stats.get_all_stats()))
+
+    def test_export_reads_past_a_malformed_section(self):
+        isolate_store(self, {"settings": ["x"], "providers": None})
+        target = temporary_folder(self) / "backup.json"
+        settings_backup.export_settings(target)
+        self.assertEqual(settings_backup.read_backup(target), {"providers": {}, "settings": {}})
+
+
 if __name__ == "__main__":
     unittest.main()
