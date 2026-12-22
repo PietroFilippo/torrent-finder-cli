@@ -13,7 +13,11 @@ from rich.console import Console
 
 from torrent_finder import i18n, main
 from torrent_finder.providers import get_provider
-from torrent_finder.ui import creator, prompts, selector, theme, titles
+from torrent_finder.resolvers import topics
+from torrent_finder.resolvers.titles import CATALOGS, TitleMatch
+from torrent_finder.resolvers.types import CreatorFacet, Entity, Work
+from torrent_finder.search_errors import SearchError
+from torrent_finder.ui import creator, discovery, prompts, selector, theme, titles
 from torrent_finder.ui.selector import SelectItem
 
 
@@ -176,3 +180,86 @@ class InterruptTests(unittest.TestCase):
              patch("torrent_finder.qbittorrent.configured", return_value=True):
             self.assertEqual(main.browse_results(get_provider("movies"), [{"name": "Dune"}]), "back")
         self.assertIs(views[0], views[1], "the filter, order, ticks and focus were forgotten")
+
+
+def run_inline(fn, _message, cancel=None):
+    """_run_cancellable without its thread and spinner."""
+    return False, fn()
+
+
+class Script:
+    """Answers arrow_select calls in order: each step names the title it expects and picks a row by value."""
+
+    def __init__(self, *steps):
+        self.steps, self.rows = list(steps), []
+
+    def __call__(self, items, **kwargs):
+        title = kwargs["title"]() if callable(kwargs["title"]) else kwargs["title"]
+        self.rows.append((title, [(item.label, item.toggled) for item in items], kwargs))
+        expected, value = self.steps.pop(0)
+        assert title.startswith(expected), (title, expected)
+        if callable(value):
+            value = value(items)
+        return None if value is None else next(i for i, item in enumerate(items) if item.value == value)
+
+
+class AlternateTitleTests(unittest.TestCase):
+    def setUp(self):
+        isolate_store(self)
+        self.match = TitleMatch("anime", "1", Work("Monster", ("MONSTER (TV)", "Monsutaa")))
+
+    def test_adding_a_name_already_listed_ticks_that_name(self):
+        def clear(items):
+            for item in items[:3]:
+                item.toggled = False
+            return "add"
+        script = Script(("Names", clear), ("Names", "search"))
+        with patch.object(titles, "arrow_select", script), \
+             patch.object(titles, "get_query_with_shortcut", return_value="monster"):
+            self.assertEqual(titles.pick_names(self.match), ["Monster"])
+
+    def flow(self, script, *, search_titles, typed, browse):
+        with patch.object(titles, "arrow_select", script), patch.object(titles, "clear_screen"), \
+             patch.object(titles, "_run_cancellable", side_effect=run_inline), \
+             patch.object(titles, "search_titles", side_effect=search_titles), \
+             patch.object(titles, "resolve_names", side_effect=lambda match: match), \
+             patch.object(titles, "search_many", return_value=[]) as search, \
+             patch.object(titles, "_notice"), \
+             patch.object(titles, "get_query_with_shortcut", side_effect=typed):
+            result = titles.title_search_flow(get_provider("anime"), None, browse)
+        return result, search
+
+    def test_esc_from_the_results_keeps_the_names_added_by_hand(self):
+        script = Script(("Alternate", "manual"), ("Names", "add"), ("Names", "search"), ("Names", "search"))
+        outcomes = iter(["back", "next"])
+        result, search = self.flow(script, search_titles=None, typed=["Dune", "Duna"],
+                                   browse=lambda *_a, **_k: next(outcomes))
+        self.assertEqual(result, "next")
+        self.assertEqual([call.args[1] for call in search.call_args_list], [["Dune", "Duna"]] * 2)
+
+    def test_a_catalog_page_that_fails_returns_to_the_page_before(self):
+        pages = iter([([self.match], True), SearchError("AniList did not answer.")])
+
+        def search_titles(_catalog, _query, _page):
+            value = next(pages)
+            if isinstance(value, Exception):
+                return value  # what _run_cancellable hands back for a SearchError
+            return value
+        script = Script(("Alternate", lambda items: items[0].value), ("Choose work", "next"), ("Choose work", None),
+                        ("Alternate", None))
+        self.flow(script, search_titles=search_titles, typed=["Monster"], browse=None)
+        self.assertEqual(script.rows[2][1][0][0], "Monster")
+
+
+class DiscoveryTests(unittest.TestCase):
+    def test_a_works_page_that_fails_keeps_the_ticked_works(self):
+        work = TitleMatch("anime", "1", Work("Saki"), "note")
+
+        def tick_and_next(items):
+            items[0].toggled = True
+            return "next"
+        script = Script(("Matching", tick_and_next), ("Matching", None))
+        with patch.object(discovery, "arrow_select", script), \
+             patch.object(discovery, "_lookup", side_effect=[([work], True), None]):
+            discovery._browse_works(get_provider("anime"), CATALOGS[0], [topics.Topic("tag", "1", "Mahjong")], None, None)
+        self.assertEqual(script.rows[1][1][0], ("Saki", True))
