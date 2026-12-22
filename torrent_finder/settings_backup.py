@@ -12,7 +12,7 @@ from torrent_finder.i18n import t, tn
 from torrent_finder.name_rules import NameRules
 from torrent_finder.result_view import SORT_ORDERS
 from torrent_finder.search_profiles import ProfileLibrary
-from torrent_finder.state import compact_history, load_history
+from torrent_finder.state import _KNABEN_ON, _knaben_on_by_default, compact_history, load_history
 
 PREFERENCES = {"download_dir", "hide_stream_output", "search_profiles", "combined_search", "appearance",
                "language", "background_downloads"}
@@ -101,7 +101,7 @@ def validate_payload(data):
     _object(data, {"providers", "settings", "history"})
     providers, settings = data.get("providers", {}), data.get("settings", {})
     _object(providers)
-    _object(settings, PREFERENCES)
+    _object(settings, PREFERENCES | {_KNABEN_ON})
     for value in providers.values():
         validate_provider(value)
     for key, value in settings.items():
@@ -109,6 +109,8 @@ def validate_payload(data):
             raise ValueError(t("Invalid download folder"))
         if key == "hide_stream_output" and type(value) is not bool:
             raise ValueError(t("Invalid stream preference"))
+        if key == _KNABEN_ON and value is not True:
+            raise ValueError(t("Invalid engine settings"))
         if key == "background_downloads" and type(value) is not bool:
             raise ValueError(t("Invalid background download preference"))
         if key == "language" and value != i18n.AUTO and value not in i18n.LANGUAGES:
@@ -161,6 +163,10 @@ def export_settings(path, *, history=False):
                            for value in (current.get("providers"), current.get("settings")))
     data = {"providers": deepcopy(providers),
             "settings": {k: deepcopy(v) for k, v in settings.items() if k in PREFERENCES}}
+    if settings.get(_KNABEN_ON) and _knaben_on_by_default({"providers": deepcopy(providers)}):
+        # A Knaben set to Auto by choice: without this mark, a computer that has
+        # none would take it for the old default and turn it On.
+        data["settings"][_KNABEN_ON] = True
     if history:
         data["history"] = load_history()  # full form: backups stay self-contained
     appearance = data["settings"].get("appearance")
@@ -287,7 +293,7 @@ def _apply_import(result, data, mode):
     if "search_profiles" in previous:
         previous["combined_search"] = deepcopy(ProfileLibrary(previous["search_profiles"]).current["settings"])
     changes += [t("Provider settings: {providers}", providers=", ".join(incoming.get("providers", {})) or t("none")),
-                t("Preferences: {preferences}", preferences=", ".join(settings) or t("none")),
+                t("Preferences: {preferences}", preferences=", ".join(k for k in settings if k in PREFERENCES) or t("none")),
                 t("Credentials are separate and will not change.")]
     if "history" in incoming:
         result["history"] = (store._merge_history([(0, {"history": result.get("history", [])}),

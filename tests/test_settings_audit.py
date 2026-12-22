@@ -113,5 +113,26 @@ class WrongKindsOfValueTests(unittest.TestCase):
         self.assertEqual(settings_backup.read_backup(target), {"providers": {}, "settings": {}})
 
 
+class KnabenAutoBackupTests(unittest.TestCase):
+    def test_an_auto_chosen_on_one_computer_stays_auto_on_a_new_one(self):
+        isolate_store(self)
+        provider = type(next(p for p in PROVIDERS if p.slug == "movies"))()
+        engine = next(e for e in provider.engines if e.name == "Knaben")
+        engine.set_mode("auto")
+        state.save_state([provider])
+        target = temporary_folder(self) / "backup.json"
+        settings_backup.export_settings(target)
+        for mode in ("merge", "replace"):
+            with self.subTest(mode=mode):
+                isolate_store(self)
+                data = settings_backup.read_backup(target)
+                _, preview = settings_backup.prepare_import(data, mode)
+                self.assertNotIn("knaben_on_by_default", " ".join(preview))
+                store.commit(settings_backup.import_change(data, mode))
+                engine.set_mode("on")
+                state.reload_state([provider])
+                self.assertEqual(engine.mode, "auto")
+
+
 if __name__ == "__main__":
     unittest.main()
