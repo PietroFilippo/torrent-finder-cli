@@ -291,13 +291,18 @@ def split_release_tags(query: str) -> tuple[str, tuple[str, ...]]:
     return (title or query), tags
 
 
+# Tags that name the same thing: "Dune 4k" asks for the 2160p releases too.
+_SAME_TAGS = tuple(map(frozenset, (("4k", "uhd", "2160p"), ("x265", "h265", "hevc"), ("x264", "h264", "avc"))))
+
+
 def release_tag_hits(name: str, query: str) -> int:
     """How many of the release tags typed in *query* the listing *name* carries."""
     name_words = words(name)
     hits = 0
     for tag in split_release_tags(query)[1]:
         compact = "".join(words(tag))  # "ptbr" = "PT-BR", "h264" = "H.264", "bluray" = "Blu-Ray"
-        hits += any("".join(name_words[i:i + span]) == compact
+        same = next((names for names in _SAME_TAGS if compact in names), (compact,))
+        hits += any("".join(name_words[i:i + span]) in same
                     for span in (1, 2, 3) for i in range(len(name_words) - span + 1))
     return hits
 
