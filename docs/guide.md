@@ -222,9 +222,10 @@ General Manga's Madokami without a login.
   catalog (6 MB) is downloaded once a week and searched on your computer. The
   Internet Archive is limited to old books scanned from libraries that anyone
   may download, as a PDF of the pages or an EPUB of the text read by machine.
-  Neither has current commercial books. Libgen is asked for its Books and Fiction topics only, 25 rows a
-  page, newest first. Libgen rows show format and language (`[epub, English]`), and presets
-  cover EPUB, PDF, Kindle (MOBI/AZW3), Audiobook and English.
+  Neither has current commercial books. Libgen is asked for its Books and
+  Fiction topics only, 25 rows a page, newest first. Rows from the three
+  libraries show format and language (`[epub, English]`), and presets cover
+  EPUB, PDF, Kindle (MOBI/AZW3), Audiobook and English.
 
 ### Engine modes
 
@@ -252,9 +253,10 @@ engines come back empty. In the October 2026 audit of Desktop, APIBay took
 5.4 s on average and found 8 of 32 programs where Knaben took 0.8 s and found 26.
 
 **APIBay** sometimes answers with a false "no results". Every APIBay search
-runs live first; a successful result is saved, and a later empty or failed
-attempt can show it again, marked `Apibay*` (a legend under the table explains
-it). The cache keeps 128 searches.
+runs live first; a successful result is saved, and a later empty, failed
+or timed-out attempt can show it again, marked `Apibay*` (a legend under the
+table explains it). The cache keeps 128 searches. Titles are also tried without
+apostrophes and accents, which APIBay takes literally.
 
 **SolidTorrents** now answers as bitsearch.to and is asked by category
 number (Movies & Series sends two requests, movies and TV; adult content is
@@ -304,7 +306,7 @@ seeders.
   `Blade Runner 2049`), read translated `Матрица / The Matrix` listings, and
   treat `Part 2` and `Part Two` alike. A year in the query must match. A query
   with release tags (`Finding Nemo 1080p`, `… pt-br`) also searches the bare
-  title and lists tagged releases first.
+  title and lists tagged releases first; `4k` also means 2160p, and `x265` HEVC.
 - **Books** rank the exact title, with or without its author, above titles that
   merely contain it. Among equally good matches Project Gutenberg comes first,
   then Libgen, torrents, and the Internet Archive's scans.
@@ -339,7 +341,8 @@ searched:
   series)`, `Akira (1988 film)`, `Monster (manga)`), and in plain letters:
   macrons as long vowels (`Shōjo Shūmatsu Ryokō` → `Shoujo Shuumatsu Ryokou`,
   then short as below), other accents dropped, curly quotes straight
-  (`Kino’s Journey`) and full-width letters as ASCII. Sources need every word
+  (`Kino’s Journey`) and full-width letters as ASCII. Only Latin letters lose
+  their accents: `ガンダム` stays as it is. Sources need every word
   and character you type. A year still to come stays part of the title
   (`Blade Runner 2049`), and quality tags typed after the title stay.
 - **Digits** for spelled-out numbers: `Twenty First Century Boys` →
@@ -366,6 +369,10 @@ searched:
   `Grand Theft Auto 5` → `Grand Theft Auto V`). Both game providers share one
   FitGirl search when they run the same query, and both manga providers share
   one Madokami search.
+
+Titles also match when only punctuation or spacing differs: `Oceans Eleven`
+and `Ocean's Eleven`, `SWAT` and `S.W.A.T.`, `Spiderman` and `Spider-Man`,
+`Rick and Morty` and `Rick & Morty`.
 
 Titles are never translated: if the English title finds nothing, try the
 release title in the language you want (`Procurando Nemo`).
@@ -841,7 +848,8 @@ batch menus then offer **Send to qBittorrent WebUI**:
   verified finished download.
 - The app never enables the WebUI or changes its network exposure or
   authentication. It uses the
-  [WebUI API v2](https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-%28qBittorrent-5.0%29).
+  [WebUI API v2](https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-%28qBittorrent-5.0%29);
+  qBittorrent 5.2 and newer work too.
 
 ## Streaming and subtitles
 

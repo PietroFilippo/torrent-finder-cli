@@ -234,6 +234,10 @@ if their rows are removed. Snapshots are copies, summaries are immutable,
 and `on_change` signals redraws without workers writing to the console.
 Stop preserves partial data; shutdown stops jobs, reaps aria2 and joins
 workers. `busy()` stays true until a stopped finisher returns as well.
+Files next to a picked one that a download only partly wrote are removed by
+`torrent_meta.unpicked_cleanup`, never by aria2's
+`--bt-remove-unselected-file`: that option also deletes files an earlier pick
+of the same torrent downloaded.
 The current unpack may finish, but no further archives or stats run
 after cancellation. `ui/downloads.py` owns the status figure, Downloads screen,
 completion notices and quit prompt; `main.py` queues single and batch jobs.
@@ -378,7 +382,8 @@ See [ADR-0018](docs/adr/0018-client-handoff-and-topic-discovery.md).
 `qbittorrent.py` implements optional WebUI API v2 authentication, duplicate
 checks, additions and read-only client progress. URL/login values belong to the
 credential registry and separate credential transfer. Each explicit flow owns a
-cookie session, uses eight-second requests, validates the endpoint response and
+cookie session (qBittorrent 5.2+ answers with other status codes and JSON
+counts), uses eight-second requests, validates the endpoint response and
 does not follow redirects or automatically retry mutations. Acquisition adapters
 expose `client_payload` for magnets or torrent files; direct downloads have none.
 Torrent identities hash the original bencoded info bytes. An acknowledgement
@@ -408,7 +413,9 @@ temporary file and atomically replaces it. Another window's changes are kept,
 and `store.read()` picks them up. A commit failure raises, preserving the prior
 file and view so the UI can report it and keep the draft. An unreadable file
 makes the store unavailable: nothing is written until retry or a set-aside at the
-startup prompt (`ui/storage.py`). See
+startup prompt (`ui/storage.py`), which uses the file instead when another
+window has repaired it meanwhile. Saved values of the wrong kind are skipped or
+fall back to their defaults. See
 [ADR-0019](docs/adr/0019-operation-based-settings-and-safe-direct-downloads.md).
 
 `settings_backup.py` validates versioned transfer documents, allowlists portable
@@ -548,7 +555,8 @@ See [ADR-0005](docs/adr/0005-credential-registry-owns-integration-metadata.md).
 The credential file uses the same machine-stable directory as settings. Legacy
 copies migrate only when the destination is absent, per integration, with newest
 fields kept together. Read failures never become a writable empty store; writes
-use an atomic replacement. Existing stable files, including explicit clears,
+use an atomic replacement, and the file is read again when another window has
+saved it. Existing stable files, including explicit clears,
 win over legacy copies. Madokami and RuTracker refresh sessions when credentials
 change. `SearchError` carries actionable login failures through search fan-out
 to the UI. See [ADR-0012](docs/adr/0012-stable-credentials-and-safe-updates.md).
@@ -556,7 +564,8 @@ to the UI. See [ADR-0012](docs/adr/0012-stable-credentials-and-safe-updates.md).
 ## Updates
 
 Updates run in the app's own terminal (see
-[ADR-0024](docs/adr/0024-in-place-updates.md)). `updates.run_update` runs each
+[ADR-0024](docs/adr/0024-in-place-updates.md)). A copy counts as a checkout only
+when `torrent_finder/` is at the top of its Git repository. `updates.run_update` runs each
 installer command hidden (`CREATE_NO_WINDOW` on Windows, a new session
 elsewhere), writes its output to update.log and parses it into stages for the
 display; Ctrl+C during a command only shows a note. pip and pipx installs run
