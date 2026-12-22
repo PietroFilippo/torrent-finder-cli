@@ -26,6 +26,7 @@ from torrent_finder.providers import PROVIDER_MENU, ProviderGroup
 from torrent_finder.ui import chrome as frames, display, inspector, theme
 from torrent_finder.ui.selector import SelectItem, arrow_select
 from torrent_finder.ui.selection import MultiSelection, SelectionPolicy
+from torrent_finder.utils import wait_key
 
 @dataclass
 class QuitGuard:
@@ -1046,7 +1047,7 @@ def filter_menu(provider, on_save=None) -> None:
                 from rich.markup import escape
                 console.print(t("[warning] Filters apply to this session, but couldn't be saved: {value}[/warning]", value=escape(str(error))))
                 console.print(t("[muted]Press [key]any key[/key] to continue…[/muted]"))
-                readchar.readkey()
+                wait_key()
     # "back" — just return
 
 def episode_select_prompt(files: list, preselected: list[int] | None = None) -> list[int] | None:
@@ -1251,7 +1252,7 @@ def subtitle_source_prompt(current: dict | None = None) -> dict:
         if not os.path.exists(path):
             console.print(t('[warning] File not found: {value}[/warning]', value=escape(path)))
             console.print(t("[muted]Press [key]any key[/key] to continue…[/muted]"))
-            readchar.readkey()
+            wait_key()
             return current
         return {"mode": "external", "path": os.path.abspath(path)}
     return {"mode": "external", "path": chosen}
@@ -1412,7 +1413,7 @@ def download_dir_prompt() -> None:
     except OSError as e:
         console.print(t('[error] Could not create directory: {value}[/error]', value=escape(str(e))))
         console.print(t("[muted]Press [key]any key[/key] to continue…[/muted]"))
-        readchar.readkey()
+        wait_key()
         return
     save_setting("download_dir", path)
 
@@ -1553,7 +1554,7 @@ def torrent_info_screen(result: dict) -> None:
     if info is None:
         console.print(f"[warning]{escape(info_label(str(err)))}[/warning]")
         console.print(t("[muted]Press [key]any key[/key] to continue…[/muted]"))
-        readchar.readkey()
+        wait_key()
         return
 
     width = console.size.width
