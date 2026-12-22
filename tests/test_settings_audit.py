@@ -173,6 +173,12 @@ class CredentialFileTests(unittest.TestCase):
             credentials.save_credentials({"JIMAKU_API_KEY": "fixture"})
         self.assertEqual(credentials.jimaku_api_key(), "fixture")
 
+    def test_an_export_with_a_hand_typed_number_can_be_imported(self):
+        self.path.write_text('{"jimaku_api_key": "fixture", "opensubtitles_password": 12345}', encoding="utf-8")
+        target = self.path.with_name("backup.json")
+        settings_backup.export_credentials(target)
+        self.assertEqual(settings_backup.read_backup(target, credentials=True), {"JIMAKU_API_KEY": "fixture"})
+
 
 if __name__ == "__main__":
     unittest.main()
