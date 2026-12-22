@@ -214,5 +214,14 @@ class InstallerCommandTests(unittest.TestCase):
             self.assertEqual(self.run_command("pipx", "upgrade"), (0, ["shim upgrade"]))
 
 
+class UpdateCheckDateTests(unittest.TestCase):
+    def test_a_check_dated_in_the_future_does_not_stop_later_checks(self):
+        isolate_store(self, {"settings": {"last_update_check": 2_000_000_000}})
+        with patch.object(updates.time, "time", return_value=1_800_000_000):
+            self.assertTrue(updates._due(False))
+            state.save_setting("last_update_check", 1_800_000_000 - 60)
+            self.assertFalse(updates._due(False))
+
+
 if __name__ == "__main__":
     unittest.main()

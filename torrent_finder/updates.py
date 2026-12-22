@@ -75,7 +75,8 @@ def install_kind() -> str:
 def _due(force: bool) -> bool:
     last = load_setting("last_update_check", 0)
     try:
-        return force or (time.time() - float(last)) >= _FETCH_INTERVAL
+        # A date in the future (the clock was wrong then) counts as no check at all.
+        return force or not 0 <= time.time() - float(last) < _FETCH_INTERVAL
     except (TypeError, ValueError):
         return True
 
