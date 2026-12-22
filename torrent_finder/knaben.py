@@ -113,6 +113,9 @@ def search(query: str, categories: Iterable[int], *, page: int = 1) -> list[Sear
                 )
                 else ""
             ),
+            # The tracker's own upload time (compared with Nyaa's and The Pirate
+            # Bay's, 2026-12-22); lastSeen is when Knaben last checked.
+            uploaded_at=row.get("date") or 0,
         )
         result.extra.update(
             {
