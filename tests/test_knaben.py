@@ -42,6 +42,7 @@ class KnabenSearchTests(unittest.TestCase):
                     "details": "https://example.test/details",
                     "tracker": "Example Tracker",
                     "category": "Movies / HD",
+                    "date": "2017-02-03T23:00:00+00:00",
                     "lastSeen": "2026-07-18T10:00:00",
                     "virusDetection": 0.02,
                 },
@@ -74,6 +75,7 @@ class KnabenSearchTests(unittest.TestCase):
         self.assertEqual(result.seeders, 42)
         self.assertEqual(result.leechers, 3)
         self.assertEqual(result.size, 1024)
+        self.assertEqual(result.uploaded_at, 1_486_162_800)  # the upload, not lastSeen
         self.assertEqual(result.source, "Knaben")
         self.assertEqual(result.extra["knaben_tracker"], "Example Tracker")
         self.assertEqual(result.extra["knaben_category"], "Movies / HD")
