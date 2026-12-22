@@ -24,6 +24,7 @@ from torrent_finder.downloader import (
 from torrent_finder.i18n import N_, current, t, tn
 from torrent_finder.providers import PROVIDER_MENU, ProviderGroup
 from torrent_finder.ui import chrome as frames, display, inspector, theme
+from torrent_finder.ui.layout import one_line
 from torrent_finder.ui.selector import SelectItem, arrow_select
 from torrent_finder.ui.selection import MultiSelection, SelectionPolicy
 from torrent_finder.utils import wait_key
@@ -1986,7 +1987,7 @@ def download_method_prompt(
 
     # The header names the picked torrent; the summary under it says what it is.
     title = t("Download")
-    name = str(torrent.get("name") or t("Unknown")) if torrent else ""
+    name = one_line(torrent.get("name") or t("Unknown")) if torrent else ""
     if torrent:
         title += f" › {escape(name)}"
     summary = torrent_summary(torrent, file_count=file_count,

@@ -389,3 +389,31 @@ class ReturnToRowTests(unittest.TestCase):
              patch.object(discovery, "get_query_with_shortcut", return_value="mahjong"):
             discovery._choose_topics(CATALOGS[0], [])
         self.assertEqual(self.opened_on(script)[2], "Add topic / keyword")
+
+
+def table_frames(rows, keys, width=80, height=24, theme_name="citrinitas"):
+    """The results table's frames while *keys* are pressed (then Esc), as plain text, and its answer."""
+    theme.apply(theme_name)
+    screen = Console(file=io.StringIO(), width=width, height=height, color_system="truecolor", force_terminal=True)
+    with patch.object(table, "console", screen), \
+         patch.object(table.readchar, "readkey", side_effect=[*keys, K.ESC]):
+        answer = table.interactive_select(rows)
+    frames = [re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", frame) for frame in screen.file.getvalue().split("\x1b[H")]
+    return [frame for frame in frames if frame.strip()], answer
+
+
+class ResultsTableTests(unittest.TestCase):
+    def setUp(self):
+        isolate_store(self)
+
+    @staticmethod
+    def rows(count):
+        return [{"name": f"Release {i:03}", "source": "Knaben", "seeders": 3, "info_hash": f"{i:040x}"} for i in range(count)]
+
+    def test_a_name_with_line_breaks_or_escape_codes_takes_one_plain_row(self):
+        rows = [{"name": "Dune\nPart\tTwo \x1b[2J\x1b]0;title\x07 [bold]1080p", "source": "Knaben"}, *self.rows(40)]
+        frames, _ = table_frames(rows, [K.DOWN], width=60, height=24)
+        self.assertRegex(frames[-1], r"\n[^\n]*Dune Part Two")
+        self.assertNotIn("\x07", frames[-1])
+        self.assertNotIn("\x1b", frames[-1])
+        self.assertIn("? keys", frames[-1])

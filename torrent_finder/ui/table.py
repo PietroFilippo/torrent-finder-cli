@@ -17,7 +17,7 @@ from rich.text import Text
 from torrent_finder.constants import RESULTS_PER_PAGE, console
 from torrent_finder.i18n import N_, t, tn, current as current_language
 from torrent_finder.ui import chrome as frames, theme
-from torrent_finder.ui.layout import ellipsize_cells, marquee_cells
+from torrent_finder.ui.layout import ellipsize_cells, marquee_cells, one_line
 from torrent_finder.utils import format_size, leech_style, seed_style
 from torrent_finder.result_view import match_mode_label, sort_label, result_indices, timestamp
 from torrent_finder.ui.result_filters import refine_results
@@ -41,7 +41,7 @@ def _result_name(item: dict) -> str:
     if item.get("mdk_path"):
         from torrent_finder.madokami import localized_display_name
         return localized_display_name(item["mdk_path"])
-    return str(item.get("name", t("Unknown")))
+    return one_line(item.get("name", t("Unknown")))
 
 
 def _provider_label(item: dict) -> str:
@@ -278,7 +278,7 @@ def _metadata_cap() -> int:
 
 def _wrapped_details(item, layout):
     width = max(8, console.size.width - 12) if layout.mode == "minimal" else layout.name_width
-    return Text("\n".join(detail_lines(item))).wrap(console, width)
+    return Text("\n".join(one_line(line) for line in detail_lines(item))).wrap(console, width)
 
 
 def _detail_count():
