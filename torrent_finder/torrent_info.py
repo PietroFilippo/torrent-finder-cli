@@ -344,21 +344,25 @@ def _human_size(n) -> str:
 
 
 def _locate_local_video(name: str):
-    """Find an already-downloaded video for this torrent, for ffprobe."""
+    """Find an already-downloaded video for this torrent, for ffprobe: every word
+    of its name is in the file's or its folders' names. Fewer in common would
+    be another release ("1080p BluRay x264") or another episode."""
     def toks(s):
-        return set(re.findall(r"[a-z0-9]+", s.lower()))
+        return set(re.findall(r"[^\W_]+", s.lower()))
     want = toks(name)
-    best, best_score = None, 0
+    best, fewest = None, 0
+    folder = get_download_dir()
     try:
-        for root, _dirs, files in os.walk(get_download_dir()):
+        for root, _dirs, files in os.walk(folder):
             for fn in files:
-                if fn.lower().endswith(_VIDEO_EXTS):
-                    score = len(want & toks(fn))
-                    if score > best_score:
-                        best, best_score = os.path.join(root, fn), score
+                if want and fn.lower().endswith(_VIDEO_EXTS):
+                    path = os.path.join(root, fn)
+                    words = toks(os.path.relpath(path, folder))
+                    if want <= words and (best is None or len(words) < fewest):
+                        best, fewest = path, len(words)
     except Exception:
         return None
-    return best if best_score >= 2 else None
+    return best
 
 
 def _ffprobe_subtitle_tracks(path: str):
@@ -366,7 +370,7 @@ def _ffprobe_subtitle_tracks(path: str):
     try:
         out = subprocess.run(
             ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_streams", path],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, encoding="utf-8", errors="replace", timeout=60,
         )
         streams = json.loads(out.stdout or "{}").get("streams", [])
     except (FileNotFoundError, json.JSONDecodeError, subprocess.SubprocessError, OSError):
