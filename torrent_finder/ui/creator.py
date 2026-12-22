@@ -460,6 +460,7 @@ def creator_search_flow(provider, cli_filters, facet, browse_fn, initial_name=No
     works_by_entity: dict = {}
     picked = None
     stage = "name"
+    nothing_ticked = False
     seeded = bool(initial_name and initial_name.strip())
 
     while True:
@@ -575,8 +576,10 @@ def creator_search_flow(provider, cli_filters, facet, browse_fn, initial_name=No
             outcome = _works_select_prompt(
                 window, entity, facet, preselected=cache["toggled"],
                 page_no=page + 1, total_pages=total_pages, has_prev=has_prev, has_next=has_next,
-                note=cache.get("note", ""),
+                note="\n".join(filter(None, (t("Tick at least one title first.") if nothing_ticked else "",
+                                             cache.get("note", "")))),
             )
+            nothing_ticked = False
             if outcome is None:
                 if cache.get("partial"):
                     works_by_entity.pop(entity.id, None)  # cut short by a failure: try it whole next time
@@ -600,9 +603,7 @@ def creator_search_flow(provider, cli_filters, facet, browse_fn, initial_name=No
             # action == "confirm"
             picked = [w for w in cache["all"] if w.title in cache["toggled"]]
             if not picked:
-                if cache.get("partial"):
-                    works_by_entity.pop(entity.id, None)
-                stage = "entity" if disambig_shown else "name"
+                nothing_ticked = True  # stay in the list, which says so
                 continue
             stage = "results"
 
