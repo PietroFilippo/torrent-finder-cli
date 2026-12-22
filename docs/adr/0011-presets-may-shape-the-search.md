@@ -1,6 +1,7 @@
 # ADR-0011: Presets may shape the search, not only filter it
 
-Status: accepted (2026-08-05)
+Status: accepted (2026-08-05). Amended 2026-12-09: SolidTorrents' seeders are
+read again, so its rows no longer all sort last (the last consequence below).
 
 ## Context
 

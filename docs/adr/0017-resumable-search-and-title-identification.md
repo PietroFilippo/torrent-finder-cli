@@ -4,7 +4,8 @@ Status: Accepted. Amended by [ADR-0033](0033-other-spellings-retry.md)
 (v0.8.0, extended in v0.12.1): when a title's sources answer but nothing
 matches it, one automatic round also searches it as releases spell it, in
 digits, with short vowels and under the catalog's names for the work, without
-review. The reviewed title identification below is unchanged.
+review. The reviewed title identification below is unchanged. The
+`CombinedResults` alias was dropped once nothing used it.
 
 ## Context
 
