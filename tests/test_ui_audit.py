@@ -112,6 +112,21 @@ class SelectorTests(unittest.TestCase):
                     self.assertEqual(seen, set(range(min(seen), max(seen) + 1)), "rows skipped between two pages")
                     self.assertGreater(len(after - before), len(after) // 2, "a page moves most of a page")
 
+    def test_the_cursor_stays_on_its_row_when_an_action_adds_or_removes_rows_above(self):
+        items = [SelectItem("Top", "top", is_action=True), SelectItem("Extra", "extra", is_action=True),
+                 SelectItem("Toggle", ("look", "plain"), is_action=True), SelectItem("Danger", "danger", is_action=True)]
+        extra = items[1]
+
+        def toggle(index, rows):
+            if rows[index].value != ("look", "plain"):
+                return False
+            rows[:] = [row for row in rows if row is not extra] if extra in rows else [rows[0], extra, *rows[1:]]
+            return True
+        _, chosen = frames_of(lambda: selector.arrow_select(items, start_index=2, on_action=toggle),
+                              [K.ENTER, K.ENTER, K.DOWN, K.ENTER])
+        self.assertEqual(items[chosen].value, "danger")
+        self.assertIn(extra, items)  # both presses reached the toggle, not the row after it
+
 
 class FooterTests(unittest.TestCase):
     def test_a_sentence_opening_with_a_one_letter_word_is_no_key(self):
