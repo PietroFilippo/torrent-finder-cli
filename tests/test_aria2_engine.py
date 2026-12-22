@@ -51,9 +51,10 @@ class Aria2EngineTests(unittest.TestCase):
                 kwargs = popen.call_args.kwargs
                 for option in ("--enable-rpc", "--rpc-listen-all=false", f"--stop-with-process={os.getpid()}",
                                "--quiet=true", "--max-concurrent-downloads=2", "--seed-time=0",
-                               "--bt-remove-unselected-file=true", "--file-allocation=none", "--auto-save-interval=30",
+                               "--file-allocation=none", "--auto-save-interval=30",
                                "--log-level=warn", "--no-conf=true"):
                     self.assertIn(option, command)
+                self.assertNotIn("--bt-remove-unselected-file=true", command)  # deletes earlier picks
                 self.assertIn(f"--rpc-secret={engine.secret}", command)
                 self.assertIn(f"--rpc-listen-port={engine.port}", command)
                 self.assertEqual(len(engine.secret), 32)  # token_urlsafe(24)

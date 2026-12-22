@@ -57,8 +57,7 @@ class Aria2Engine:
                     f"--rpc-secret={self.secret}", f"--stop-with-process={os.getpid()}",
                     "--quiet=true", f"--log={self.log_path}", "--log-level=warn",
                     "--max-concurrent-downloads=2", "--seed-time=0",
-                    "--bt-remove-unselected-file=true", "--file-allocation=none",
-                    "--auto-save-interval=30",
+                    "--file-allocation=none", "--auto-save-interval=30",
                     f"--dht-file-path={os.path.join(self.state_dir, 'aria2-background-dht.dat')}",
                     f"--dht-file-path6={os.path.join(self.state_dir, 'aria2-background-dht6.dat')}",
                 ]
