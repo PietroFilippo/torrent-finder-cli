@@ -72,7 +72,10 @@ def _browse_works(provider, catalog, criteria, cli_filters, browse_fn):
         if page not in cache:
             value = _lookup(lambda: topics.discover(catalog, criteria, page), t("Finding matching works…"))
             if value is None:
-                return "back"
+                if page == 1:
+                    return "back"
+                page -= 1  # the page it was asked from is still here, with its ticks
+                continue
             cache[page] = value
         matches, more = cache[page]
         items = [SelectItem(m.work.title, m.id, toggled=m.id in selected,
