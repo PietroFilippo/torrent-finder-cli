@@ -1192,6 +1192,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                     num_buffer = ""
                     selected_id = result_identity(page_items[current]) if total else None
                     previous_refinement = (view_query, view_mode, view_order)
+                    feedback = ""  # an older message would hide the new sort and filter
                     # Stop background redraws while the modal owns the terminal.
                     stop_event.set()
                     ticker_thread.join(timeout=1)

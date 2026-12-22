@@ -19,7 +19,7 @@ from torrent_finder.resolvers.titles import CATALOGS, TitleMatch
 from torrent_finder.resolvers.types import CreatorFacet, Entity, Work
 from torrent_finder.search_errors import SearchError
 from torrent_finder.ui import bookmarks as bookmarks_ui
-from torrent_finder.ui import (combined, creator, discovery, name_rules, prompts, result_filters, selector, table,
+from torrent_finder.ui import (chrome, combined, creator, discovery, inspector, name_rules, prompts, result_filters, selector, table,
                                theme, titles)
 from torrent_finder.ui.selector import SelectItem
 
@@ -427,3 +427,14 @@ class ResultsTableTests(unittest.TestCase):
         self.assertNotIn("\x07", frames[-1])
         self.assertNotIn("\x1b", frames[-1])
         self.assertIn("? keys", frames[-1])
+
+    def test_the_view_line_shows_a_new_sort_after_an_older_message(self):
+        with patch.object(table, "refine_results", return_value=("", "contains", "size")):
+            theme.apply("citrinitas")
+            screen = Console(file=io.StringIO(), width=80, height=24, color_system="truecolor", force_terminal=True)
+            with patch.object(table, "console", screen), \
+                 patch.object(table.readchar, "readkey", side_effect=["b", "f", K.ESC]):
+                table.interactive_select(self.rows(3), on_bookmark=lambda rows: "Bookmarked")
+        last = screen.file.getvalue().split("\x1b[H")[-1]
+        self.assertIn("Largest size", last)
+        self.assertNotIn("Bookmarked", last)
