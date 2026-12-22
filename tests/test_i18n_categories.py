@@ -19,6 +19,7 @@ from torrent_finder.providers.movie_provider import MovieProvider
 from torrent_finder.resolvers import anilist, topics, tmdb
 from torrent_finder.resolvers.titles import CATALOGS, Catalog, TitleMatch
 from torrent_finder.resolvers.types import Entity, Work
+from torrent_finder.search_diagnostics import Diagnostic
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_profiles import ProfileLibrary, profile_label
 from torrent_finder.search_result import SearchResult
@@ -115,6 +116,7 @@ class CategoriesLanguageTests(unittest.TestCase):
         self.assertEqual(kept, [])
         self.assertEqual(removed, [("Require With Subtitles", 1)])
         self.assertEqual(filter_reason_label(removed[0][0]), "Exigir Com legendas")
+        self.assertIn("Exigir Com legendas", Diagnostic("Filmes", "YTS", "q", 0, "filtered", removed=removed).describe())
         self.assertEqual(filter_reason_label("Provider defaults"), "Padrões da categoria")
         self.assertEqual(filter_reason_label("Custom reason"), "Custom reason")
 

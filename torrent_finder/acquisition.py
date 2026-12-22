@@ -45,7 +45,7 @@ def _unpack_saved(paths) -> list[str]:
     on; summary lines for the result panel ([] when nothing to say)."""
     if not paths or not unpack.enabled():
         return []
-    with console.status("[accent]Unpacking…[/accent]", spinner=theme.SPINNER) as status:
+    with console.status(t("[accent]Unpacking…[/accent]"), spinner=theme.SPINNER) as status:
         report = unpack.unpack_all(paths, expect_pages=True,
                                    status=lambda text: status.update(f"[accent]{escape(text)}[/accent]"))
     return unpack.summary_lines(report)
