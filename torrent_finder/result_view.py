@@ -299,6 +299,10 @@ def movie_title_score(name: str, query: str) -> int:
     title_query = split_release_tags(query)[0]
     wanted_year = next((y for y in _YEAR.findall(title_query) if words(title_query)[:1] != (y,)), None)
     if wanted_year:
+        # The year may belong to the title: "Blade Runner 2049 (2017)" is exactly
+        # "Blade Runner 2049", and Blade Runner (1982) is another film.
+        if _match_score(media_title(name, words(title_query)), title_query) == 3:
+            return 3
         title_query = " ".join(title_query.replace(wanted_year, " ").split()) or title_query
     if not words(title_query):
         return 0

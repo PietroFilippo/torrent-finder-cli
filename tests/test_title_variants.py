@@ -40,5 +40,12 @@ class PunctuationTests(unittest.TestCase):
         self.assertFalse(matches_name("Red Alert", "and"))
 
 
+class TitleYearTests(unittest.TestCase):
+    def test_a_year_that_is_part_of_the_title_beats_the_other_film(self):
+        self.assertEqual(movie_title_score("Blade Runner 2049 (2017) 1080p", "Blade Runner 2049"), 3)
+        self.assertEqual(movie_title_score("Blade Runner (1982) Final Cut 1080p", "Blade Runner 2049"), 2)
+        self.assertEqual(movie_title_score("Wonder.Woman.1984.2020.2160p", "Wonder Woman 1984"), 3)
+
+
 if __name__ == "__main__":
     unittest.main()
