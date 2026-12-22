@@ -47,5 +47,18 @@ class HalfEmojiTests(unittest.TestCase):
         self.assertEqual(settings_backup.read_backup(target)["history"], state.load_history())
 
 
+class StartFreshInTwoWindowsTests(unittest.TestCase):
+    def test_the_file_another_window_started_fresh_is_kept(self):
+        path = isolate_store(self)
+        path.write_text("{damaged", encoding="utf-8")
+        self.assertTrue(store.problem().damaged)
+        path.write_text('{"bookmarks": ["other window"]}', encoding="utf-8")
+        with self.assertRaises(store.SaveError):
+            store.set_aside_unreadable()
+        self.assertIsNone(store.problem())
+        self.assertEqual(store.read(), {"bookmarks": ["other window"]})
+        self.assertEqual([entry.name for entry in path.parent.glob("*unreadable*")], [])
+
+
 if __name__ == "__main__":
     unittest.main()
