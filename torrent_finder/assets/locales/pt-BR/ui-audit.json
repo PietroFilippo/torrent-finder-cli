@@ -2,5 +2,6 @@
   "Torrent Finder needs an interactive terminal: its input and output can't be piped or redirected.": "O Torrent Finder precisa de um terminal interativo: a entrada e a saída não podem ser redirecionadas.",
   "--name requires --by, e.g. --by director": "--name requer --by, por exemplo --by director",
   "{provider} has no '--by {facet}' option (available: {available})": "{provider} não tem a opção '--by {facet}' (disponíveis: {available})",
-  "--by requires --name \"<creator>\"": "--by requer --name \"<criador>\""
+  "--by requires --name \"<creator>\"": "--by requer --name \"<criador>\"",
+  "Tick at least one title first.": "Marque pelo menos um título antes."
 }

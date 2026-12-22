@@ -263,3 +263,17 @@ class DiscoveryTests(unittest.TestCase):
              patch.object(discovery, "_lookup", side_effect=[([work], True), None]):
             discovery._browse_works(get_provider("anime"), CATALOGS[0], [topics.Topic("tag", "1", "Mahjong")], None, None)
         self.assertEqual(script.rows[1][1][0], ("Saki", True))
+
+
+class CreatorTests(unittest.TestCase):
+    def test_confirming_without_a_tick_stays_in_the_list_and_says_so(self):
+        isolate_store(self)
+        facet = CreatorFacet("studio", "Studio", search_entities=lambda name: [Entity("1", "Madhouse")],
+                             list_works=lambda entity, page: ([Work("Paprika")], False))
+        with patch.object(creator, "_run_cancellable", side_effect=run_inline), \
+             patch.object(creator, "_name_input", return_value=None) as name_input, \
+             patch.object(creator, "_works_select_prompt", side_effect=[("confirm", set()), None]) as picker:
+            creator.creator_search_flow(get_provider("anime"), None, facet, None, initial_name="Madhouse")
+        self.assertEqual(picker.call_count, 2)
+        self.assertIn("Tick at least one title", picker.call_args.kwargs["note"])
+        name_input.assert_called_once()
