@@ -14,7 +14,8 @@ Package versions come from Git tags through setuptools-scm. Do not edit
    implementation it describes.
 3. Create an annotated `vX.Y.Z` tag on the release commit. If building locally,
    `python -m build` (`pip install build`) should produce an sdist and wheel
-   with exactly that version.
+   with exactly that version. The workflow stops when the wheel's version is not
+   the tag's, so write a pre-release as `v1.0.0rc1`, not `v1.0.0-rc1`.
 4. Push the branch and tag. `.github/workflows/release.yml` runs tests and builds
    distributions, publishes the tagged version to PyPI through Trusted
    Publishing, and builds the three standalone GitHub Release assets.

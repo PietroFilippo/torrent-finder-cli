@@ -61,11 +61,13 @@ for _name in (*credentials._FILE_KEYS, "TORRENT_FINDER_THEME", "TORRENT_SKIP_WAR
 
 # A stub that misses its engine must not send the search to the real source.
 _send = requests.adapters.HTTPAdapter.send
+_refused: list[str] = []
 
 
 def _send_locally(self, request, *args, **kwargs):
     host = urlsplit(request.url).hostname
     if host not in ("127.0.0.1", "localhost", "::1"):
+        _refused.append(host)
         raise requests.ConnectionError(f"tests stay off the network: {host}", request=request)
     return _send(self, request, *args, **kwargs)
 
@@ -74,6 +76,7 @@ requests.adapters.HTTPAdapter.send = _send_locally
 # A startup test that leaves the update check on starts a thread that outlives
 # it: this one ends without fetching the user's checkout or loading the store,
 # which by then is the next test's.
+INSTALL_KIND = updates.install_kind  # the real one, for the test of it
 updates.install_kind = lambda: "unknown"
 
 # Books searches look up the requested work's author on Open Library, and Manga
@@ -153,6 +156,13 @@ def restore_baseline() -> None:
     security._exposure["state"] = None  # no network check ran yet, whatever an earlier test's one found
 
 
+def _stayed_offline() -> None:
+    hosts = sorted(set(_refused))
+    _refused.clear()
+    if hosts:
+        raise AssertionError(f"the test asked the network for {', '.join(hosts)}: a stub missed")
+
+
 def _screens_closed() -> None:
     left_open = display.depth()
     display._views.clear()
@@ -165,6 +175,7 @@ _run = unittest.TestCase.run
 
 def _run_from_baseline(self, result=None):
     restore_baseline()
+    self.addCleanup(_stayed_offline)
     self.addCleanup(_screens_closed)  # runs after the test's own cleanups, reported like them
     # The real Windows Terminal folder and the Store Python's cmd calls stay out of reach.
     with patch.object(terminal_profile, "supported", lambda environ=None: False), \

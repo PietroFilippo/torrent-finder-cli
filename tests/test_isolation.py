@@ -16,6 +16,7 @@ class OfflineTests(unittest.TestCase):
     def test_a_request_to_a_real_source_fails_as_it_does_offline(self):
         with self.assertRaisesRegex(requests.ConnectionError, "stay off the network: apibay.org"):
             requests.get("https://apibay.org/q.php", timeout=1)
+        isolation._refused.clear()  # asked on purpose
 
     def test_the_update_check_neither_fetches_the_checkout_nor_loads_the_store(self):
         with patch.object(updates.subprocess, "run") as git, patch.object(updates, "load_setting") as setting:

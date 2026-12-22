@@ -79,11 +79,11 @@ class MangaAdviceTests(unittest.TestCase):
         self.assertFalse(any("Madokami" in notice for notice in results.notices))
 
     def test_madokami_turned_off_says_where_to_turn_it_on(self):
-        provider = MangaProvider()
-        next(e for e in provider.engines if e.name == "Madokami").set_mode("off")
         with ExitStack() as stack:
-            for name in (*PUBLIC, "_search_madokami"):
-                stack.enter_context(patch.object(provider, name, return_value=[]))
+            for name in (*PUBLIC, "_search_madokami"):  # before the provider's engines keep them
+                stack.enter_context(patch.object(MangaProvider, name, return_value=[]))
+            provider = MangaProvider()
+            next(e for e in provider.engines if e.name == "Madokami").set_mode("off")
             stack.enter_context(patch("torrent_finder.providers.manga_provider.madokami_config",
                                       return_value=LOGIN))
             results = SearchSession([provider], ["naki no ryuu"]).run()
