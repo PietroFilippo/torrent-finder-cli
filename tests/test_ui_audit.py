@@ -438,3 +438,32 @@ class ResultsTableTests(unittest.TestCase):
         last = screen.file.getvalue().split("\x1b[H")[-1]
         self.assertIn("Largest size", last)
         self.assertNotIn("Bookmarked", last)
+
+
+class SearchPromptTests(unittest.TestCase):
+    def prompts_after(self, answers, outcome):
+        """What each search prompt starts with (the line, the queued titles) when a search ends in *outcome*."""
+        isolate_store(self)
+        opened = []
+
+        def prompt(*_args, initial="", initial_committed=None, **_kwargs):
+            opened.append((initial, initial_committed))
+            if len(opened) > len(answers):
+                raise KeyboardInterrupt
+            return answers[len(opened) - 1]
+        with patch("sys.argv", ["torrent", "-y", "-t", "books"]), patch.object(main, "advise_limited_terminal"), \
+             patch.object(main, "check_for_update", return_value=None), patch.object(main, "remove_moved_launchers"), \
+             patch.object(main, "consume_update_report", return_value=None), patch.object(main, "console"), \
+             patch.object(main, "clear_screen"), patch.object(main, "_goodbye"), \
+             patch.object(main, "provider_select_prompt", return_value=None), \
+             patch.object(main, "get_query_with_shortcut", side_effect=prompt), \
+             patch.object(main, "_search_and_browse", return_value=outcome):
+            main._main_loop()
+        return opened
+
+    def test_a_cancelled_search_puts_its_titles_back_in_the_field(self):
+        cancelled = ("back", "[warning] Search cancelled[/warning]")
+        self.assertEqual(self.prompts_after([["Dune"]], cancelled)[1], ("Dune", []))
+        self.assertEqual(self.prompts_after([["Dune", "Emma"]], cancelled)[1], ("Emma", ["Dune"]))
+        # Esc from the results: the search is in RECENT, and the field is empty for the next one.
+        self.assertEqual(self.prompts_after([["Dune"]], ("back", None))[1], ("", []))
