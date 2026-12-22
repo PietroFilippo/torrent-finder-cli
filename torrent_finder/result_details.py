@@ -1,6 +1,7 @@
 """Listing metadata and explicitly labelled filename hints, without network I/O."""
 
 # i18n: converted
+from datetime import datetime, timezone
 import re
 from torrent_finder.i18n import N_, t
 from torrent_finder.language_tags import has_brazilian_audio, has_brazilian_subtitles
@@ -21,8 +22,11 @@ def detail_lines(row):
                        ("knaben_tracker", N_("Originating tracker: {value}")),
                        ("apibay_cached_at", N_("Cached APIBay metadata (last-known-good): {value}")),
                        ("page_url", N_("Listing: {value}")), ("fetched_at", N_("Metadata fetched: {value}"))):
-        if row.get(key):
-            lines.append(t(label, value=row[key]))
+        value = row.get(key)
+        if key == "apibay_cached_at" and isinstance(value, (int, float)) and value:
+            value = datetime.fromtimestamp(value, timezone.utc).isoformat()
+        if value:
+            lines.append(t(label, value=value))
     hints = []
     if not row.get("resolution"):
         hints.extend(dict.fromkeys(re.findall(r"\b(?:480p|720p|1080[pi]|2160p|4k)\b", name, re.I)))

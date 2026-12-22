@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
 from torrent_finder import apibay_cache
+from torrent_finder.result_details import detail_lines
 from torrent_finder.search_result import SearchResult
 from torrent_finder.ui.table import _source_label, _table_caption, _table_layout
 
@@ -54,6 +55,23 @@ class APIBayCacheTests(unittest.TestCase):
         )
         self.assertIn("cached last-known-good", caption.plain)
         self.assertEqual(apibay_cache.load("books", "fantastic mr. fox"), [])
+
+    def test_cached_rows_keep_their_dates_in_a_readable_form(self):
+        apibay_cache.store("movies", "dune", [SearchResult(name="Dune", info_hash="a" * 40, source="Apibay",
+                                                           uploaded_at=1_600_000_000)], now=1_700_000_000.0)
+        apibay_cache._reset_for_tests()  # read back from disk
+        row = apibay_cache.load("movies", "dune")[0]
+        self.assertEqual(row.uploaded_at, 1_600_000_000)
+        self.assertEqual(row["fetched_at"], "2023-11-14T22:13:20+00:00")
+        details = "\n".join(detail_lines(row))
+        self.assertIn("(last-known-good): 2023-11-14T22:13:20+00:00", details)
+        self.assertNotIn("1700000000", details)
+
+    def test_a_damaged_cache_file_never_loses_a_live_answer(self):
+        Path(apibay_cache.CACHE_PATH).write_bytes(b'{"version": 1, "entries": {"\xff\xfe')
+        self.assertEqual(apibay_cache.load("movies", "dune"), [])
+        apibay_cache.store("movies", "dune", [SearchResult(name="Dune", info_hash="a" * 40)])
+        self.assertEqual(len(apibay_cache.load("movies", "dune")), 1)
 
     def test_cache_evicts_the_oldest_successful_query(self):
         with patch.object(apibay_cache, "_MAX_ENTRIES", 2):
