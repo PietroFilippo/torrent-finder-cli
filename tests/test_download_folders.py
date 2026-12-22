@@ -118,6 +118,16 @@ class UnpackTests(FolderTestCase):
                 self.assertTrue(os.path.exists(archive))
                 os.remove(archive)
 
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
+    def test_other_users_can_open_the_folder_of_pages(self):
+        path = self.make_zip("c.cbz", ["001.png"])
+        previous = os.umask(0o022)
+        try:
+            folder, _why = unpack.unpack(path)
+        finally:
+            os.umask(previous)
+        self.assertEqual(os.stat(folder).st_mode & 0o777, 0o755)
+
     def test_a_failure_keeps_the_archive_and_leaves_no_scratch(self):
         archive = self.make_zip("v02.cbz", ["001.jpg"])
         with patch.object(unpack._ZipReader, "extract", side_effect=OSError("disk full")):

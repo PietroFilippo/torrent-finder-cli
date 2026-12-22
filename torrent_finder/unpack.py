@@ -17,10 +17,10 @@ deleted only after its pages are in place, so a failure keeps it untouched.
 import ntpath
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
-import tempfile
 import zipfile
 from dataclasses import dataclass, field
 from urllib.parse import parse_qs, urlparse
@@ -98,7 +98,9 @@ def unpack(path: str, *, expect_pages: bool = False) -> "tuple[str | None, str]"
         if _colliding_names(reader.names):
             return None, N_("member paths collide after Windows filename normalization")
         parent = os.path.dirname(os.path.abspath(path))
-        scratch = tempfile.mkdtemp(prefix=".unpacking-", dir=parent)
+        # Not mkdtemp: its folder is private to the user, and becomes the folder of pages.
+        scratch = os.path.join(parent, ".unpacking-" + secrets.token_hex(4))
+        os.mkdir(scratch)
         try:
             reader.extract(scratch)
             root = _content_root(scratch)

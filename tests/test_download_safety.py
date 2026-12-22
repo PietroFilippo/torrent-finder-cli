@@ -55,6 +55,16 @@ class SafeFilenameTests(FolderCase):
             save_response(response([]), self.folder, "book.epub")
         self.assertEqual(os.listdir(self.folder), [])
 
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
+    def test_other_users_can_read_a_download_as_the_umask_allows(self):
+        """A media server under its own account reads the download folder."""
+        previous = os.umask(0o022)
+        try:
+            path = save_response(response(), self.folder, "v01.cbz")
+        finally:
+            os.umask(previous)
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o644)
+
     def test_the_shared_writer_never_leaves_the_folder(self):
         path = save_response(response(), self.folder, "..\\..\\escaped.cbz")
         self.assertEqual(os.path.dirname(path), self.folder)
