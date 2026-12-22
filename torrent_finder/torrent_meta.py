@@ -35,13 +35,12 @@ def has_aria2() -> bool:
 
 
 def _terminate(proc: subprocess.Popen) -> None:
-    """Best-effort stop of an aria2c child: terminate, then kill if it lingers."""
+    """Best-effort stop of an aria2c child and whatever it started: a launcher
+    (pip's aria2c.exe, a package manager's shim) runs the real aria2c as its
+    own child, which would go on looking for peers for good."""
+    from torrent_finder.downloader import _kill_process_tree
     try:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
+        _kill_process_tree(proc)
     except Exception:
         pass
 
@@ -73,7 +72,8 @@ def fetch_file_list(magnet: str, timeout: int = 120, cancel_event=None) -> Torre
     if not info_hash:
         return None
 
-    with tempfile.TemporaryDirectory(prefix="tmeta_") as td:
+    # A killed aria2c may hold its folder a moment longer on Windows.
+    with tempfile.TemporaryDirectory(prefix="tmeta_", ignore_cleanup_errors=True) as td:
         try:
             proc = subprocess.Popen(
                 [
@@ -90,6 +90,7 @@ def fetch_file_list(magnet: str, timeout: int = 120, cancel_event=None) -> Torre
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 stdin=subprocess.DEVNULL,
+                start_new_session=os.name != "nt",  # its own process group, for _terminate
             )
         except OSError:
             return None
