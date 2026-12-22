@@ -1014,6 +1014,14 @@ def _follow(items: list[SelectItem], value, cursor: int) -> int:
     return _valid_cursor(items, cursor)
 
 
+def _after_action(items: list[SelectItem], value, cursor: int) -> int:
+    """The cursor after an action that stays in the menu: on the row that ran it, also when the
+    action rebuilt the list with more or fewer rows above it; else where it was."""
+    if value is None or (0 <= cursor < len(items) and items[cursor].value == value):
+        return cursor
+    return next((index for index, item in enumerate(items) if item.value == value), cursor)
+
+
 def _valid_cursor(items: list[SelectItem], cursor: int) -> int:
     """Keep the cursor on an existing enabled row, e.g. after an action rebuilt *items*."""
     direction = 1
@@ -1301,8 +1309,9 @@ def arrow_select(
                 if multi:
                     if items[cursor].is_action:
                         # Check if callback wants us to stay
+                        value = items[cursor].value
                         if on_action and aside(on_action, cursor, items):
-                            pass  # Stay in the menu
+                            cursor = _after_action(items, value, cursor)  # Stay in the menu
                         else:
                             return cursor
                     else:
@@ -1313,10 +1322,11 @@ def arrow_select(
                                 layout_cache.invalidate()
                 else:
                     if items[cursor].enabled:
+                        value = items[cursor].value
                         if items[cursor].passive:
                             pass  # Passive row: Enter is a no-op (scroll-view read-only)
                         elif items[cursor].is_action and on_action and aside(on_action, cursor, items):
-                            pass  # Stay in the menu
+                            cursor = _after_action(items, value, cursor)  # Stay in the menu
                         else:
                             return cursor
             elif key == readchar.key.ESC:
