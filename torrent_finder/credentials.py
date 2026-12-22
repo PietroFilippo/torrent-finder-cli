@@ -59,6 +59,7 @@ def _read_credentials(path: Path) -> dict:
 
 
 def _write_file(data: dict) -> None:
+    from torrent_finder import store
     _CRED_FILE.parent.mkdir(parents=True, exist_ok=True)
     # Unique temp files prevent two app instances from sharing a partial write.
     fd, name = tempfile.mkstemp(prefix="credentials-", suffix=".tmp", dir=_CRED_FILE.parent)
@@ -67,7 +68,7 @@ def _write_file(data: dict) -> None:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             json.dump(data, stream, indent=2)
         _restrict_permissions(temp)
-        os.replace(temp, _CRED_FILE)
+        store._replace(str(temp), str(_CRED_FILE))
     finally:
         temp.unlink(missing_ok=True)
 

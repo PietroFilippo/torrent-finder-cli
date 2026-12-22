@@ -161,6 +161,18 @@ class CredentialFileTests(unittest.TestCase):
         self.assertEqual(credentials.jimaku_api_key(), "fixture")
         self.assertIn("preserved", credentials.storage_problem())
 
+    def test_saving_waits_out_a_program_that_briefly_holds_the_file(self):
+        replace, held = os.replace, [PermissionError(13, "in use")]
+
+        def busy_once(source, target):
+            if held:
+                raise held.pop()
+            replace(source, target)
+
+        with patch("os.replace", side_effect=busy_once):
+            credentials.save_credentials({"JIMAKU_API_KEY": "fixture"})
+        self.assertEqual(credentials.jimaku_api_key(), "fixture")
+
 
 if __name__ == "__main__":
     unittest.main()
