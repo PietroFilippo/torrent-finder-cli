@@ -177,6 +177,8 @@ torrent --version
   `iris`, `lagoon`, `ember`, `mono`, `paper`.
 - `--lang`: `auto`, `en` or `pt-BR`.
 - `--profile` and `--providers` affect only that session.
+- The app needs an interactive terminal: with its output piped or redirected it
+  stops with exit code 2.
 - `-f WORD` keeps results containing a word and `-x WORD` drops them (both
   repeatable; several `-f` words keep a result with any of them).
 - From a source clone without installing, run `pip install -r requirements.txt`
