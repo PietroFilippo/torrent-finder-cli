@@ -120,7 +120,8 @@ open the download menu.
   downloads keep going while you search; the status line counts them and a
   Downloads screen follows, stops or resumes each one, or stops them all.
 - **Pick files** inside a torrent, such as single episodes or manga volumes.
-- **Direct downloads** from Libgen, Madokami and F-Droid, never overwriting a file.
+- **Direct downloads** from Libgen, Project Gutenberg, the Internet Archive,
+  Madokami and F-Droid, never overwriting a file.
 - **Stream to VLC** with next and previous episode keys, and subtitles found
   inside the torrent, from a file, or downloaded through OpenSubtitles,
   Addic7ed and Jimaku.

@@ -138,7 +138,6 @@
   "↑/↓ navigate  •  Enter select  •  F filters  •  H history  •  S stats  •  T tips  •  Tab actions  •  D downloads  •  Esc quit": "↑/↓ navegar  •  Enter selecionar  •  F filtros  •  H histórico  •  S estatísticas  •  T dicas  •  Tab ações  •  D downloads  •  Esc sair",
   "↑/↓ move • Enter select • Tab actions • Esc quit\nF filters • H history • S stats • D downloads": "↑/↓ mover • Enter selecionar • Tab ações • Esc sair\nF filtros • H histórico • S estatísticas • D downloads",
   "Couldn't find a version to download (F-Droid unreachable or no suggested version). Open the package page instead: {url}": "Nenhuma versão para baixar (F-Droid fora do ar ou sem versão sugerida). Abra a página do pacote: {url}",
-  "Couldn't resolve the download link (mirrors unreachable or page layout changed). Grab it manually: {url}": "Não foi possível obter o link de download (espelhos fora do ar ou página mudou). Baixe manualmente: {url}",
   "Download again": "Baixar de novo",
   "Download failed.": "O download falhou.",
   "Download failed. Get it from the package page: {url}": "O download falhou. Baixe pela página do pacote: {url}",

@@ -148,7 +148,7 @@ not independent catalogs.
 | Anime | `anime` | Nyaa, Knaben / – / APIBay, SolidTorrents | none |
 | Manga › General | `manga` | Nyaa (EN), APIBay Comics, Knaben, Madokami (with a saved login) / – / Nyaa (Raw), Nyaa (Non-English) | none (Madokami optional) |
 | Manga › Madokami | `madokami` | Madokami | required |
-| Books | `books` | Libgen, APIBay E-books and Audio books, Knaben / – / SolidTorrents | none |
+| Books | `books` | Libgen, Project Gutenberg, Internet Archive, APIBay E-books and Audio books, Knaben / – / SolidTorrents | none |
 | RuTracker | `rutracker` | Jackett/Prowlarr when its feed is saved, otherwise RuTracker | a Jackett/Prowlarr feed (a RuTracker login alone only gets a browser link) |
 
 `movies`, `games` and `book` work for `-t` too, and `-t all` is
@@ -215,9 +215,14 @@ General Manga's Madokami without a login.
   directly.
 - **Madokami** searches the private [manga.madokami.al](https://manga.madokami.al)
   library ([direct downloads](#direct-downloads), no torrent client).
-- **Books** searches Libgen (anonymous [direct downloads](#direct-downloads))
-  and The Pirate Bay's E-books and Audio books; SolidTorrents' Books category
-  is opt-in. Libgen is asked for its Books and Fiction topics only, 25 rows a
+- **Books** searches Libgen, Project Gutenberg and the Internet Archive
+  ([direct downloads](#direct-downloads), no login) and The Pirate Bay's
+  E-books and Audio books; SolidTorrents' Books category is opt-in. Project
+  Gutenberg has about 78,000 proofread public-domain books, as EPUB: its
+  catalog (6 MB) is downloaded once a week and searched on your computer. The
+  Internet Archive is limited to old books scanned from libraries that anyone
+  may download, as a PDF of the pages or an EPUB of the text read by machine.
+  Neither has current commercial books. Libgen is asked for its Books and Fiction topics only, 25 rows a
   page, newest first. Libgen rows show format and language (`[epub, English]`), and presets
   cover EPUB, PDF, Kindle (MOBI/AZW3), Audiobook and English.
 
@@ -301,10 +306,11 @@ seeders.
   with release tags (`Finding Nemo 1080p`, `… pt-br`) also searches the bare
   title and lists tagged releases first.
 - **Books** rank the exact title, with or without its author, above titles that
-  merely contain it; Libgen's direct downloads lead among equally good matches.
+  merely contain it. Among equally good matches Project Gutenberg comes first,
+  then Libgen, torrents, and the Internet Archive's scans.
   When the author is known (from search by creator, alternate titles, words in
   the query, or a quick Open Library lookup that counts only a clearly dominant
-  work), that author's listings come first and Libgen entries by a clearly
+  work), that author's listings come first and library entries by a clearly
   different author drop below.
 - **Desktop** ranks the program above longer products containing its name
   (Photoshop before Photoshop Lightroom or Elements). A platform typed after the
@@ -687,7 +693,7 @@ selection).
   acknowledge it.
 - **Downloads run: in background** (saved, **on** by default) lets
   downloads keep going while you search: aria2c torrents, single and batch,
-  and direct downloads from Madokami, Libgen and F-Droid. Two torrents and two
+  and direct downloads (book libraries, Madokami, F-Droid). Two torrents and two
   direct downloads run at a time, the rest wait in the queue, and the screen
   confirms with Continue, Back (to the download options,
   or to the results for a direct download) or Open Downloads. The status line
@@ -715,7 +721,7 @@ Open folder, Remove from the list, Show log. A stopped torrent keeps its
 partial files. Resume continues them in the download's own folder, even if
 the download folder setting changed since; downloading the same torrent to
 that folder later continues from them too. A stopped direct download
-(Madokami, Libgen, F-Droid) removes its unfinished file: **Download again**
+(book libraries, Madokami, F-Droid) removes its unfinished file: **Download again**
 starts it over, and the quit prompt says so.
 
 Quitting while downloads run asks first: **Keep Torrent Finder open** (the
@@ -735,7 +741,7 @@ creator search) and press **Enter**:
   Items whose magnet couldn't be fetched are listed under **Grab manually**
   with their page.
 
-Online-Fix, Madokami, Libgen and F-Droid entries have no magnet and are skipped
+Direct downloads (book libraries, Madokami, F-Droid) and Online-Fix entries have no magnet and are skipped
 by aria2c and copying.
 
 For **Open all in your client**, a partial handoff adds **Retry the N that
@@ -778,7 +784,7 @@ tells a soft-subbed MKV from a raw release.
 
 ### Direct downloads
 
-Libgen, Madokami and F-Droid files download straight to your download folder:
+Libgen, Project Gutenberg, Internet Archive, Madokami and F-Droid files download straight to your download folder:
 in **Downloads** when downloads run in the background, or here with a progress
 bar; **Esc** leaves the wait before one starts. An Online-Fix `.torrent` is
 saved there too, then opened in your torrent client. A file arrives under its final name only when complete, never
@@ -789,6 +795,8 @@ server-provided names are made safe.
   answers empty, and resolves the download link when you pick a result. A web
   page where a file was expected (an expired link, an Online-Fix hotlink page)
   is never saved as the file: the download fails and says why.
+- **Project Gutenberg** and **Internet Archive** files are saved under the
+  book's title and author.
 - **Madokami**: picking a folder opens it; step into release folders, see file
   sizes and tick the volumes you want; **Esc** goes up a level. Two or more
   files from one series are saved together in a folder named after it

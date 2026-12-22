@@ -1,13 +1,13 @@
-"""Book provider — Libgen direct downloads plus public torrent trackers.
+"""Book provider — direct downloads plus public torrent trackers.
 
-Libgen (anonymous, no login — see ``libgen.py``) is the primary engine;
-Apibay covers the TPB E-books and Audio books categories for torrent
-releases; SolidTorrents' eBook category is available opt-in. Every default
-engine works without credentials.
+Libgen (``libgen.py``), Project Gutenberg and the Internet Archive's library
+scans (``open_books.py``) send the file itself; Apibay covers the TPB E-books
+and Audio books categories for torrent releases; SolidTorrents' eBook category
+is available opt-in. Every default engine works without credentials.
 """
 
 # i18n: converted
-from torrent_finder import libgen
+from torrent_finder import libgen, open_books
 from torrent_finder.filters import FilterConfig, FilterPreset
 from torrent_finder.i18n import N_
 from torrent_finder.providers.base import BaseProvider, SearchEngine
@@ -21,7 +21,8 @@ class BookProvider(BaseProvider):
     slug = "books"
     cli_aliases = ("book",)
     icon = "📖"
-    search_note = N_("Books — Libgen (direct download, no login) + public torrent trackers.")
+    search_note = N_("Books — Libgen, Project Gutenberg and Internet Archive (direct download, no login) + public "
+                     "torrent trackers.")
     categories = [601, 102]  # TPB E-books + Audio books
     # Apibay's cat=0 search falsely returns the no-results sentinel for many
     # book titles ("Metamorphosis") that the category-scoped search finds —
@@ -65,9 +66,15 @@ class BookProvider(BaseProvider):
     ]
 
     def _init_engines(self) -> list[SearchEngine]:
-        """Libgen, APIBay and category-scoped Knaben on, Solid manually off."""
+        """Libgen, the open libraries, APIBay and category-scoped Knaben on, Solid manually off."""
         return [
             SearchEngine("Libgen", "📖", self._search_libgen, enabled=True),  # i18n: ignore — service/engine identity, including external category values
+            SearchEngine(open_books.GUTENBERG, "📜", self._search_gutenberg, enabled=True,
+                         description=N_("About 78,000 proofread public-domain books, as EPUB. Its catalog (6 MB) is "
+                                        "downloaded once a week and searched on this computer.")),
+            SearchEngine(open_books.ARCHIVE, "🏺", self._search_archive, enabled=True,
+                         description=N_("Old books scanned from libraries, as PDF or machine-read EPUB. Lending copies "
+                                        "and community uploads are left out.")),
             SearchEngine("Apibay", "🏴‍☠️", self._search_apibay, enabled=True),  # i18n: ignore — service/engine identity, including external category values
             SearchEngine(
                 "Knaben", "🧭", self._search_knaben,  # i18n: ignore — service/engine identity, including external category values
@@ -82,7 +89,7 @@ class BookProvider(BaseProvider):
     looks_up_authors = True
 
     def title_relevance(self, row, query: str, authors: tuple = ()) -> int:
-        return book_title_score(row.name, query, authors, row.get("lg_author"))
+        return book_title_score(row.name, query, authors, row.get("lg_author", row.get("book_author")))
 
     def lookup_authors(self, query: str) -> tuple:
         # "Pride and Prejudice epub": Open Library knows the title, not the format.
@@ -92,13 +99,18 @@ class BookProvider(BaseProvider):
     def _search_libgen(self, query: str) -> list[SearchResult]:
         return libgen.search(query)
 
-    def _sort_results(self, results: list[SearchResult]) -> list[SearchResult]:
-        """Libgen rows first (site relevance order), then torrents by seeders.
+    def _search_gutenberg(self, query: str) -> list[SearchResult]:
+        return open_books.search_gutenberg(query)
 
-        The default seeders-descending sort would bury every Libgen row
+    def _search_archive(self, query: str) -> list[SearchResult]:
+        return open_books.search_archive(query)
+
+    def _sort_results(self, results: list[SearchResult]) -> list[SearchResult]:
+        """Clean ebook files first (Gutenberg, then Libgen, each in its own
+        order), then torrents by seeders, then the Archive's page scans.
+
+        The default seeders-descending sort would bury every direct download
         (seeders=0, no swarm) under even single-seeder torrent junk.
         """
-        direct = [r for r in results if r.source == "Libgen"]
-        torrents = [r for r in results if r.source != "Libgen"]
-        torrents.sort(key=lambda x: x.seeders, reverse=True)
-        return direct + torrents
+        place = {open_books.GUTENBERG: 0, "Libgen": 1, open_books.ARCHIVE: 3}
+        return sorted(results, key=lambda r: (place.get(r.source, 2), 0 if r.source in place else -r.seeders))

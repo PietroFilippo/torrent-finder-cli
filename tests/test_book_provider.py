@@ -136,7 +136,7 @@ class BookProviderTests(unittest.TestCase):
         provider = BookProvider()
         # Jackett/Prowlarr is On too, but runs only once a feed is saved.
         enabled = {e.name for e in provider.engines if e.enabled and (e.available is None or e.available())}
-        self.assertEqual(enabled, {"Libgen", "Apibay", "Knaben"})
+        self.assertEqual(enabled, {"Libgen", "Project Gutenberg", "Internet Archive", "Apibay", "Knaben"})
         emergency = {e.name for e in provider.engines if e.emergency_fallback}
         self.assertEqual(emergency, {"Knaben"})
 
@@ -180,21 +180,23 @@ class BookProviderTests(unittest.TestCase):
         self.assertNotIn("cat", params[0])
         self.assertEqual(params[1]["cat"], ["601,102"])
 
-    def test_libgen_rows_sort_above_torrents(self):
+    def test_ebook_files_sort_above_torrents_and_page_scans_below(self):
         # Default seeders-descending sort would bury Libgen (seeders=0) under
-        # every torrent row; Books keeps Libgen first in site relevance order.
+        # every torrent row; Books keeps it first in site relevance order.
         libgen_a = SearchResult(name="A [epub]", source="Libgen")
         libgen_b = SearchResult(name="B [pdf]", source="Libgen")
+        gutenberg = SearchResult(name="G [epub]", source="Project Gutenberg")
+        scan = SearchResult(name="S [pdf]", source="Internet Archive")
         torrent_low = SearchResult(name="T low", source="Apibay", seeders=1)
         torrent_high = SearchResult(name="T high", source="Apibay", seeders=50)
 
         ordered = BookProvider()._sort_results(
-            [torrent_low, libgen_a, torrent_high, libgen_b]
+            [scan, torrent_low, libgen_a, torrent_high, gutenberg, libgen_b]
         )
 
         self.assertEqual(
             [r.name for r in ordered],
-            ["A [epub]", "B [pdf]", "T high", "T low"],
+            ["G [epub]", "A [epub]", "B [pdf]", "T high", "T low", "S [pdf]"],
         )
 
 

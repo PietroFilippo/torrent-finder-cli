@@ -1,0 +1,12 @@
+{
+  "Resolving the download link from {site}…": "Obtendo o link de download: {site}…",
+  "[bold]{name}[/bold]\n\n[warning]Couldn't resolve the download link[/warning] (site unreachable or its pages changed).\n[muted]Open the page and grab it manually:[/muted]\n{page_url}": "[bold]{name}[/bold]\n\n[warning]Não foi possível obter o link de download[/warning] (site fora do ar ou páginas alteradas).\n[muted]Abra a página e baixe manualmente:[/muted]\n{page_url}",
+  "[info]Downloading from {site} — press Esc to stop.[/info]": "[info]Baixando ({site}) — pressione Esc para parar.[/info]",
+  "Couldn't resolve the download link (site unreachable or its pages changed). Grab it manually: {url}": "Não foi possível obter o link de download (site fora do ar ou páginas alteradas). Baixe manualmente: {url}",
+  "Still getting Project Gutenberg's catalog (6 MB, once a week). Press r in a moment to search it.": "O catálogo do Project Gutenberg ainda está sendo baixado (6 MB, uma vez por semana). Pressione r daqui a pouco para buscar nele.",
+  "Couldn't download Project Gutenberg's catalog. Press r to try again.": "Não foi possível baixar o catálogo do Project Gutenberg. Pressione r para tentar de novo.",
+  "The Internet Archive's response did not contain a book list.": "A resposta do Internet Archive não continha uma lista de livros.",
+  "Books — Libgen, Project Gutenberg and Internet Archive (direct download, no login) + public torrent trackers.": "Livros — Libgen, Project Gutenberg e Internet Archive (download direto, sem login) + trackers públicos de torrents.",
+  "About 78,000 proofread public-domain books, as EPUB. Its catalog (6 MB) is downloaded once a week and searched on this computer.": "Cerca de 78 mil livros revisados em domínio público, em EPUB. O catálogo (6 MB) é baixado uma vez por semana e a busca é feita neste computador.",
+  "Old books scanned from libraries, as PDF or machine-read EPUB. Lending copies and community uploads are left out.": "Livros antigos digitalizados de bibliotecas, em PDF ou EPUB com texto reconhecido por máquina. Exemplares de empréstimo e envios da comunidade ficam de fora."
+}
