@@ -82,6 +82,13 @@ class SpellingHelperTests(unittest.TestCase):
             with self.subTest(typed=typed):
                 self.assertEqual(plain_spelling(typed), plain)
 
+    def test_letters_of_other_scripts_keep_their_marks(self):
+        for typed in ("機動戦士ガンダム", "오징어 게임", "Чёрный ящик", "ポケモン"):
+            with self.subTest(typed=typed):
+                self.assertIsNone(plain_spelling(typed))
+        self.assertEqual(search_spelling("오징어 게임 (2021)"), "오징어 게임")
+        self.assertEqual(search_spelling("ガンダム (1979)"), "ガンダム")
+
     def test_the_search_spelling_does_both(self):
         self.assertEqual(search_spelling("Mahjong Hishōden (1991)"), "Mahjong Hishouden")
         self.assertIsNone(search_spelling("Mahjong Hishouden"))
