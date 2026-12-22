@@ -1,7 +1,9 @@
 """Bugs found by the December 2026 audit of the screens and the command line."""
 
 import io
+import os
 import re
+import tempfile
 import threading
 import unittest
 from unittest.mock import patch
@@ -537,3 +539,18 @@ class PromptTests(unittest.TestCase):
              patch.object(prompts.readchar, "readkey", side_effect=key):
             self.assertFalse(prompts.confirm_prompt("Quit?"))
         self.assertEqual(drawn, [100, 50])
+
+    def test_a_subtitle_path_takes_the_home_folder_and_refuses_a_folder(self):
+        isolate_store(self)
+        with tempfile.TemporaryDirectory() as home:
+            subtitle = os.path.join(home, "episode.srt")
+            open(subtitle, "w").close()
+            for typed, mode in (("~/episode.srt", "external"), ("~", "auto")):
+                with self.subTest(typed=typed), patch.dict(os.environ, {"USERPROFILE": home, "HOME": home}), \
+                     patch.object(prompts, "arrow_select", Script(("Subtitle", "external"), ("External", "__type__"))), \
+                     patch.object(prompts, "get_query_with_shortcut", return_value=typed), \
+                     patch.object(prompts.console, "print"), patch.object(prompts, "wait_key"):
+                    chosen = prompts.subtitle_source_prompt()
+                self.assertEqual(chosen["mode"], mode)
+                if mode == "external":
+                    self.assertTrue(os.path.samefile(chosen["path"], subtitle))
