@@ -53,9 +53,9 @@
     "other": "Enter baixar {n} selecionados"
   },
   "Enter open": "Enter abrir",
-  "↑/↓ navigate • Space select • {enter} • i details • f refine/sort • b bookmark": "↑/↓ navegar • Space selecionar • {enter} • i detalhes • f filtrar/ordenar • b favoritar",
+  "↑/↓ navigate • Space select • {enter} • i details • f refine/sort • b bookmark": "↑/↓ navegar • Space selecionar • {enter} • i detalhes • f refinar/ordenar • b favoritar",
   "Enter download {count}": "Enter baixar {count}",
-  "↑/↓ move • Space pick • {enter} • i details • b save • f refine": "↑/↓ mover • Space marcar • {enter} • i detalhes • b salvar • f filtrar",
+  "↑/↓ move • Space pick • {enter} • i details • b save • f refine": "↑/↓ mover • Space marcar • {enter} • i detalhes • b salvar • f refinar",
   "a all • c clear": "a todos • c limpar",
   "←/→ page": "←/→ página",
   "previous / next page": "página anterior / seguinte",

@@ -58,7 +58,7 @@
     "other": "Abrir {n} torrents no seu cliente de uma vez?"
   },
   "Batch download": "Download em lote",
-  "[accent]Unpacking…[/accent]": "[accent]Extraindo…[/accent]",
+  "[accent]Unpacking…[/accent]": "[accent]Descompactando…[/accent]",
   "[info]Looking for online peers that can share the torrent's file list…[/info]": "[info]Buscando peers online que possam compartilhar a lista de arquivos do torrent…[/info]",
   "[dim]This may take a minute or time out. Listed seed counts can be stale; even a torrent showing seeders may have no reachable metadata peers right now.[/dim]": "[dim]Isso pode levar um minuto ou esgotar o tempo. A contagem de seeds pode estar desatualizada; mesmo um torrent com seeds pode não ter peers de metadados acessíveis agora.[/dim]",
   "[dim]Press Esc or Ctrl+C to cancel and go back.[/dim]\n": "[dim]Pressione Esc ou Ctrl+C para cancelar e voltar.[/dim]\n",
