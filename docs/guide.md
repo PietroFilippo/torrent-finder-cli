@@ -685,7 +685,7 @@ torrent** goes to What's Next.
 | Stream to VLC | Stream with webtorrent; Stream with peerflix (video providers) |
 | Download | Open in qBittorrent, or whichever client the app finds (recommended, and the only one that seeds); Send to qBittorrent WebUI (when configured); Download with aria2c, webtorrent or peerflix |
 | Other | Copy magnet link; Open torrent page (when available) |
-| Settings | Save to: folder; Quiet mode: ON/OFF; Downloads run: in this screen/in background; Unpack page archives |
+| Settings | Save to: folder; Quiet mode: ON/OFF; Downloads run: in this screen/in background; Unpack page archives; Delete streams when they end |
 
 The focused row's help explains each option's trade-offs (speed, seeding, file
 selection).
@@ -874,6 +874,11 @@ default player, without the subtitles the app attaches.
   one instance. Close it and press **v** to reopen it without losing progress.
 - Next or previous episode, or **Ctrl+C**, closes only that window; other VLC
   playback is never touched.
+- A stream saves its video in the `torrent-finder-streams` folder of your temp
+  folder. It stays there, so watching it again needs no new download, unless
+  **Delete streams when they end** is on (**Settings** in the download menu, or
+  **Download folder**). It never touches your downloads, or another torrent's
+  stream.
 - A stream that ends with an error says so and shows the last lines of a small
   log in your temp folder.
 - With files picked, the stream plays those in order and skips non-video picks

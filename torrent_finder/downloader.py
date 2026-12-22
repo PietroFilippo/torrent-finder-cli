@@ -1,6 +1,7 @@
 """Download methods: torrent client (magnet) and webtorrent direct download."""
 
 # i18n: converted
+import hashlib
 import os
 import platform
 import re
@@ -1226,6 +1227,41 @@ def _resolve_subs_for_session(
     return result
 
 
+# settings.delete_streams: remove what a stream saved once it ends. Off keeps it for watching again.
+DELETE_STREAMS_SETTING = "delete_streams"
+
+
+def streams_folder() -> str:
+    """Where streams save their video, one folder per torrent."""
+    return os.path.join(tempfile.gettempdir(), "torrent-finder-streams")
+
+
+def _stream_folder(magnet_link: str) -> str:
+    """This torrent's own folder for its stream, so deleting it touches nothing else; "" when it can't be made."""
+    name = _extract_infohash(magnet_link) or hashlib.sha1(magnet_link.encode("utf-8")).hexdigest()
+    folder = os.path.join(streams_folder(), name)
+    try:
+        os.makedirs(folder, exist_ok=True)
+    except OSError:
+        return ""  # the backend then uses its own temporary folder
+    return folder
+
+
+def _stream_files_done(folder: str) -> None:
+    """Delete a finished stream's folder when the user chose that."""
+    if not folder or not load_setting(DELETE_STREAMS_SETTING, False):
+        return
+    try:
+        for delay in (0, 0.2, 0.5, 1, 2):  # Windows frees a killed backend's files a moment later
+            time.sleep(delay)
+            shutil.rmtree(folder, ignore_errors=True)
+            if not os.path.exists(folder):
+                return
+    except KeyboardInterrupt:
+        pass
+    console.print(t("[warning] Couldn't delete all of the streamed files: {folder}[/warning]", folder=escape(folder)))
+
+
 def stream_with_webtorrent(session: "TorrentSession") -> str:
     """Stream selected files from *session* to VLC using webtorrent-cli.
 
@@ -1267,6 +1303,7 @@ def stream_with_webtorrent(session: "TorrentSession") -> str:
     # A torrent can also hold one file inside a folder of its own name.
     is_multi_file = len(file_list) > 1 or (bool(file_list) and file_list[0].name != torrent_name)
     quiet = is_quiet_mode()
+    folder = _stream_folder(magnet_link)
     log_path = _new_stream_log("webtorrent")
     failed_rc = 0
 
@@ -1307,7 +1344,11 @@ def stream_with_webtorrent(session: "TorrentSession") -> str:
                 filesize_bytes=_file_info.size_bytes if _file_info else 0,
             )
 
-            cmd = [*wt_cmd, "download", magnet_link, "--port", str(port)]
+            # Without --keep-seeding it exits once the file is complete unless a player is
+            # already connected: a film kept from an earlier stream would never start.
+            cmd = [*wt_cmd, "download", magnet_link, "--port", str(port), "--keep-seeding"]
+            if folder:
+                cmd.extend(["--out", folder])
             if idx is not None:
                 cmd.extend(["--select", str(idx - 1)])
 
@@ -1340,6 +1381,8 @@ def stream_with_webtorrent(session: "TorrentSession") -> str:
         _reset_terminal_title()
         console.print(t("[error] webtorrent-cli not found. Install with: npm install -g webtorrent-cli[/error]\n"))
         return "unavailable"
+    finally:
+        _stream_files_done(folder)
 
 
 def stream_with_peerflix(session: "TorrentSession") -> str:
@@ -1373,6 +1416,7 @@ def stream_with_peerflix(session: "TorrentSession") -> str:
 
     multi = len(targets) > 1
     quiet = is_quiet_mode()
+    folder = _stream_folder(magnet_link)
     log_path = _new_stream_log("peerflix")
     failed_rc = 0
 
@@ -1405,6 +1449,8 @@ def stream_with_peerflix(session: "TorrentSession") -> str:
 
             # Bind to this computer only: by default peerflix serves the stream to the whole network.
             cmd = [*pf_cmd, magnet_link, "--port", str(port), "--hostname", "127.0.0.1"]
+            if folder:
+                cmd.extend(["--path", folder])
             if idx is not None:
                 cmd.extend(["-i", str(idx - 1)])
 
@@ -1440,4 +1486,6 @@ def stream_with_peerflix(session: "TorrentSession") -> str:
         _reset_terminal_title()
         console.print(t("[error] peerflix not found. Install with: npm install -g peerflix[/error]\n"))
         return "unavailable"
+    finally:
+        _stream_files_done(folder)
 

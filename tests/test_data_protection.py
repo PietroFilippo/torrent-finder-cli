@@ -259,7 +259,7 @@ class ConcurrentWindowTests(unittest.TestCase):
         self.assertEqual(ProfileLibrary.load().current["name"], "Laptop")
 
     def test_import_applies_to_the_settings_saved_when_confirmed(self):
-        data = {"settings": {"hide_stream_output": True}}
+        data = {"settings": {"hide_stream_output": True, "delete_streams": True}}
         _, preview = settings_backup.prepare_import(data, "replace")
         self.assertTrue(preview)
         self.other_window_writes(lambda d: d.__setitem__("bookmarks", [{"marker": "kept"}]))
@@ -267,6 +267,7 @@ class ConcurrentWindowTests(unittest.TestCase):
         saved = json.loads(self.path.read_text(encoding="utf-8"))
         self.assertEqual(saved["bookmarks"], [{"marker": "kept"}])
         self.assertTrue(saved["settings"]["hide_stream_output"])
+        self.assertTrue(saved["settings"]["delete_streams"])
 
     def test_second_interpreter_bookmark_survives_this_windows_exit(self):
         stats.record_session_start()
