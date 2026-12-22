@@ -61,9 +61,10 @@ def leave_screen(clear: bool = False) -> None:
 def redrawn_on_resize(draw, size):
     """Call *draw* whenever *size()* changes, for a view that only waits for one key."""
     stop = threading.Event()
+    first = size()  # before the thread starts: a resize while it does still counts
 
     def watch() -> None:
-        seen = size()
+        seen = first
         while not stop.wait(0.05):
             if size() != seen:
                 seen = size()
