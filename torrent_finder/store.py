@@ -440,6 +440,17 @@ def _replace(source: str, target: str) -> None:
     os.replace(source, target)
 
 
+def json_text(data) -> str:
+    """*data* as readable JSON; escaped when half of an emoji (from a site's cut-off
+    title or an undecodable argument) could not be written as UTF-8."""
+    text = json.dumps(data, indent=2, ensure_ascii=False)
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return json.dumps(data, indent=2)
+    return text
+
+
 def atomic_json(path, data) -> None:
     """Replace one complete JSON document; failed writes leave its old bytes intact."""
     parent = os.path.dirname(os.path.abspath(path))
@@ -447,7 +458,7 @@ def atomic_json(path, data) -> None:
     fd, temporary = tempfile.mkstemp(prefix=".torrent-settings-", suffix=".tmp", dir=parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(data, stream, indent=2, ensure_ascii=False)
+            stream.write(json_text(data))
             stream.flush()
             os.fsync(stream.fileno())
         _replace(temporary, path)

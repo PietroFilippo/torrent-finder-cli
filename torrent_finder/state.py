@@ -211,7 +211,7 @@ _HISTORY_PROFILES = "history_profiles"
 
 def _profile_id(profile: dict) -> str:
     text = json.dumps(profile, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha1(text.encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
 def compact_history(data: dict) -> None:
