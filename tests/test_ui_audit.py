@@ -98,6 +98,21 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(self._start("-t", "anime", "--by", "director", "--name", "Hayao Miyazaki"), ("", None))
 
 
+class SelectorTests(unittest.TestCase):
+    def test_paging_shows_every_row(self):
+        theme.apply("citrinitas")  # the frame takes four rows off the list
+        items = [SelectItem(f"row {i:03}", i, description="Help that takes\nthree rows\nin the frame.") for i in range(120)]
+        footer = "A notice.\nAnother notice.\n↑/↓ move  •  Enter choose  •  Esc back"
+        for keys in ([K.DOWN] * 30 + [K.PAGE_DOWN] * 3, [K.END] + [K.UP] * 30 + [K.PAGE_UP] * 3):
+            frames, _ = frames_of(lambda: selector.arrow_select(items, title="Long", footer=footer), keys)
+            pages = [{int(word) for word in re.findall(r"row (\d{3})", frame)} for frame in frames[-4:]]
+            with self.subTest(keys=keys[-1]):
+                for before, after in zip(pages, pages[1:]):
+                    seen = before | after
+                    self.assertEqual(seen, set(range(min(seen), max(seen) + 1)), "rows skipped between two pages")
+                    self.assertGreater(len(after - before), len(after) // 2, "a page moves most of a page")
+
+
 class FooterTests(unittest.TestCase):
     def test_a_sentence_opening_with_a_one_letter_word_is_no_key(self):
         i18n.use("pt-BR")

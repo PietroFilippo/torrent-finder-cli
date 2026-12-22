@@ -864,6 +864,7 @@ def _panel(items, cursor, title, multi, footer, tick, status, alert, intro, help
     win_start, win_end, repeated = _section_window(items, main_start, main_end, main_start + win_start_rel,
                                                    main_start + win_end_rel, cursor)
     win_start_rel, win_end_rel = win_start - main_start, win_end - main_start
+    seen["page"] = sum(item.enabled for item in items[win_start:win_end])  # what PgUp/PgDn moves by
 
     position = (
         _position(win_start_rel + 1, win_end_rel, main_len) if main_len > max_visible else ""
@@ -1288,7 +1289,7 @@ def arrow_select(
             elif key in (readchar.key.PAGE_UP, readchar.key.PAGE_DOWN, readchar.key.HOME, readchar.key.END):
                 enabled = [i for i, item in enumerate(items) if item.enabled] or [cursor]
                 position = enabled.index(cursor) if cursor in enabled else 0
-                step = max(1, console.size.height - 10)
+                step = max(1, layout_cache.seen.get("page") or console.size.height - 10)
                 if key == readchar.key.HOME:
                     position = 0
                 elif key == readchar.key.END:
