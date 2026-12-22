@@ -46,7 +46,7 @@ def _word(status: str) -> str:
 
 def _source_label(diagnostic, with_query: bool = False) -> Text:
     """``Movies & Series · Apibay``: the provider in steel, the engine in text colour (and the query)."""
-    label = Text.assemble((f"{diagnostic.provider} · ", theme.MUTED), diagnostic.engine)
+    label = Text.assemble((f"{t(diagnostic.provider)} · ", theme.MUTED), diagnostic.engine)
     if with_query:
         label.append(f" · {diagnostic.query}", style=theme.MUTED)
     return label
@@ -126,7 +126,7 @@ def diagnostics_status(session) -> str:
 def _page_item(page, with_query: bool = False) -> SelectItem:
     status = t(_PAGE_MESSAGES[page.status], number=page.number)
     short = t(_PAGE_HINTS[page.status], number=page.number)
-    line = t("{provider} / {engine} · {query}: {status}", provider=page.provider,
+    line = t("{provider} / {engine} · {query}: {status}", provider=t(page.provider),
              engine=page.engine, query=page.query, status=status)
     return SelectItem(_source_label(page, with_query), value=("pages", line), hint=short,
                       description=t("{status}\nEnter for full pagination status.", status=escape(status)))

@@ -196,7 +196,7 @@ class Diagnostic:
         themselves; any other message is prefixed with "provider / engine:"."""
         if self.status in ACCESS_STATUSES:
             return self.message
-        return t("{provider} / {engine}: {message}", provider=self.provider, engine=self.engine, message=self.message)
+        return t("{provider} / {engine}: {message}", provider=t(self.provider), engine=self.engine, message=self.message)
 
     def describe(self):
         counts = t("{raw} returned, {kept} kept before deduplication", raw=self.raw, kept=self.kept)
@@ -207,7 +207,7 @@ class Diagnostic:
         # English retains its historical count wording; Portuguese has distinct plural forms.
         requests = tn("{n} requests", "{n} requests", self.requests) if self.requests is not None else t("request count unavailable")
         return "\n".join(filter(None, [
-            t("{provider} / {engine} · {page} · attempt {attempt}", provider=self.provider,
+            t("{provider} / {engine} · {page} · attempt {attempt}", provider=t(self.provider),
               engine=self.engine, page=page, attempt=self.attempt),
             t("Query: {query}", query=self.query),
             t("{status} · {seconds:.1f}s · {requests}", status=status_label(self.status), seconds=self.seconds, requests=requests),
