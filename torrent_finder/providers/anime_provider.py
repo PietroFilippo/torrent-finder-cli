@@ -36,7 +36,7 @@ class AnimeProvider(BaseProvider):
         FilterPreset(N_("720p"), FilterConfig(quality=["720p"])),
         FilterPreset(N_("1080p"), FilterConfig(quality=["1080p"])),
         FilterPreset(N_("4K"), FilterConfig(quality=["2160p", "4k"])),
-        FilterPreset(N_("Dual Audio"), FilterConfig(include_keywords=["dual audio"])),  # i18n: ignore — literal service or release-name match data
+        FilterPreset(N_("Dual Audio"), FilterConfig(include_regex=r"\bdual[ ._-]*audio\b")),  # i18n: ignore — release-name match data
         FilterPreset(N_("Subbed"), FilterConfig(include_keywords=["sub"])),
         FilterPreset(N_("Batch"), FilterConfig(include_keywords=["batch"])),
         FilterPreset(N_("Trusted Uploaders"), FilterConfig(include_keywords=[

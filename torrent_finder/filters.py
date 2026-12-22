@@ -62,6 +62,12 @@ class FilterPreset:
         return t(self.name)
 
 
+def whole_words(*patterns: str) -> str:
+    """A regex (for ``include_regex``) matching any of *patterns* as a whole tag:
+    "nds" in "[NDS]", not in "Borderlands"."""
+    return rf"(?<![a-z0-9])(?:{'|'.join(patterns)})(?![a-z0-9])"
+
+
 def strip_accents(text: str) -> str:
     """Return *text* with combining marks removed (português -> portugues)."""
     decomposed = unicodedata.normalize("NFKD", text)
