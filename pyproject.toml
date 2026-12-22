@@ -23,10 +23,13 @@ classifiers = [
 # subliminal 2.8 keeps the OpenSubtitles.com results it already has when the API
 # stops paging ("Pagination too deep" past 1000 results); older versions drop
 # them all. The floor also makes `pip install -U` upgrade an older subliminal.
+# Rich before 12.6 has no Text.stylize_before (the main menu crashes) and before
+# 13.7 loses characters when it folds long wide text (Torrent info). readchar
+# before 4.0.2 has no `config`, which every key press on Windows reads.
 dependencies = [
     "requests",
-    "rich",
-    "readchar",
+    "rich>=13.7",
+    "readchar>=4.0.2",
     "subliminal>=2.8",
     "babelfish",
     "packaging",
