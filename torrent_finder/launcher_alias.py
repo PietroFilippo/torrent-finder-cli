@@ -114,6 +114,30 @@ def _cmd_quote(value: str) -> str:
     return f'"{value.replace("%", "%%").replace(chr(34), chr(34) * 2)}"'
 
 
+def _render_unicode_launcher(target: LaunchTarget) -> list[str]:
+    """The Windows launcher's lines for a path with letters outside ASCII ("C:\\Users\\José").
+
+    cmd reads a batch file in the console's code page, which is rarely UTF-8:
+    the paths go into variables while it is, and the app runs in the original one.
+    """
+    def assign(name: str, value: str) -> str:
+        return f'set "{name}={value.replace("%", "%%")}"'  # i18n: ignore (persisted identity or shell/registry syntax)
+
+    lines = [
+        "setlocal",
+        'for /f "tokens=2 delims=:." %%a in (\'chcp\') do set "_TF_CP=%%a"',  # i18n: ignore (persisted identity or shell/registry syntax)
+        "chcp 65001 >nul",  # i18n: ignore (persisted identity or shell/registry syntax)
+        assign("_TF_APP", target.argv[0]),
+    ]
+    if target.cwd:
+        lines.append(assign("_TF_CWD", target.cwd))
+    lines.append("if defined _TF_CP chcp %_TF_CP% >nul")  # i18n: ignore (persisted identity or shell/registry syntax)
+    if target.cwd:
+        lines.append('pushd "%_TF_CWD%"')  # i18n: ignore (persisted identity or shell/registry syntax)
+    command = f'"%_TF_APP%" {subprocess.list2cmdline(target.argv[1:])}'.rstrip()  # i18n: ignore (persisted identity or shell/registry syntax)
+    return [*lines, f"{command} %*", "exit /b %ERRORLEVEL%"]  # i18n: ignore (persisted identity or shell/registry syntax)
+
+
 def _render_launcher(target: LaunchTarget, platform: str | None = None) -> str:
     platform = platform or sys.platform
     if platform == "win32":
@@ -121,7 +145,9 @@ def _render_launcher(target: LaunchTarget, platform: str | None = None) -> str:
             [_cmd_quote(target.argv[0]), subprocess.list2cmdline(target.argv[1:])]
         ).rstrip()
         lines = ["@echo off", f"rem {MANAGED_MARKER}"]  # i18n: ignore (persisted identity or shell/registry syntax)
-        if target.cwd:
+        if not all(part.isascii() for part in (*target.argv, target.cwd or "")):
+            lines.extend(_render_unicode_launcher(target))
+        elif target.cwd:
             lines.extend([
                 f"pushd {_cmd_quote(target.cwd)}",  # i18n: ignore (persisted identity or shell/registry syntax)
                 f"{command} %*",
