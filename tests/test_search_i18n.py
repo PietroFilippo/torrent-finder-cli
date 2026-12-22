@@ -85,7 +85,7 @@ class SearchLanguageTests(unittest.TestCase):
         self.assertTrue(any("Tag de inglês" in line and "grupo de release: FLUX" in line for line in lines))
         self.assertEqual(row, original)
 
-    def test_pagination_states_and_legacy_returns_are_language_independent(self):
+    def test_pagination_states_are_language_independent(self):
         provider = MovieProvider()
         provider.engines = [SearchEngine("Fixture", "", lambda q: [], page_fn=lambda q, p: [])]
         session = SearchSession([provider], ["Dune: part two"])
@@ -96,11 +96,10 @@ class SearchLanguageTests(unittest.TestCase):
         for diagnostic, more, page, expected, number in cases:
             task.diagnostic = replace(task.diagnostic, status=diagnostic)
             task.has_more, task.page = more, page
-            states, legacy = session.page_states(), session.page_status()
+            states = session.page_states()
             self.assertEqual((states[0].status, states[0].number), (expected, number))
-            self.assertEqual(screen._pages(SimpleNamespace(page_status=lambda: legacy)), states)
             i18n.use("qps")
-            self.assertEqual((session.page_states(), session.page_status()), (states, legacy))
+            self.assertEqual(session.page_states(), states)
             i18n.use("pt-BR")
         task.engine.page_fn = None
         self.assertEqual(session.page_states()[0].status, "unavailable")

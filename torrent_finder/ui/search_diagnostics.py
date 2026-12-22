@@ -1,7 +1,6 @@
 """Search evidence and explicit retry/page controls, including empty searches."""
 
 # i18n: converted
-import re
 import threading
 
 from rich.cells import cell_len
@@ -10,7 +9,6 @@ from rich.text import Text
 
 from torrent_finder.constants import console
 from torrent_finder.i18n import N_, t, tn
-from torrent_finder.search_session import PageStatus
 from torrent_finder.ui import theme
 from torrent_finder.ui.prompts import _make_banner_panel
 from torrent_finder.ui.search_progress import status_style
@@ -39,26 +37,6 @@ _STATUS_WORDS = {
 }
 _LOGIN_WORDS = {"not set": N_("not set"), "set via environment": N_("set via environment"),
                 "saved": N_("saved")}
-
-
-def _pages(session):
-    """Prefer structured states; support historical session-shaped callers.
-
-    The snapshot harness and external callers can still supply page_status().
-    Its compatibility contract is English regardless of interface language.
-    """
-    if hasattr(session, "page_states"):
-        return session.page_states()
-    pages = []
-    for line in session.page_status():
-        for status, message in _PAGE_MESSAGES.items():
-            pattern = re.escape(message).replace(re.escape("{number}"), r"(\d+)")
-            state = re.fullmatch(r"(.+?) / (.+?) · (.*): " + pattern, line)
-            if state:
-                provider, engine, query, *numbers = state.groups()
-                pages.append(PageStatus(provider, engine, query, status, int(numbers[0]) if numbers else 0))
-                break
-    return tuple(pages)
 
 
 def _word(status: str) -> str:
@@ -167,7 +145,7 @@ def diagnostics_menu(session, notices=()):
     notices = [line for line in notices if line.strip()]
     while True:
         failed = _failed(session.diagnostics)
-        pages = _pages(session)
+        pages = session.page_states()
         items = [
             _section(t("Actions")),
             SelectItem(t("Retry failed sources"), value="retry", enabled=session.can_retry,

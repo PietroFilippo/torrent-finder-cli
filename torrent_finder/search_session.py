@@ -67,18 +67,6 @@ class PageStatus:
     status: str
     number: int = 0
 
-    def english(self):
-        """Compatibility text for callers of SearchSession.page_status()."""
-        messages = {
-            "unavailable": "deeper retrieval unavailable",  # i18n: ignore
-            "not_needed": "Auto not needed; no pages requested",  # i18n: ignore
-            "incomplete": "page incomplete; retry failed sources first",  # i18n: ignore
-            "limit": f"page limit reached ({self.number})",  # i18n: ignore
-            "exhausted": "exhausted for this query",  # i18n: ignore
-            "next": f"next page: {self.number}",  # i18n: ignore
-        }
-        return f"{self.provider} / {self.engine} · {self.query}: {messages[self.status]}"
-
 
 @dataclass
 class _Task:
@@ -168,10 +156,6 @@ class SearchSession:
         for task in self.tasks:
             latest[task.group, task.engine.name, task.query] = task
         return list(latest.values())
-
-    def page_status(self):
-        """Legacy English display, retained for existing callers; UI uses page_states()."""
-        return [page.english() for page in self.page_states()]
 
     def page_states(self):
         pages = []
