@@ -244,5 +244,30 @@ class AccentedLauncherTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 7)
 
 
+class SubtitleFileNameTests(unittest.TestCase):
+    def test_a_release_name_windows_cannot_store_still_saves_the_subtitle(self):
+        # "Dune: Part Two" left an empty file named "Dune"; "What If...?" failed.
+        from babelfish import Language
+        from subliminal.subtitle import Subtitle
+        from torrent_finder import subtitles
+        for name, saved in (("Dune: Part Two 2024 1080p", "Dune_ Part Two 2024 1080p.en.srt"),
+                            ("What If...? S01E01 1080p", "What If..._ S01E01 1080p.en.srt"),
+                            ("The.Matrix.1999.1080p-GROUP", "The.Matrix.1999.1080p-GROUP.en.srt")):
+            with self.subTest(name=name):
+                folder = temporary_folder(self)
+                subtitle = Subtitle(Language("eng"), "1")
+                subtitle.set_content(b"1\n00:00:01,000 --> 00:00:02,000\nHello\n")
+                with patch.object(subtitles, "_fetch_best", return_value=([subtitle], [], [])), \
+                     patch.object(subtitles, "get_download_dir", return_value=str(folder)), \
+                     patch.object(subtitles, "opensubtitles_config", return_value=None), \
+                     patch.object(subtitles, "addic7ed_config", return_value=None), \
+                     patch.object(subtitles, "console") as console:
+                    console.input.return_value = "eng"
+                    paths = subtitles.download_subtitles(name)
+                self.assertEqual(paths, [str(folder / saved)])
+                self.assertEqual([entry.name for entry in folder.iterdir()], [saved])
+                self.assertIn("Hello", (folder / saved).read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

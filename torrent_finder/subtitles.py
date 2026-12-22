@@ -18,6 +18,7 @@ from subliminal.exceptions import AuthenticationError, DownloadLimitExceeded, Se
 
 from rich.markup import escape
 from torrent_finder.constants import console, get_download_dir
+from torrent_finder.direct_download import safe_filename
 from torrent_finder.i18n import N_, t
 from torrent_finder.ui import theme
 
@@ -294,6 +295,11 @@ def download_subtitles(torrent_name: str, video_path: Optional[str] = None) -> l
             # Virtual video from the release name; the .mkv suffix makes
             # subliminal treat the string as a standard video filename.
             video = Video.fromname(f"{torrent_name}.mkv")
+            # Subtitle files are named after the video: ":" or "?" in a release
+            # name would lose or refuse them on Windows.
+            named = Video(safe_filename(video.name))
+        else:
+            named = video
 
         with console.status(t("[accent]Downloading subtitles for '[highlight]{torrent_name}[/highlight]'...[/accent]", torrent_name=escape(torrent_name)), spinner=theme.SPINNER):
             # subliminal downloads the best subtitle per requested language.
@@ -304,12 +310,12 @@ def download_subtitles(torrent_name: str, video_path: Optional[str] = None) -> l
         # Normalise to UTF-8 so accented characters (e.g. Portuguese ç/ã/é)
         # render correctly in players instead of as mojibake from the
         # subtitle's original latin-1/cp1252 encoding.
-        saved = save_subtitles(video, found, directory=dl_dir, encoding="utf-8")
+        saved = save_subtitles(named, found, directory=dl_dir, encoding="utf-8")
 
         # Map each saved subtitle's language -> path.
         saved_by_key = {}
         for sub in saved:
-            p = _saved_path_for(sub, video, dl_dir)
+            p = _saved_path_for(sub, named, dl_dir)
             if p:
                 saved_by_key[(sub.language.alpha3, getattr(sub.language, "country", None))] = p
 
