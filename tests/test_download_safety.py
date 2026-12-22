@@ -50,6 +50,21 @@ class SafeFilenameTests(FolderCase):
         long_name = safe_filename("A" * 300 + ".epub")
         self.assertEqual((len(long_name), long_name[-5:]), (180, ".epub"))
 
+    def test_names_fit_the_file_system(self):
+        """Linux and macOS count 255 bytes, so a long Cyrillic or Japanese title needs fewer letters."""
+        with patch.object(direct_download, "_NAME_BYTES", 240):
+            name = safe_filename("ж" * 200 + ".epub")
+        self.assertLessEqual(len(name.encode()), 240)
+        self.assertTrue(name.startswith("ж" * 100) and name.endswith("ж.epub"), name)
+
+    def test_a_long_name_in_a_deep_folder_is_shortened_to_the_windows_limit(self):
+        """Without long paths enabled, Windows refuses paths of 260 characters."""
+        with patch.object(direct_download, "_PATH_LIMIT", len(self.folder) + 100):
+            path = save_response(response(), self.folder, "v" * 170 + ".cbz")
+        self.assertEqual(os.listdir(self.folder), [os.path.basename(path)])
+        self.assertLessEqual(len(path), len(self.folder) + 100)
+        self.assertTrue(path.endswith("v.cbz"))
+
     def test_an_empty_answer_is_not_a_finished_file(self):
         with self.assertRaises(direct_download.NotTheFile):
             save_response(response([]), self.folder, "book.epub")

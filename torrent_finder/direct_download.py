@@ -64,26 +64,43 @@ _RETRY_DELAYS = (0.05, 0.1, 0.2, 0.4, 0.8)
 # plus control characters.
 _UNSAFE_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _RESERVED = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?", re.I)
-# Room for " (999)" and the temporary ".part" suffix within 255 characters.
+# Room for " (999)" and the temporary suffix within 255 characters.
 _MAX_NAME = 180
+_SUFFIX = len(".01234567.part")
+# Linux and macOS count bytes, not characters: 255 per name, less the suffix.
+_NAME_BYTES = None if os.name == "nt" else 255 - _SUFFIX
+# Windows without long paths enabled refuses whole paths of 260 characters.
+_PATH_LIMIT = 259 if os.name == "nt" else None
 
 
-def safe_filename(name: str, fallback: str = "download") -> str:
+def safe_filename(name: str, fallback: str = "download", limit: int = _MAX_NAME) -> str:
     """One ordinary file name from a server-provided name: only its last path
     part (either slash), Windows-invalid characters replaced, no trailing dots
-    or spaces, no reserved device names, at most ``_MAX_NAME`` characters with
-    the extension kept. *fallback* when nothing usable remains."""
+    or spaces, no reserved device names, at most *limit* characters (and what
+    the file system takes) with the extension kept. *fallback* when nothing
+    usable remains."""
     name = re.split(r"[/\\]", str(name or ""))[-1]
     name = _UNSAFE_CHARS.sub("_", name).strip().rstrip(". ")
     if not name or set(name) <= {"."}:
         name = fallback
     if _RESERVED.fullmatch(name):
         name = "_" + name
-    if len(name) > _MAX_NAME:
+    too_many_bytes = _NAME_BYTES and len(name.encode("utf-8", "replace")) > _NAME_BYTES
+    if len(name) > limit or too_many_bytes:
         root, extension = os.path.splitext(name)
         extension = extension if len(extension) <= 16 else ""
-        name = root[:_MAX_NAME - len(extension)].rstrip(". ") + extension
+        root = root[:limit - len(extension)]
+        if _NAME_BYTES:
+            room = _NAME_BYTES - len(extension.encode("utf-8", "replace"))
+            root = root.encode("utf-8", "replace")[:room].decode("utf-8", "ignore")
+        name = root.rstrip(". ") + extension
     return name
+
+
+def _name_limit(dest_dir: str) -> int:
+    """How long a name may be in *dest_dir* for the whole path to stay usable."""
+    room = _PATH_LIMIT - len(os.path.abspath(dest_dir)) - 1 - _SUFFIX if _PATH_LIMIT else _MAX_NAME
+    return min(_MAX_NAME, room) if room >= 20 else _MAX_NAME
 
 
 def _create_part(dest_dir: str, filename: str) -> "tuple[int, str]":
@@ -109,7 +126,7 @@ def save_response(resp, dest_dir: str, filename: str, cancel_event=None, progres
     saved) when the body is empty, is a web page although *filename* isn't one,
     or doesn't begin with *starts_with* (e.g. ``b"d"`` for a ``.torrent``).
     """
-    filename = safe_filename(filename)
+    filename = safe_filename(filename, limit=_name_limit(dest_dir))
     dest = os.path.join(dest_dir, filename)
     if os.path.dirname(os.path.abspath(dest)) != os.path.abspath(dest_dir):
         raise OSError(t("Refusing to save outside the download folder: {filename}", filename=filename))
