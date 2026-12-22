@@ -286,7 +286,7 @@ failed) are listed apart from titles that found no torrents.
 Each provider gets a line with its engines' states (searching, a row count,
 timed out, blocked…), plus providers finished, results ready, elapsed time and
 what is still pending. **Enter** shows the results received so far; **Esc**
-cancels back to the prompt.
+cancels back to the prompt, with the titles you typed still in it.
 
 Keyword, combined, alternate-title, topic-discovery and creator searches stop
 waiting after **30 seconds** and run at most six engine requests at once. Each
@@ -406,7 +406,8 @@ Type a name, choose the right match, then tick which of the creator's works to
 include (a paged checklist, 100 per page, **n**/**p** to page). The app runs a
 normal search for each title and merges the results, so every download, stream
 and episode option still applies. Games results include Online-Fix and FitGirl. From the
-command line: `torrent -t anime --by director --name "Hayao Miyazaki"`.
+command line: `torrent -t anime --by director --name "Hayao Miyazaki"`. Both
+options are needed, with a role that category has.
 
 When a catalog fails, the screen says why (rate limited, unreachable, a
 rejected key) instead of "no titles found", and going back and in asks again.
@@ -602,6 +603,8 @@ and overrides the providers' own sorts. **f** in the results changes only that
 view.
 
 ## Working with results
+
+A page holds as many results as the window shows, and at least 20.
 
 | Key | Action |
 |---|---|

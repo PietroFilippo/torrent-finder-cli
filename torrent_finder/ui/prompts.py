@@ -2058,7 +2058,7 @@ def batch_download_menu(count: int, copyable: int) -> "str | None":
             description=(
                 t("Hand every selected torrent to your desktop client at once — it "
                 "queues and downloads them in parallel. Press Esc mid-run to stop.")
-                + ("\n" + t("Direct downloads (Madokami, Libgen, F-Droid) among them run in the background "
+                + ("\n" + t("Direct downloads (Madokami, book libraries, F-Droid) among them run in the background "
                             "instead: Downloads follows them.") if _background_enabled() else "")
             ),
         ),
@@ -2075,7 +2075,7 @@ def batch_download_menu(count: int, copyable: int) -> "str | None":
             ),
             description=(
                 t("Download every selected torrent with one aria2c process — parallel and "
-                "no torrent client needed. Online-Fix / Madokami / Libgen / F-Droid entries have no magnet "
+                "no torrent client needed. Online-Fix / Madokami / book library / F-Droid entries have no magnet "
                 "and are skipped.")
             ),
         ),
@@ -2086,7 +2086,7 @@ def batch_download_menu(count: int, copyable: int) -> "str | None":
             enabled=copyable > 0,
             hint=("" if copyable > 0 else t("no magnet links in this selection")),
             description=(
-                t("Copy the magnets to your clipboard. Online-Fix / Madokami / Libgen / F-Droid entries have "
+                t("Copy the magnets to your clipboard. Online-Fix / Madokami / book library / F-Droid entries have "
                 "no magnet and are skipped; RuTracker / FitGirl links are resolved on demand.")
             ),
         ),
@@ -2552,7 +2552,7 @@ def provider_select_prompt(
                        inspect=inspector.credentials),
             SelectItem(t("Download folder"), value="__download_dir__", hint=_folder_hint(get_download_dir()),
                        description=(
-                           t('Current: {value}\nThe default folder for aria2c / webtorrent / peerflix downloads, subtitle saves, and Online-Fix / Madokami / Libgen / F-Droid files.\nAlso here: unpack downloaded manga archives into folders of pages.', value=escape(get_download_dir()))),
+                           t('Current: {value}\nThe default folder for aria2c / webtorrent / peerflix downloads, subtitle saves, and Online-Fix / Madokami / book library / F-Droid files.\nAlso here: unpack downloaded manga archives into folders of pages.', value=escape(get_download_dir()))),
                        inspect=lambda: inspector.download_folder(get_download_dir())),
         ]
         # Downloads, once a background download was started this session: a

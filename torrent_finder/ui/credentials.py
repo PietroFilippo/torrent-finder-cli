@@ -15,6 +15,7 @@ from torrent_finder.ui import display, theme
 from torrent_finder.ui.layout import ellipsize_cells
 from torrent_finder.ui.prompts import _make_banner_panel, confirm_prompt
 from torrent_finder.ui.selector import SelectItem, _render, arrow_select
+from torrent_finder.utils import wait_key
 
 
 def _credentials_form(meta: CredentialSpec, buffers: dict[str, str]) -> dict[str, str] | None:
@@ -178,7 +179,7 @@ def _finalize_credentials_save(meta: CredentialSpec, entered: dict[str, str]) ->
     if not entered:
         console.print(t("[dim]No changes entered — existing credentials kept, nothing saved.[/dim]"))
         console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-        readchar.readkey()
+        wait_key()
         return True
 
     effective = meta.effective_values(entered)
@@ -188,7 +189,7 @@ def _finalize_credentials_save(meta: CredentialSpec, entered: dict[str, str]) ->
         console.print(tn("[warning]Required field(s) missing: {labels}.[/warning]",
                          "[warning]Required field(s) missing: {labels}.[/warning]", len(missing), labels=labels))
         console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-        readchar.readkey()
+        wait_key()
         return False
 
     try:
@@ -216,18 +217,18 @@ def _finalize_credentials_save(meta: CredentialSpec, entered: dict[str, str]) ->
         ):
             console.print(t("[warning]Not saved.[/warning]"))
             console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-            readchar.readkey()
+            wait_key()
             return False
 
     try:
         meta.save(entered)
     except (OSError, ValueError):
         console.print(t("[error]Could not save credentials. The existing file was preserved; check its permissions and JSON format.[/error]"))
-        readchar.readkey()
+        wait_key()
         return False
     console.print(t("[success]Saved {name} credentials.[/success]", name=escape(meta.display_name())))
     console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-    readchar.readkey()
+    wait_key()
     return True
 
 
@@ -330,7 +331,7 @@ def _manage_credentials(meta: CredentialSpec) -> None:
                 meta.clear_saved()
             except (OSError, ValueError):
                 console.print(t("[error]Could not clear credentials; the existing file was preserved.[/error]"))
-                readchar.readkey()
+                wait_key()
                 continue
             console.print(t("[success]Cleared {name} credentials from the file.[/success]", name=escape(meta.display_name())))
             overrides = meta.environment_override_keys()
@@ -341,7 +342,7 @@ def _manage_credentials(meta: CredentialSpec) -> None:
                 )
                 console.print(t("[dim]Unset those environment variables to fully remove them.[/dim]"))
             console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-            readchar.readkey()
+            wait_key()
 
 
 def credentials_menu() -> None:

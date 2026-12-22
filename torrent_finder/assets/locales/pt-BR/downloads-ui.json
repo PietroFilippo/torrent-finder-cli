@@ -144,7 +144,7 @@
   "Download failed. Grab it manually: {url}": "O download falhou. Baixe manualmente: {url}",
   "Download failed: {error}": "O download falhou: {error}",
   "Downloads in the background": "Downloads em segundo plano",
-  "Downloads keep going while you search: aria2c torrents and direct downloads (Madokami, Libgen, F-Droid). Downloads (D on the main menu) follows them. 'In this screen' watches each download here instead.": "Os downloads continuam enquanto você busca: torrents com aria2c e downloads diretos (Madokami, Libgen, F-Droid). Acompanhe em Downloads (D no menu principal). Já 'nesta tela' mostra cada download aqui.",
+  "Downloads keep going while you search: aria2c torrents and direct downloads (Madokami, book libraries, F-Droid). Downloads (D on the main menu) follows them. 'In this screen' watches each download here instead.": "Os downloads continuam enquanto você busca: torrents com aria2c e downloads diretos (Madokami, bibliotecas de livros, F-Droid). Acompanhe em Downloads (D no menu principal). Já 'nesta tela' mostra cada download aqui.",
   "Enter downloads it again.": "Enter baixa de novo.",
   "Madokami did not send the file. Grab it manually: {url}": "O Madokami não enviou o arquivo. Baixe manualmente: {url}",
   "Package {package}, version {version}, from f-droid.org.": "Pacote {package}, versão {version}, de f-droid.org.",

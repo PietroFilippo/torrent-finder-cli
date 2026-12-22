@@ -332,10 +332,11 @@ def show_security_warning(force: bool = False) -> bool:
     try:
         while True:
             _render(None, frame())
-            try:
-                key = readchar.readkey()
-            except KeyboardInterrupt:
-                return False
+            with display.redrawn_on_resize(lambda: _render(None, frame()), lambda: console.size):
+                try:
+                    key = readchar.readkey()
+                except KeyboardInterrupt:
+                    return False
             if key in (readchar.key.ENTER, readchar.key.CR, readchar.key.LF):
                 return True
             if has_masked and key in ("r", "R"):
