@@ -20,14 +20,19 @@ PAGE_SIZE = 12
 
 
 def distinct_names(names):
+    """Each name once, ignoring case, spacing and Unicode compatibility forms.
+    Full-width letters become ASCII; others stay, since NFKC would search
+    "Ranma ½" as "Ranma 1⁄2", which no release is called."""
+    from torrent_finder.result_view import _FULL_WIDTH
     out, seen = [], set()
     for value in names:
         if not isinstance(value, str):
             continue
-        value = " ".join(unicodedata.normalize("NFKC", value).split())
-        if value and value.casefold() not in seen:
+        value = " ".join(unicodedata.normalize("NFC", value).translate(_FULL_WIDTH).split())
+        key = unicodedata.normalize("NFKC", value).casefold()
+        if value and key not in seen:
             out.append(value)
-            seen.add(value.casefold())
+            seen.add(key)
     return out
 
 
