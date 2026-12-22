@@ -65,17 +65,23 @@ class CommandLineTests(unittest.TestCase):
         return code, errors.getvalue(), loop
 
     def test_redirected_output_is_refused_with_one_line_instead_of_a_traceback(self):
-        with patch("sys.stdout", io.StringIO()):  # as with "torrent-finder > file" or a pipe
-            code, errors, loop = self._run("-y", "-q", "dune")
-        self.assertEqual(code, 2)
-        self.assertIn("needs an interactive terminal", errors)
-        loop.assert_not_called()
+        with open(os.devnull, "w") as nothing:
+            for output in (io.StringIO(), nothing):  # as with "torrent-finder > file" or a pipe, and "> NUL"
+                with self.subTest(output=output), patch("sys.stdout", output):
+                    code, errors, loop = self._run("-y", "-q", "dune")
+                self.assertEqual(code, 2)
+                self.assertIn("needs an interactive terminal", errors)
+                loop.assert_not_called()
 
     def test_a_terminal_starts_the_app(self):
         class Terminal(io.StringIO):
             def isatty(self):
                 return True
-        with patch("sys.stdout", Terminal()), patch("sys.stdin", Terminal()):
+
+            def fileno(self):
+                return 1
+        with patch("sys.stdout", Terminal()), patch("sys.stdin", Terminal()), \
+             patch.object(main.os, "get_terminal_size", return_value=os.terminal_size((80, 24))):
             code, _errors, loop = self._run("-y")
         self.assertEqual(code, 0)
         loop.assert_called_once()
