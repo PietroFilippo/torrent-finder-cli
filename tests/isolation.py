@@ -13,6 +13,10 @@ Every test also runs in English, whatever the machine's language or
 ``TORRENT_FINDER_LANG`` say, and starts with no Madokami rows shared from an
 earlier test's search. The shell's terminal variables (``NO_COLOR``, ``TERM``
 and the like) are cleared, so every machine draws the same frames.
+
+No test reaches the network: a request to anything but this computer fails as
+it does offline, and the update check knows no install to check.
+Credentials set as environment variables are cleared too.
 """
 
 import atexit
@@ -23,6 +27,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 # The shell's terminal settings change what Rich draws (NO_COLOR drops the
 # colours tests assert, TERM=dumb leaves a capture empty). Clear them before
@@ -32,7 +37,9 @@ _TERMINAL_VARIABLES = ("NO_COLOR", "FORCE_COLOR", "TERM", "COLORTERM", "TTY_COMP
 for _name in _TERMINAL_VARIABLES:
     os.environ.pop(_name, None)
 
-from torrent_finder import apibay_cache, constants, credentials, madokami, open_books, store
+import requests
+
+from torrent_finder import apibay_cache, constants, credentials, madokami, open_books, store, updates
 from torrent_finder.search_control import SharedResults
 
 _RUN_DIRECTORY = tempfile.mkdtemp(prefix="torrent-finder-tests-")
@@ -47,6 +54,27 @@ credentials._file_cache = None
 apibay_cache.CACHE_PATH = os.path.join(_RUN_DIRECTORY, "apibay_cache.json")
 open_books.CATALOG_PATH = os.path.join(_RUN_DIRECTORY, "gutenberg_catalog.csv.gz")
 constants.DOWNLOADS_DIR = os.path.join(_RUN_DIRECTORY, "downloads")
+# The environment wins over the credential file: with real logins there, tests
+# would search with them. Tests of these variables set them themselves.
+for _name in (*credentials._FILE_KEYS, "TORRENT_FINDER_THEME", "TORRENT_SKIP_WARNING"):
+    os.environ.pop(_name, None)
+
+# A stub that misses its engine must not send the search to the real source.
+_send = requests.adapters.HTTPAdapter.send
+
+
+def _send_locally(self, request, *args, **kwargs):
+    host = urlsplit(request.url).hostname
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        raise requests.ConnectionError(f"tests stay off the network: {host}", request=request)
+    return _send(self, request, *args, **kwargs)
+
+
+requests.adapters.HTTPAdapter.send = _send_locally
+# A startup test that leaves the update check on starts a thread that outlives
+# it: this one ends without fetching the user's checkout or loading the store,
+# which by then is the next test's.
+updates.install_kind = lambda: "unknown"
 
 # Books searches look up the requested work's author on Open Library, and Manga
 # searches that find nothing look up other titles on AniList; tests that cover
