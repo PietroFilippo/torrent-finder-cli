@@ -385,6 +385,17 @@ class BackgroundDownloadsTests(unittest.TestCase):
         self.manager.clear_finished()
         self.assertEqual([j.id for j in self.manager.active()], [first.id])
 
+    def test_a_failure_is_explained_by_its_own_code_not_the_shared_log(self):
+        """The log's last lines also hold other downloads' errors and aria2c's DHT warnings."""
+        from torrent_finder.ui.downloads import _failure
+        log = ("[DHTSetup.cc:106] errorCode=1 Failed to load DHT routing table\n"
+               "errorCode=9 Not enough disk space (another download)")
+        for code, cause in (("12", "This torrent is already downloading; try again when it finishes."),
+                            ("6", "A network problem stopped it."), ("1", "Something odd.")):
+            with self.subTest(code=code), patch.object(self.rpc, "log_tail", return_value=log):
+                job = self.poll(self.enqueue(), status="error", errorMessage="Something odd.", errorCode=code)
+                self.assertEqual(_failure(job), cause)
+
     def test_three_failed_polls_check_process_without_kill_probe(self):
         job = self.enqueue()
         self.rpc.failure = OSError("RPC gone")
