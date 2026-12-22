@@ -1434,35 +1434,40 @@ def confirm_prompt(message: str, title: str = N_("Confirm"), action: str = "") -
     from torrent_finder.ui.selector import _render
     if title == "Confirm":
         title = t("Confirm")
-    width, height = console.size.width, console.size.height
-    block = min(width, _CONFIRM_WIDTH)
-    rows = theme.view_height(height, width)
-    roomy = theme.roomy(rows, 12)
-    head = list(theme.frame_header(title, "", width, height)) + (theme.frame_rule(width, height) if roomy else [])
-    action = action or t("confirm", ctx="key bar")
-    footer = (t("S {action}  •  Esc cancel", action=action) if current() == "pt-BR"
-              else t("Y {action}  •  Esc cancel", action=action))
-    keys = theme.wrap_keys(theme.parse_footer(footer).keys, block)
-    body = theme.wrap_block(Text.from_markup(message), block, console)
-    rule = [theme.rule(block)] if roomy else []
-    room = rows - len(head) - len(keys)
-    # A small window keeps the keys: the rule goes first, then the message's end.
-    if len(body) + len(rule) > room:
-        rule = []
-    if len(body) > room:
-        body = body[:max(1, room)]
-        body[-1].truncate(max(1, block - 1))
-        body[-1].append("…")
-    lines = head + body + rule + keys
-    if frames.too_small(width, height):
-        lines = frames.enlarge_notice(width, height)
+    does = action or t("confirm", ctx="key bar")
+
+    def draw() -> None:
+        width, height = console.size.width, console.size.height
+        block = min(width, _CONFIRM_WIDTH)
+        rows = theme.view_height(height, width)
+        roomy = theme.roomy(rows, 12)
+        head = list(theme.frame_header(title, "", width, height)) + (theme.frame_rule(width, height) if roomy else [])
+        footer = (t("S {action}  •  Esc cancel", action=does) if current() == "pt-BR"
+                  else t("Y {action}  •  Esc cancel", action=does))
+        keys = theme.wrap_keys(theme.parse_footer(footer).keys, block)
+        body = theme.wrap_block(Text.from_markup(message), block, console)
+        rule = [theme.rule(block)] if roomy else []
+        room = rows - len(head) - len(keys)
+        # A small window keeps the keys: the rule goes first, then the message's end.
+        if len(body) + len(rule) > room:
+            rule = []
+        if len(body) > room:
+            body = body[:max(1, room)]
+            body[-1].truncate(max(1, block - 1))
+            body[-1].append("…")
+        lines = head + body + rule + keys
+        if frames.too_small(width, height):
+            lines = frames.enlarge_notice(width, height)
+        _render(None, Group(*frames.compose(lines, title, "", width, height)), width=width)
+
     display.enter_screen()
     try:
-        _render(None, Group(*frames.compose(lines, title, "", width, height)), width=width)
-        try:
-            key = readchar.readkey()
-        except (EOFError, KeyboardInterrupt):
-            return False
+        draw()
+        with display.redrawn_on_resize(draw, lambda: console.size):
+            try:
+                key = readchar.readkey()
+            except (EOFError, KeyboardInterrupt):
+                return False
         return key.casefold() in (("y", "yes", "s", "sim") if current() == "pt-BR" else ("y", "yes"))
     finally:
         display.leave_screen(clear=True)
