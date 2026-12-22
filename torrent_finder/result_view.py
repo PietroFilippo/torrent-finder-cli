@@ -419,7 +419,7 @@ _ASIDES = re.compile(r"\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\}")
 
 
 def product_title_score(name: str, query: str) -> int:
-    """How well a program listing matches the searched product (3, 1 or 0).
+    """How well a program listing matches the searched product (0 to 3).
 
     The query is a product name, then optional details ("Photoshop 2024").
     3: outside brackets, the name is followed by details only (version,
