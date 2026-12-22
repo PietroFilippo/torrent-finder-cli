@@ -3,7 +3,7 @@
 import unittest
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
-from torrent_finder.result_view import (book_title_score, matches_name, movie_title_score,
+from torrent_finder.result_view import (book_title_score, matches_name, movie_title_score, release_tag_hits,
                                         title_score)
 
 
@@ -58,6 +58,13 @@ class BracketedTitleTests(unittest.TestCase):
 
     def test_a_release_group_is_not_a_title(self):
         self.assertEqual(title_score("[Judas] One Piece - 01 [1080p]", "Judas"), 0)
+
+
+class TagEquivalenceTests(unittest.TestCase):
+    def test_a_typed_4k_or_x265_matches_its_other_names(self):
+        self.assertEqual(release_tag_hits("Dune.2021.2160p.WEB.HEVC", "Dune 4k x265"), 2)
+        self.assertEqual(release_tag_hits("Dune 4K UHD", "Dune 2160p"), 1)
+        self.assertEqual(release_tag_hits("Dune (2021) 1080p x264", "Dune 4k x265"), 0)
 
 
 if __name__ == "__main__":
