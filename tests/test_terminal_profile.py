@@ -154,6 +154,22 @@ class FragmentTests(ProfileCase):
         terminal_profile.remove()
         self.assertFalse(terminal_profile.folder().exists())
 
+    def test_an_old_picture_held_open_does_not_fail_the_change(self):
+        terminal_profile.write(theme.THEMES["citrinitas"], "dore-satan")
+        old = "torrent-finder-dore-satan-citrinitas-v4.png"
+        unlink = Path.unlink
+
+        def held(path, *args, **kwargs):
+            if path.name == old:
+                raise PermissionError(32, "in use")
+            return unlink(path, *args, **kwargs)
+
+        with patch.object(Path, "unlink", held):
+            terminal_profile.write(theme.THEMES["citrinitas"], "flammarion")
+        self.assertIn("flammarion", self.fragment()["profiles"][0]["backgroundImage"])
+        terminal_profile.write(theme.THEMES["citrinitas"], "flammarion")
+        self.assertNotIn(old, self.pictures())  # gone with the next write
+
     def test_fonts_are_installed_only_when_asked_and_missing(self):
         terminal_profile.write(theme.THEMES["citrinitas"], "none")
         self.install_font.assert_not_called()
