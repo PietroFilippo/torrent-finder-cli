@@ -352,4 +352,4 @@ def show_security_warning(force: bool = False) -> bool:
     finally:
         display.leave_screen()
         if dismissed:
-            console.print(t("[muted]Warning dismissed. Turn it back on in Settings.[/muted]"))
+            console.print(t("[muted]Warning dismissed. See it again in Settings, Network exposure info.[/muted]"))
