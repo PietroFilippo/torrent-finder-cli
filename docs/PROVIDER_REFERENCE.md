@@ -56,6 +56,9 @@ What changed and when; the sections below describe the result.
   Jackett/Prowlarr in every category
   ([ADR-0035](adr/0035-rutracker-through-jackett-or-prowlarr.md)), and
   Podnapisi and TVsubtitles dropped from the subtitle sources.
+- **2026-12-22: open libraries in Books**, Project Gutenberg and the Internet
+  Archive's library scans. Titles match whatever their punctuation, presets match
+  whole tags, and Knaben rows carry their upload date.
 
 ## Overview
 
@@ -388,82 +391,41 @@ candidate.
 
 ## Books
 
-**Scope:** book/ebook listings, with some audiobook queries. Libgen contributes
-direct-download listings; the other engines contribute torrent listings. The
-sample included classics, recent fiction, technical books, Portuguese titles,
-other languages and format variants.
+**Scope:** ebooks and some audiobooks. Libgen, Project Gutenberg and the
+Internet Archive send the file itself; the other engines list torrents.
 
 | Engine | Default | Queries with a title candidate |
 |---|---|---:|
 | Libgen | On | 25 |
+| Project Gutenberg | On, since 2026-12-22 | not in the audit |
+| Internet Archive | On, since 2026-12-22 | not in the audit |
 | APIBay | On | 8 |
-| Knaben | Auto | 19 |
+| Knaben | On | 19 |
 | SolidTorrents | Off | 3 observed; 29 cells skipped |
 
-**What worked:** defaults supplied candidates for **28/31** queries; observed
-all-On responses raised this to **29/31**. Libgen's selected repeat was stable.
-Portuguese classics such as Dom Casmurro and the sampled Brás Cubas titles
-returned candidates. Knaben exposes Load more; its Dune book pages two and three
-were empty in the selected check.
+**Ranking.** The requested book comes first, then titles that begin with it, then
+those that contain its words. Names are read as "Title — Author", "Author -
+Title", "Title by Author" or "A / B"; author words may be in the query, and
+format words ("epub", "audiobook") don't count. Among equal matches: Gutenberg,
+Libgen, torrents by seeders, then the Archive's scans.
 
-**Confirmed relevance/fallback tradeoff:** Libgen returned other works for
-`Tomorrow and Tomorrow and Tomorrow`, including Thomas Sweterlitsch's *Tomorrow
-and Tomorrow*. Because primary engines had raw rows, Knaben Auto was skipped.
-An independent Knaben search put Gabrielle Zevin's requested novel first.
-Switching Knaben On recovered that title in replay.
+**Authors.** When the author is known, an exact title by that author comes first,
+and library entries by a clearly different author drop. Authors come from Search
+by Creator, Identify title, the query, or an Open Library lookup that counts only
+a clearly dominant work (at least 10 editions and 3× any same-title work by
+others). It knows Kafka, Austen, Tolkien and Frank Herbert, but not *The Name of
+the Rose*, which is catalogued under its Italian title, so Christine Blum's *The
+Name of the Rosé* can tie with it.
 
-The first five Libgen rows for *Pride and Prejudice* were derivatives/variations
-rather than Austen's original. Title-word matches are therefore an optimistic
-proxy for the intended book. Initial Libgen searches also had four timeouts;
-APIBay had five. Their healthy and failed results are recorded separately.
+**Knaben on Auto** also runs when no row is the requested book itself: for
+`Tomorrow and Tomorrow and Tomorrow`, Libgen has only other books.
 
-**Decision:** improve work/author relevance and evaluate the raw-row Auto rule
-carefully. A manual search with Knaben On is already a workaround. This is an
-intentional fallback tradeoff, not a newly introduced regression; preserve
-approximate matches and useful editions while improving ranking.
-
-**Status (2026-10-04): implemented for Books only.**
-- `book_title_score` reads "Title — Author", "Author - Title", "Title by Author"
-  and "A / B" names. It compares word counts, allows author words in the query,
-  and ignores format words ("epub", "audiobook").
-- Books rank by it, and Libgen still leads among equally good matches. Nothing
-  is filtered out.
-- Knaben (Auto) now also runs when the On engines returned rows but none is
-  the requested book itself (score 3, tightened in the final review below).
-- Replaying the audit's rows: Austen's original editions now lead "Pride and
-  Prejudice", ahead of "Variation" spin-offs. For "Tomorrow and Tomorrow and
-  Tomorrow", Libgen's 16 rows score 0 and Apibay was empty, so Knaben runs, and
-  its first row is Zevin's novel. (Since v0.10.1 Knaben is On by default and
-  always runs; this rule applies when it is set to Auto.)
-- Known limits: same-title different books ("The Name of the Rosé") and works
-  named after the original can tie with it. Other providers except Mobile
-  keep the raw-row Auto rule.
-
-**Status (2026-10-13, v0.10.1): Knaben On.** Knaben now searches beside the other
-engines by default; a saved Auto from before turned On once, and Auto chosen
-later is kept. See [Changes since v0.8.1](#changes-since-v081).
-
-**Status (2026-10-04): author-aware ranking (P13).**
-- When the requested work's author is known, an exact title by that author
-  ranks first. Libgen entries whose author field names a clearly different
-  author drop below exact titles with an unknown author.
-- Torrent names only gain from a match. Other scripts and missing authors stay
-  neutral.
-- Authors come from Search by Creator, Identify title, words typed in the query,
-  or a parallel Open Library title lookup. The lookup counts only a clearly
-  dominant work: at least 10 editions and 3× any same-title work by others.
-- A live calibration returned Kafka, Stoker, Austen, Tolkien, Shelley, Frank
-  Herbert and Zevin, and nothing for "The Name of the Rose" (Eco's work is
-  catalogued under its Italian title).
-- Replaying with authors puts Eco's listings above Christine Blum's "The Name of
-  the Rosé" and Shelley's editions above the Junji Ito Frankenstein collection.
-
-**Optional catalogs:** Gutenberg supplied verified originals for five sampled
-works already observed through existing searches, plus a German Metamorphosis
-route missed by `Die Verwandlung`. It is useful for a clean classics/language
-route, but not necessary for general title breadth. Four Internet Archive probes
-showed overlap, noisy/derivative matches and access restrictions; the measured
-incremental value does not justify prioritizing a general integration.
+**Open libraries** ([ADR-0036](adr/0036-open-libraries-for-books.md)). The
+audit found Gutenberg useful for clean classics, and an unrestricted Archive
+search noisy, with many lending copies. The Archive is therefore asked only for
+library scans anyone may download, at most 15 per search. On 2026-12-22,
+`pride and prejudice` gave 3 Gutenberg and 27 Archive rows, and `dune herbert`
+none from either: they have no current commercial books.
 
 ## Shared engines
 
@@ -486,11 +448,7 @@ hide unsafe and XXX rows. v1 and v2 matched on 12 query and page pairs in Octobe
 ## Still open
 
 - Online-Fix: automatic shorter-title and deeper searches.
-- Gutenberg, if a direct route to classics is wanted. It had verified originals
-  for five sampled works, all found already, and a German *Metamorphosis* that
-  `Die Verwandlung` missed.
-- A general Internet Archive integration, or more broad indexers, only with
-  evidence of titles the current sources lack.
+- More broad indexers, only with evidence of titles the current sources lack.
 
 ## Evidence and updates
 
