@@ -20,6 +20,7 @@ import threading
 from rich.cells import cell_len
 from rich.text import Text
 
+from torrent_finder.constants import console
 from torrent_finder.i18n import N_, t, tn
 from torrent_finder.ui import theme
 
@@ -55,6 +56,13 @@ def _column(value: str, width: int) -> str:
             value = value[:-1]
         value += "…"
     return value + " " * (width - cell_len(value))
+
+
+def _pane_cells() -> int:
+    """How wide the details may be: the pane beside the list, or the lines under it in narrower windows."""
+    from torrent_finder.ui.selector import _PANE_MAX, _PANE_SCREEN_MIN, pane_width
+    width = console.size.width
+    return pane_width(width) if width >= _PANE_SCREEN_MIN else min(_PANE_MAX, theme.inner_width(width))
 
 
 def _state(word: str) -> Text:
@@ -192,12 +200,16 @@ def continue_search(entry: dict) -> list[Text]:
         # Columns as wide as their longest entries, so a narrow pane keeps the time.
         names = [_one_line(item["query"]) for item in before]
         places = [_one_line(display_name_for(str(item.get("provider", "")))) for item in before]
-        name_width = min(22, max(cell_len(name) for name in names) + 2)
+        times = [_when(item) for item in before]
         place_width = min(20, max(cell_len(place) for place in places) + 2)
-        for item, name, place in zip(before, names, places):
+        # A narrow pane takes the room for the times from the names, then from the places.
+        columns = _pane_cells() - 2 - max(cell_len(time) for time in times)
+        name_width = max(12, min(22, max(cell_len(name) for name in names) + 2, columns - place_width))
+        place_width = max(4, min(place_width, columns - name_width))
+        for item, name, place, time in zip(before, names, places, times):
             line = Text("  " + _column(name, name_width))
             line.append(_column(place, place_width), style=theme.MUTED)
-            line.append(_when(item), style=theme.MUTED)
+            line.append(time, style=theme.MUTED)
             lines.append(line)
         hint = Text.from_markup(t("[key]H[/key] opens the whole history"), style=theme.MUTED)
         hint = Text("  ") + hint
