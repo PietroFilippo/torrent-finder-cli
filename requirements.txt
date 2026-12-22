@@ -1,6 +1,6 @@
 requests
-rich
-readchar
+rich>=13.7
+readchar>=4.0.2
 subliminal>=2.8
 babelfish
 packaging
