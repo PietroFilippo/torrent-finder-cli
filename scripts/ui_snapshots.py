@@ -400,11 +400,15 @@ def _fresh_state() -> None:
     """Start a capture from empty saved settings and no network check, like a first run.
 
     Captures taken one after another in one process would otherwise see each
-    other's searches, stats and network verdict.
+    other's searches, stats and network verdict. Two runs must also show the
+    same words when nothing changed, or ``compare`` flags every screen.
     """
     import atexit
     import shutil
-    from torrent_finder import security, store
+    import torrent_finder
+    from torrent_finder import constants, security, store
+    torrent_finder.__version__ = "0.0.0"  # a checkout's own version differs at every commit
+    constants.DOWNLOADS_DIR = str(OUT / "downloads")  # the test baseline's folder has a random name
     directory = tempfile.mkdtemp(prefix="tf-ui-snapshots-state-")
     atexit.register(shutil.rmtree, directory, ignore_errors=True)
     store.STATE_PATH = str(Path(directory) / "filter_state.json")
