@@ -1,0 +1,44 @@
+"""Titles match however people and releases punctuate them (search audit, 2026-12-22)."""
+
+import unittest
+
+import isolation  # noqa: F401  # redirected settings and the shared test baseline
+from torrent_finder.result_view import (book_title_score, matches_name, movie_title_score,
+                                        title_score)
+
+
+class PunctuationTests(unittest.TestCase):
+    def test_the_same_title_punctuated_differently_is_exact(self):
+        for name, query in (("Oceans.Eleven.2001.1080p.BluRay.H264.AAC-RARBG", "Ocean's Eleven"),
+                            ("Ocean's Eleven (2001) 1080p", "Oceans Eleven"),
+                            ("Schindler.s.List.1993.1080p", "Schindlers List"),
+                            ("Rick.and.Morty.S01.1080p", "Rick & Morty"),
+                            ("Rick & Morty S01 1080p", "Rick and Morty"),
+                            ("S.W.A.T.2017.S07E01.1080p", "SWAT"),
+                            ("SWAT 2017 S07E01 1080p", "S.W.A.T."),
+                            ("Spider-Man 2 (2004) 1080p", "Spiderman 2"),
+                            ("SPY.x.FAMILY.S02.1080p.BluRay", "SPY×FAMILY")):
+            for score in (title_score, movie_title_score):
+                with self.subTest(name=name, query=query, score=score.__name__):
+                    self.assertEqual(score(name, query), 3)
+
+    def test_longer_and_different_titles_still_rank_lower(self):
+        self.assertEqual(title_score("Spider-Man Homecoming 2017 1080p", "Spiderman"), 2)
+        self.assertEqual(title_score("Marvels Agents of S.H.I.E.L.D. S01", "Agents of SHIELD"), 1)
+        self.assertEqual(title_score("Oceans Twelve 2004", "Ocean's Eleven"), 0)
+        self.assertEqual(title_score("Spidermania 2010", "Spiderman"), 0)
+
+    def test_books(self):
+        self.assertEqual(book_title_score("Pride & Prejudice — Austen, Jane [epub, English]", "Pride and Prejudice"), 3)
+        self.assertEqual(book_title_score("The Handmaids Tale - Margaret Atwood EPUB", "The Handmaid's Tale"), 3)
+        self.assertEqual(book_title_score("The Handmaids Tale - Margaret Atwood EPUB", "The Handmaid's Tale",
+                                          ("Margaret Atwood",)), 4)
+
+    def test_site_rows_and_the_table_filter_read_and_as_ampersand(self):
+        self.assertTrue(matches_name("Command & Conquer: Remastered Collection", "Command and Conquer"))
+        self.assertTrue(matches_name("Command and Conquer Remastered", "Command & Conquer"))
+        self.assertFalse(matches_name("Red Alert", "and"))
+
+
+if __name__ == "__main__":
+    unittest.main()

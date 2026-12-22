@@ -127,16 +127,43 @@ def media_title(name: str, keep=()) -> str:
     return name.strip(" ._-()")
 
 
+def _loose_words(text: str) -> tuple[str, ...]:
+    """``words`` without what people and releases punctuate differently:
+    apostrophes ignored, "&" and "and" dropped, "×" read as "x"."""
+    found = _compact_words(text.replace("×", " x "))
+    return tuple(word for word in found if word != "and") or found
+
+
+def _match_score(title: str, query: str, spell=lambda word: word) -> int:
+    """3 for the same title, 2 for one that starts with it, 1 when every word is
+    there. Titles also match when only their punctuation and spacing differ:
+    "Ocean's Eleven" = "Oceans.Eleven", "SWAT" = "S.W.A.T.", "Spiderman" =
+    "Spider-Man", "Rick & Morty" = "Rick and Morty"."""
+    best = 0
+    for split in (words, _loose_words):
+        wanted, have = (tuple(map(spell, split(text))) for text in (query, title))
+        if not wanted:
+            continue
+        if have == wanted:
+            return 3
+        if have[:len(wanted)] == wanted:
+            best = 2
+        elif all(word in have for word in wanted):
+            best = max(best, 1)
+    joined = "".join(wanted)  # the loose words
+    for start in range(len(have) if joined else 0):
+        run = ""
+        for end in range(start, len(have)):
+            run += have[end]
+            if run == joined:
+                best = max(best, 1 if start else 2 if end + 1 < len(have) else 3)
+            if len(run) >= len(joined):
+                break
+    return best
+
+
 def title_score(name: str, query: str) -> int:
-    wanted = words(query)
-    title = words(media_title(name, wanted))
-    if not wanted:
-        return 0
-    if title == wanted:
-        return 3
-    if title[:len(wanted)] == wanted:
-        return 2
-    return int(all(word in title for word in wanted))
+    return _match_score(media_title(name, words(query)), query)
 
 
 # Book listings: "Title — Author [epub, English]", "Author - Title (Edition)",
@@ -181,7 +208,16 @@ def _author_check(authors, listing_author, others) -> int:
 
 
 def book_title_score(name: str, query: str, authors: tuple = (), listing_author: "str | None" = None) -> int:
-    """``title_score`` for book listings, 0-4.
+    """``title_score`` for book listings, 0-4 (see _book_score), however
+    apostrophes and "&" are written: "Pride & Prejudice", "The Handmaids Tale"."""
+    def plain(text):
+        return _APOSTROPHES.sub("", text).replace("&", " and ")
+    return max(_book_score(name, query, authors, listing_author),
+               _book_score(plain(name), plain(query), authors, listing_author))
+
+
+def _book_score(name: str, query: str, authors: tuple, listing_author: "str | None") -> int:
+    """How well one book listing names the searched title.
 
     Each part of a name can be its title, the rest author or extra details.
     Word counts matter ("Tomorrow and Tomorrow" is a different book from
@@ -264,8 +300,7 @@ def movie_title_score(name: str, query: str) -> int:
     wanted_year = next((y for y in _YEAR.findall(title_query) if words(title_query)[:1] != (y,)), None)
     if wanted_year:
         title_query = " ".join(title_query.replace(wanted_year, " ").split()) or title_query
-    wanted = tuple(_NUMBERS.get(word, word) for word in words(title_query))
-    if not wanted:
+    if not words(title_query):
         return 0
     keep = words(title_query)
     score = 0
@@ -273,13 +308,7 @@ def movie_title_score(name: str, query: str) -> int:
     # Release details follow the first bracket there: "… [1999, …] Dub + Sub".
     parts = [re.split(r"\s\[", part, maxsplit=1)[0] for part in re.split(r"\s+/\s+", name)]
     for part in [name, *parts] if len(parts) > 1 else [name]:
-        title = tuple(_NUMBERS.get(word, word) for word in words(media_title(part, keep)))
-        if title == wanted:
-            score = max(score, 3)
-        elif title[:len(wanted)] == wanted:
-            score = max(score, 2)
-        else:
-            score = max(score, int(all(word in title for word in wanted)))
+        score = max(score, _match_score(media_title(part, keep), title_query, lambda word: _NUMBERS.get(word, word)))
     years = _YEAR.findall(name)
     if wanted_year and score and years and wanted_year not in years:
         score -= 1
@@ -333,9 +362,12 @@ def possessive_variant(query: str) -> "str | None":
     return stem if stem != query else None
 
 
+_APOSTROPHES = re.compile(r"['’`´\u02bc]")
+
+
 def _compact_words(text: str) -> tuple[str, ...]:
     """``words`` that ignore apostrophes: "Baldur’s" and "Baldurs" are one word."""
-    return words(re.sub(r"['’`´\u02bc]", "", text))
+    return words(_APOSTROPHES.sub("", text))
 
 
 # What may follow a program's name without making it another program: versions,
@@ -638,12 +670,12 @@ def matches_name(name: str, query: str, mode: str = "contains") -> bool:
     if not query.strip():
         return True
     if mode == "title":
-        return words(media_title(name, words(query))) == words(query)
+        return title_score(name, query) == 3
     if mode == "filename":
         return name.strip().casefold() == query.strip().casefold()
     # "Baldurs" finds "Baldur’s", and "Baldur's" still finds "Baldur.s".
     found = set(words(name)) | set(_compact_words(name))
-    return (all(word in found for word in _compact_words(query))
+    return (all(word in found for word in _loose_words(query))  # "and" matches "&"
             or all(word in found for word in words(query)))
 
 
