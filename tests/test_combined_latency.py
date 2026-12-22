@@ -119,11 +119,10 @@ class CombinedLatencyTests(unittest.TestCase):
              patch("torrent_finder.libgen.requests.get", side_effect=timeout) as request:
             control = SearchControl(30)
             with self.assertRaises(SearchInterrupted):
-                control.run_engine("books", "Libgen", lambda: libgen.search("Saki"), threading.Semaphore(1))
+                control.run_engine(lambda: libgen.search("Saki"), threading.Semaphore(1))
         self.assertEqual(request.call_count, 2)
         self.assertEqual(request.call_args_list[0].kwargs["timeout"], (3, 6))
         self.assertEqual(request.call_args_list[1].kwargs["timeout"], (2.5, 2.5))
-        self.assertEqual(control.timeouts(), {("books", "Libgen")})
 
     def test_request_deadlines_do_not_leak_into_normal_searches_or_downloads(self):
         request = Mock()
