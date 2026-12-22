@@ -134,5 +134,33 @@ class KnabenAutoBackupTests(unittest.TestCase):
                 self.assertEqual(engine.mode, "auto")
 
 
+class CredentialFileTests(unittest.TestCase):
+    def setUp(self):
+        self.path = temporary_folder(self) / "credentials.json"
+        for name, value in (("_CRED_FILE", self.path), ("_file_cache", None)):
+            patcher = patch.object(credentials, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        environment = patch.dict(os.environ)
+        environment.start()
+        self.addCleanup(environment.stop)
+        for key in credentials._FILE_KEYS:
+            os.environ.pop(key, None)
+
+    def test_a_login_saved_or_cleared_in_another_window_is_used(self):
+        self.assertIsNone(credentials.jimaku_api_key())
+        self.path.write_text('{"jimaku_api_key": "fixture"}', encoding="utf-8")
+        self.assertEqual(credentials.jimaku_api_key(), "fixture")
+        self.path.write_text("{}", encoding="utf-8")
+        self.assertIsNone(credentials.jimaku_api_key())
+
+    def test_a_file_damaged_later_is_reported_without_losing_this_sessions_logins(self):
+        self.path.write_text('{"jimaku_api_key": "fixture"}', encoding="utf-8")
+        self.assertEqual(credentials.jimaku_api_key(), "fixture")
+        self.path.write_text("{", encoding="utf-8")
+        self.assertEqual(credentials.jimaku_api_key(), "fixture")
+        self.assertIn("preserved", credentials.storage_problem())
+
+
 if __name__ == "__main__":
     unittest.main()

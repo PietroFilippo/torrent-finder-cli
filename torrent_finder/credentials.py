@@ -39,6 +39,7 @@ def _transaction():
 _FILE_KEYS = credential_file_keys()
 
 _file_cache: dict | None = None
+_file_version = None  # identity of the file version _file_cache was read from
 _file_problem = ""  # the file that could not be read or migrated; "" when none
 
 
@@ -102,19 +103,23 @@ def _migrate_legacy_file() -> None:
 
 
 def _load_file() -> dict:
-    """Read the gitignored JSON file once, tolerating a missing/broken file."""
-    global _file_cache, _file_problem
+    """The gitignored JSON file, read again only when another window has saved it;
+    tolerates a missing/broken file."""
+    from torrent_finder import store
+    global _file_cache, _file_problem, _file_version
     with _lock:
-        if _file_cache is None:
+        if _file_cache is None or store._file_signature(str(_CRED_FILE)) not in (None, _file_version):
             try:
                 with _transaction():
                     _migrate_legacy_file()
+                    _file_version = store._file_signature(str(_CRED_FILE))
                     _file_cache = _read_credentials(_CRED_FILE) if _CRED_FILE.exists() else {}
                 _file_problem = ""
             except (OSError, ValueError):
                 # Do not cache a transient read error as an empty credential store.
                 _file_problem = str(_CRED_FILE)  # storage_problem() says it when asked
-                return {}
+                _file_version = None  # try again next time
+                return _file_cache or {}
         return _file_cache
 
 
