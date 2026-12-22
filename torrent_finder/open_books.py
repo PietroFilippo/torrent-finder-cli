@@ -35,7 +35,7 @@ import requests
 from torrent_finder.constants import machine_state_path
 from torrent_finder.direct_download import Cancelled, save_response
 from torrent_finder.i18n import t
-from torrent_finder.result_view import _APOSTROPHES, _BOOK_FORMATS, words
+from torrent_finder.result_view import _BOOK_FORMATS, words
 from torrent_finder.search_control import search_request, search_stopped
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_result import SearchResult
@@ -106,16 +106,22 @@ def _language(code: str) -> str:
     return _LANGUAGES.get(code.casefold(), code)
 
 
-def _plain_words(text: str) -> tuple:
-    """``words``, ignoring apostrophes ("Alices" finds "Alice's") and quicker
-    for the catalog's mostly plain-ASCII titles."""
-    text = _APOSTROPHES.sub("", text)
-    return tuple(re.findall(r"[^\W_]+", text.casefold())) if text.isascii() else words(text)
+_POSSESSIVE = re.compile(r"(\w+)['’]s\b", re.I)
 
 
-def _query_words(query: str, split=words) -> tuple:
+def _haystack(text: str) -> str:
+    """The words of *text*, one space around each, for the catalog search. "Alice's"
+    is findable as "alice" and as "alices"; French "d'une" is not "dune"."""
+    if "'" in text or "’" in text:
+        text += "".join(f" {owner}s" for owner in _POSSESSIVE.findall(text))
+    # Most titles are plain ASCII, where the quick way finds the same words.
+    found = re.findall(r"[^\W_]+", text.casefold()) if text.isascii() else words(text)
+    return f" {' '.join(found)} "
+
+
+def _query_words(query: str) -> tuple:
     """The title and author words of *query*: "Dune epub" asks for "Dune"."""
-    found = split(query)
+    found = words(query)
     return tuple(word for word in found if word not in _BOOK_FORMATS) or found
 
 
@@ -147,7 +153,7 @@ def _parse_catalog(data: bytes) -> "list[_Book]":
                 continue
             author = _author(authors.split(";")[0])
             books.append(_Book(int(number), title, author, _language(language.split(";")[0].strip()),
-                               f" {' '.join(_plain_words(f'{title} {author}'))} "))
+                               _haystack(f"{title} {author}")))
     if not books:
         raise ValueError("no books in the catalog")  # i18n: ignore — caught by the callers
     return books
@@ -214,7 +220,7 @@ def _catalog() -> "list[_Book]":
 
 def search_gutenberg(query: str) -> "list[SearchResult]":
     """Gutenberg texts whose title and author hold every word of *query*, closest titles first."""
-    wanted = _query_words(query, _plain_words)
+    wanted = _query_words(query)
     if not wanted:
         return []
     found = [book for book in _catalog() if all(f" {word} " in book.words for word in wanted)]
