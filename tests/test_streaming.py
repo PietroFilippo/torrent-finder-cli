@@ -293,7 +293,8 @@ class NodeCliLaunchTests(unittest.TestCase):
 
     def test_unrecognised_wrapper_is_refused_instead_of_run_through_cmd(self):
         self.assertIsNone(self.command(self.write("webtorrent.cmd", "@echo %*\n")))
-        self.assertIn("isn't a recognised npm launcher", self.screen.file.getvalue())
+        # Whitespace aside: a long temporary folder wraps the sentence.
+        self.assertIn("isn't a recognised npm launcher", " ".join(self.screen.file.getvalue().split()))
 
 
 class MagnetNameTests(unittest.TestCase):

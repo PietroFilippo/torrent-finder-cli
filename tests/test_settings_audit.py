@@ -184,7 +184,7 @@ class InstallKindTests(unittest.TestCase):
     def kind(self, package: Path) -> str:
         package.mkdir(parents=True)
         with patch.object(updates, "_REPO_DIR", str(package)):
-            return updates.install_kind()
+            return isolation.INSTALL_KIND()
 
     def test_an_install_inside_someone_elses_repository_is_not_a_checkout(self):
         # "git" would offer that repository's commits and run git pull in it.

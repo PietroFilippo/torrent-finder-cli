@@ -147,11 +147,11 @@ class UnreadableRowsTests(unittest.TestCase):
 
 class NotSearchedTests(unittest.TestCase):
     def test_f_droid_with_a_typed_tag_was_not_searched(self):
-        provider = MobileProvider()
-        next(e for e in provider.engines if e.name == "F-Droid").set_mode("on")
         with patch.object(MobileProvider, "_search_knaben", lambda self, q: []), \
              patch.object(MobileProvider, "_search_apibay", lambda self, q: []), \
              patch.object(fdroid, "search", return_value=[]) as fdroid_search:
+            provider = MobileProvider()  # its engines keep the patched methods
+            next(e for e in provider.engines if e.name == "F-Droid").set_mode("on")
             results = SearchSession([provider], ["Organic Maps apk"]).run()
         fdroid_search.assert_called_once_with("Organic Maps")
         attempts = {d.query: d for d in results.session.diagnostics if d.engine == "F-Droid"}

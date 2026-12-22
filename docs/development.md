@@ -12,11 +12,12 @@ the code, and [the ADRs](adr/) for decisions with history.
 
 ## Tests
 
-The suite is headless and never touches public network services or your real
-settings (`tests/isolation.py` redirects saved data to a temporary folder; the
-qBittorrent tests talk to a local HTTP server, and when aria2c is installed one
-test downloads from one). Run it from the repository root, since some tests
-import `scripts`; pytest is not a dependency (`pip install pytest`):
+The suite is headless and never touches public network services, your real
+settings or your logins: `tests/isolation.py` redirects saved data to a
+temporary folder, clears credential variables, and fails any test that asks for
+a real host. The qBittorrent tests talk to a local HTTP server, and when aria2c
+is installed one test downloads from one. Run it from the repository root, since
+some tests import `scripts`; pytest is not a dependency (`pip install pytest`):
 
 ```bash
 python -m unittest discover -s tests
@@ -27,6 +28,8 @@ The release workflow, the only CI, runs on tag pushes and manual runs. It runs
 unittest on Linux under Python 3.10 and the newest Python, with the newest
 versions of the unpinned dependencies. Keep code 3.10-compatible, run both
 runners locally, and before a release also try the newest Rich and Python 3.10.
+The oldest supported Rich is 13.7 and readchar 4.0.2: older ones break the menus
+or the keys.
 
 Every `tests/test_*.py` imports `isolation` first (`conftest.py` covers pytest
 only). It starts each test from one baseline: the Simple design, English, no
