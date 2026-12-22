@@ -284,6 +284,16 @@ def extract_episode_number(filename: str) -> str | None:
     return None
 
 
+# "S02E01", "Show S2 - 01", "Season 2/01.mkv"
+_SEASON = re.compile(r"(?<![A-Za-z0-9])S(?:eason)?[ ._]?(\d{1,2})(?=E\d|[^A-Za-z0-9]|$)", re.IGNORECASE)
+
+
+def _season_number(path: str) -> int | None:
+    """The season a file's name gives, or else its folders'; None when unnamed."""
+    found = _SEASON.findall(path)
+    return int(found[-1]) if found else None
+
+
 VIDEO_EXTENSIONS = {".mkv", ".mp4", ".avi", ".m4v", ".mov", ".webm", ".ts", ".m2ts", ".wmv", ".flv"}
 SUBTITLE_EXTENSIONS = {".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx"}
 ENGLISH_LANG_TAGS = {"en", "eng", "english"}
@@ -331,6 +341,7 @@ def match_subtitles_for(video_path: str, files: list[TorrentFile]) -> list[Torre
     v_dir = os.path.dirname(video_path)
     v_stem = os.path.splitext(os.path.basename(video_path))[0]
     v_ep = extract_episode_number(video_path)
+    v_season = _season_number(video_path)
 
     exact: list[TorrentFile] = []
     tagged: list[TorrentFile] = []
@@ -354,7 +365,8 @@ def match_subtitles_for(video_path: str, files: list[TorrentFile]) -> list[Torre
                 or f_dir.startswith(v_dir + "/")
                 or v_dir.startswith(f_dir + "/")
             )
-            if f_ep == v_ep and (same_branch or not v_dir):
+            same_season = None in (v_season, season := _season_number(f.name)) or season == v_season
+            if f_ep == v_ep and same_season and (same_branch or not v_dir):
                 episode.append(f)
 
     ordered = exact + tagged + episode
@@ -380,7 +392,8 @@ def is_multi_episode(files: list[TorrentFile]) -> bool:
 
 
 def sort_episodes(files: list[TorrentFile]) -> list[TorrentFile]:
-    """Return video files sorted by extracted episode number, name as tiebreaker.
+    """Return video files sorted by season, then episode number, name as tiebreaker.
+    Specials (season 0) follow the seasons.
 
     Files without an extractable episode number sort to the end but retain
     their original relative order via the filename fallback.
@@ -388,7 +401,8 @@ def sort_episodes(files: list[TorrentFile]) -> list[TorrentFile]:
     def key(f: TorrentFile):
         ep = extract_episode_number(f.name)
         ep_num = int(ep) if ep and ep.isdigit() else 1_000_000
-        return (ep_num, f.name.lower())
+        season = _season_number(f.name)
+        return (ep_num == 1_000_000, 1 if season is None else season or 1000, ep_num, f.name.lower())
     return sorted(video_files(files), key=key)
 
 
