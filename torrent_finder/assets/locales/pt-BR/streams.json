@@ -1,0 +1,6 @@
+{
+  "Delete streams when they end: ON": "Apagar streams ao terminar: ativo",
+  "Delete streams when they end: OFF": "Apagar streams ao terminar: inativo",
+  "A stream saves its video in your temp folder. OFF keeps it, so watching it again needs no new download; ON deletes it when the stream ends. Your downloads are never touched.\nStreams folder: {folder}": "Um stream salva o vídeo na sua pasta temporária. Inativo mantém o arquivo, e assistir de novo não exige outro download; ativo o apaga quando o stream termina. Seus downloads nunca são afetados.\nPasta dos streams: {folder}",
+  "[warning] Couldn't delete all of the streamed files: {folder}[/warning]": "[warning] Não foi possível apagar todos os arquivos do stream: {folder}[/warning]"
+}

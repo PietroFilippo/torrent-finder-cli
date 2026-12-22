@@ -21,6 +21,7 @@ import isolation  # noqa: F401  # redirected settings and the shared test baseli
 from torrent_finder import acquisition, downloader, main, torrent_session
 from torrent_finder.torrent_meta import TorrentFile, TorrentMetadata
 from torrent_finder.torrent_session import TorrentSession
+from torrent_finder.state import save_setting
 from isolation import isolate_store
 
 MAGNET = "magnet:?xt=urn:btih:" + "a" * 40
@@ -217,6 +218,38 @@ class StreamOutcomeTests(unittest.TestCase):
                 outcome, _ = self.stream(adapter, KeyboardInterrupt)
                 self.assertEqual(outcome, "cancelled")
                 self.assertNotIn("error", self.screen.file.getvalue().lower())
+
+    def test_a_streams_files_are_kept_or_deleted_as_chosen(self):
+        isolate_store(self)
+        root = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(root.cleanup)
+        other = os.path.join(root.name, "another torrent.mkv")
+        with open(other, "w"):
+            pass
+        for adapter, option in ((downloader.stream_with_webtorrent, "--out"), (downloader.stream_with_peerflix, "--path")):
+            for delete in (False, True):
+                for end in (0, 1, KeyboardInterrupt()):  # ended, failed, cancelled
+                    save_setting(downloader.DELETE_STREAMS_SETTING, delete)
+                    folders = []
+
+                    def watch(command, *_args, **_kwargs):
+                        folders.append(command[command.index(option) + 1])
+                        with open(os.path.join(folders[-1], f"Ep {len(folders)}.mkv"), "w"):
+                            pass  # still there for the next episode, and for going back
+                        self.assertEqual(len(os.listdir(folders[-1])), len(folders))
+                        # A kept film is complete at the start: webtorrent must not quit for that.
+                        self.assertEqual("--keep-seeding" in command, option == "--out")
+                        if len(folders) == 1:
+                            return 1, "next"
+                        if isinstance(end, KeyboardInterrupt):
+                            raise end
+                        return end, "none"
+                    with self.subTest(option=option, delete=delete, end=end), \
+                            patch.object(downloader, "streams_folder", return_value=root.name):
+                        self.stream(adapter, watch)
+                        self.assertEqual(os.path.exists(folders[0]), not delete)
+                        self.assertTrue(os.path.exists(other))
+                        shutil.rmtree(folders[0], ignore_errors=True)
 
     def test_backend_error_output_reaches_the_log_even_in_quiet_mode(self):
         code = "import sys; sys.stderr.write('tracker exploded\\n'); sys.exit(3)"

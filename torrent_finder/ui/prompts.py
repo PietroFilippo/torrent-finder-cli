@@ -1317,6 +1317,32 @@ def _toggle_unpack(item) -> None:
     save_setting(SETTING, on)
     item.label = _unpack_label(on)
 
+def _delete_streams_label(on: bool) -> str:
+    return t("Delete streams when they end: ON") if on else t("Delete streams when they end: OFF")
+
+
+def _delete_streams_help() -> str:
+    from torrent_finder.downloader import streams_folder
+    return t("A stream saves its video in your temp folder. OFF keeps it, so watching it again needs no new download; "
+             "ON deletes it when the stream ends. Your downloads are never touched.\nStreams folder: {folder}",
+             folder=escape(streams_folder()))
+
+
+def _delete_streams_item() -> SelectItem:
+    from torrent_finder.downloader import DELETE_STREAMS_SETTING
+    from torrent_finder.state import load_setting
+    return SelectItem(label=_delete_streams_label(bool(load_setting(DELETE_STREAMS_SETTING, False))),
+                      value="toggle_delete_streams", is_action=True, description=_delete_streams_help())
+
+
+def _toggle_delete_streams(item) -> None:
+    from torrent_finder.downloader import DELETE_STREAMS_SETTING
+    from torrent_finder.state import load_setting, save_setting
+    on = not bool(load_setting(DELETE_STREAMS_SETTING, False))
+    save_setting(DELETE_STREAMS_SETTING, on)
+    item.label = _delete_streams_label(on)
+
+
 def download_dir_prompt() -> None:
     """Pick the default download directory. Persists via ``save_setting`` and
     returns to the caller — no return value. Applies to aria2, webtorrent /
@@ -1362,12 +1388,16 @@ def download_dir_prompt() -> None:
             is_action=True,
             description=t(downloads_ui.SETTING_HELP),
         ),
+        _delete_streams_item(),
         SelectItem(label=t("Back"), value="back", is_action=True),
     ]
 
     def toggle(idx, items):
         if items[idx].value == "__background__":
             downloads_ui.toggle_setting(items[idx])
+            return True
+        if items[idx].value == "toggle_delete_streams":
+            _toggle_delete_streams(items[idx])
             return True
         if items[idx].value != "__unpack__":
             return False
@@ -1934,6 +1964,8 @@ def download_method_prompt(
         is_action=True,
         description=t(_UNPACK_DESCRIPTION),
     ))
+    if show_streaming:
+        items.append(_delete_streams_item())
 
     # --- Trailing actions ---
     items.append(SelectItem(
@@ -1975,6 +2007,9 @@ def download_method_prompt(
             return True  # Stay in menu
         if items[idx].value == "toggle_unpack":
             _toggle_unpack(items[idx])
+            return True
+        if items[idx].value == "toggle_delete_streams":
+            _toggle_delete_streams(items[idx])
             return True
         if items[idx].value == "toggle_background":
             downloads_ui.toggle_setting(items[idx])

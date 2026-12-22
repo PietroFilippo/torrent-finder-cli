@@ -270,7 +270,9 @@ looked up or closed by process name. Keys during a stream are read by
 restored before `_KeyListener.set()` returns so the next menu reads keys
 normally; arrow and function keys are skipped whole. The child gets
 `stdin=DEVNULL`. Stream adapters return `ended`, `failed`,
-`cancelled` or `unavailable`. The backend's stderr goes to a small log in the
+`cancelled` or `unavailable`. Each torrent streams into its own folder under
+`streams_folder()`, which `_stream_files_done` removes at the end when
+`settings.delete_streams` is on (off by default). The backend's stderr goes to a small log in the
 temp folder, so a nonzero exit is reported with its last lines.
 
 On Windows, npm's `.cmd` wrappers for webtorrent / peerflix are resolved by

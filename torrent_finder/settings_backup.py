@@ -15,7 +15,7 @@ from torrent_finder.search_profiles import ProfileLibrary
 from torrent_finder.state import _KNABEN_ON, _knaben_on_by_default, compact_history, load_history
 
 PREFERENCES = {"download_dir", "hide_stream_output", "search_profiles", "combined_search", "appearance",
-               "language", "background_downloads"}
+               "language", "background_downloads", "delete_streams"}
 
 
 def _object(value, allowed=None):
@@ -107,7 +107,7 @@ def validate_payload(data):
     for key, value in settings.items():
         if key == "download_dir" and value is not None and not isinstance(value, str):
             raise ValueError(t("Invalid download folder"))
-        if key == "hide_stream_output" and type(value) is not bool:
+        if key in ("hide_stream_output", "delete_streams") and type(value) is not bool:
             raise ValueError(t("Invalid stream preference"))
         if key == _KNABEN_ON and value is not True:
             raise ValueError(t("Invalid engine settings"))
