@@ -50,7 +50,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertLessEqual(width, 1890 if entry.wide else 1080)
                 self.assertEqual(entry.wide, width > height)  # wide works are landscape, plates are not
                 self.assertEqual(len(rows), height)
-                self.assertIn(entry.year, entry.credit)
+                self.assertIn(entry.year, entry.credit_label())
 
     def test_no_painting_keeps_a_band_of_paper_at_its_edges(self):
         """Printed margins are cropped away at build time: a solid lit band at an

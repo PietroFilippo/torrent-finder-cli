@@ -679,17 +679,6 @@ def empty_reason_line(outcome: EmptySearch) -> str:
     return ""
 
 
-def unsearched_reason(results) -> str:
-    """Why an empty search found nothing when none of its sources answered: the
-    first failure as a notice (RuTracker's Cloudflare check, a rejected login,
-    "Movies / YTS: Request timed out…"). "" when there are results, no session,
-    any source answered (then "no results" is true) or the user stopped it."""
-    outcome = empty_search(results)
-    if outcome.kind != "failed":
-        return ""
-    return outcome.reasons[0] if outcome.reasons else t("No source answered.")
-
-
 def results_status(scroll_offset: int, visible_count: int, total: int, current_page: int,
                    total_pages: int, picked: "frozenset[int]", failed: bool = False, stopped: bool = False) -> str:
     """Header status: visible rows, page and picks; *failed* when no source

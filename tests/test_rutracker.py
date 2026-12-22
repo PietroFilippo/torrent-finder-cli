@@ -150,7 +150,7 @@ class EmptyBecauseBlockedTests(unittest.TestCase):
     def test_a_search_no_source_could_run_says_so(self):
         from torrent_finder.ui import table
         results, reason = self.search(RuTrackerProvider())
-        self.assertEqual(table.unsearched_reason(results), reason)
+        self.assertEqual(table.empty_search(results), table.EmptySearch("failed", (reason,), 1))
         self.assertEqual(table.results_status(0, 0, 0, 0, 1, frozenset(), failed=True), "search failed")
 
     def test_nothing_found_by_a_source_that_answered_is_still_no_results(self):
@@ -160,8 +160,8 @@ class EmptyBecauseBlockedTests(unittest.TestCase):
             def _init_engines(self):
                 return [SearchEngine("Nyaa", "", lambda query: [])]
         results, _reason = self.search(RuTrackerProvider(), EmptyAnime())
-        self.assertEqual(table.unsearched_reason(results), "")  # Nyaa answered: nothing is there
-        self.assertEqual(table.unsearched_reason([]), "")  # no session, no diagnosis
+        self.assertEqual(table.empty_search(results).kind, "partial")  # Nyaa answered: nothing is there
+        self.assertEqual(table.empty_search([]), table.EmptySearch())  # no session, no diagnosis
 
     def test_the_reason_leads_the_empty_table_in_any_window(self):
         import io

@@ -76,13 +76,6 @@ def _query(query: str) -> dict:
     return payload
 
 
-def _sparql(query: str) -> dict | None:
-    try:
-        return _query(query)
-    except CatalogError:
-        return None
-
-
 def _esc(s: str) -> str:
     return s.replace("\\", "\\\\").replace('"', '\\"')
 

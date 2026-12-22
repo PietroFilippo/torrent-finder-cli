@@ -222,10 +222,6 @@ def _profile_rows(profile: object) -> list[tuple]:
     return lines
 
 
-def _profile(profile: object) -> list[Text]:
-    return _pairs(_profile_rows(profile))
-
-
 def credentials() -> list[Text]:
     """Every login and key, set or not."""
     from torrent_finder.credential_registry import CREDENTIAL_REGISTRY

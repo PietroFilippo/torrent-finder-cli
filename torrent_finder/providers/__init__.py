@@ -187,12 +187,6 @@ def display_name_for(slug: str) -> str:
     return provider_display_label(p) if p else slug
 
 
-def icon_for(slug: str) -> str:
-    """Return the icon for a provider slug, or a generic fallback."""
-    p = get_provider_by_slug(slug)
-    return p.icon if p else "🔍"
-
-
 def group_for(provider) -> "ProviderGroup | None":
     """Return the display ProviderGroup that contains this provider, or None.
 

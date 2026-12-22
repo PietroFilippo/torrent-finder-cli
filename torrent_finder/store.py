@@ -275,10 +275,6 @@ def _initial_load(target_path: str, legacy_paths: list[str]):
     return merged, None, None
 
 
-def _load_initial_state(target_path: str, legacy_paths: list[str]) -> dict:
-    return _initial_load(target_path, legacy_paths)[0]
-
-
 def _seed(document: dict):
     """Operation that writes a migration whose first save failed, if still absent."""
     def apply(data):

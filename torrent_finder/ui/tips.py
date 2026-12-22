@@ -275,11 +275,6 @@ def category_label(name: str) -> str:
     return t(name, ctx="tip category")
 
 
-def iter_tip_categories() -> tuple[TipCategory, ...]:
-    """Return the full categorized tip catalog."""
-    return TIP_CATEGORIES
-
-
 def iter_tips(*, rotating_only: bool = False) -> tuple[Tip, ...]:
     """Return all tips in display order."""
     return tuple(
@@ -325,8 +320,6 @@ def _folded(text: str) -> str:
     return "".join(character for character in decomposed if not unicodedata.combining(character))
 
 
-# Backwards-compatible flat pool (English) for existing callers.
-TIPS: list[str] = [tip.text for tip in iter_tips(rotating_only=True)]
 _ROTATING = iter_tips(rotating_only=True)
 
 

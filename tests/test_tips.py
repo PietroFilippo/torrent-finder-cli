@@ -50,8 +50,7 @@ class TipsLanguageTests(unittest.TestCase):
                 self.assertEqual(category.display_name(), label)
                 self.assertEqual(find_tips(category=identity), [(category, tip) for tip in category.tips])
 
-    def test_display_switches_language_without_changing_text_tags_or_flat_pool(self):
-        pool = list(tips.TIPS)
+    def test_display_switches_language_without_changing_text_or_tags(self):
         records = [(tip, tip.text, tip.tags) for tip in tips.iter_tips()]
         for language in ("pt-BR", "qps", "en"):
             i18n.use(language)
@@ -68,7 +67,6 @@ class TipsLanguageTests(unittest.TestCase):
                         self.assertIn("~", tip.display_text())
                     else:
                         self.assertNotEqual(tip.display_text(), text)
-            self.assertEqual(tips.TIPS, pool)
 
     def test_search_matches_both_languages_and_english_tags(self):
         i18n.use("pt-BR")

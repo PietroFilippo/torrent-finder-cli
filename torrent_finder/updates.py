@@ -237,11 +237,6 @@ def notice_line(info: "dict | None") -> str:
     )
 
 
-def update_notice(force: bool = False) -> str:
-    """Convenience: check + format in one call (keeps the original call site)."""
-    return notice_line(check_for_update(force=force))
-
-
 # ---- installing -------------------------------------------------------------
 
 _STEP_TIMEOUT = 900          # seconds one installer command may run

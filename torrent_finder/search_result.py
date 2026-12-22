@@ -118,13 +118,6 @@ class SearchResult(MutableMapping[str, Any]):
 
         return cls(**fields, handle=handle, extra=extra)
 
-    def to_dict(self) -> dict[str, Any]:
-        data = {key: getattr(self, attr) for key, attr in _FIELD_KEYS.items()}
-        data["handle"] = dict(self.handle)
-        data.update(self.handle)
-        data.update(self.extra)
-        return data
-
     def __getitem__(self, key: str) -> Any:
         if key in _FIELD_KEYS:
             return getattr(self, _FIELD_KEYS[key])
@@ -206,7 +199,3 @@ class SearchResult(MutableMapping[str, Any]):
 
 def normalize_result(row: Mapping[str, Any] | SearchResult) -> SearchResult:
     return SearchResult.from_mapping(row)
-
-
-def normalize_results(rows: list[Mapping[str, Any] | SearchResult]) -> list[SearchResult]:
-    return [normalize_result(row) for row in rows]
