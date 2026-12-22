@@ -45,9 +45,6 @@ def result_identity(row) -> tuple:
         return ("torrent", value.lower())
     return (row.get("source", ""), row.get("page_url") or value or row.get("name"))
 
-# Compatibility name for callers that inspect combined notices.
-from torrent_finder.search_session import SearchResults as CombinedResults
-
 
 @dataclass(frozen=True)
 class EngineProgress:

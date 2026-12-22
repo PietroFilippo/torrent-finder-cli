@@ -14,7 +14,8 @@ from torrent_finder.search_profiles import ProfileLibrary
 from torrent_finder.acquisition import PickOutcome
 from torrent_finder.providers.anime_provider import AnimeProvider
 from torrent_finder.providers.manga_provider import MangaProvider
-from torrent_finder.providers.combined_provider import CombinedProvider, CombinedResults
+from torrent_finder.providers.combined_provider import CombinedProvider
+from torrent_finder.search_session import SearchResults
 from torrent_finder.ui import combined, prompts, search_progress, table, theme
 from isolation import isolate_store
 
@@ -99,8 +100,8 @@ class CombinedUITests(unittest.TestCase):
         frames = io.StringIO()
         provider = CombinedProvider([AnimeProvider(), MangaProvider()])
         provider.restore({})
-        results = CombinedResults([dict(name="Saki", source="Nyaa", provider_slug="anime")],
-                                  ["Madokami: not logged in"])
+        results = SearchResults([dict(name="Saki", source="Nyaa", provider_slug="anime")],
+                                ["Madokami: not logged in"])
         with patch("sys.argv", ["torrent", "-y", "-t", "all", "-q", "Saki"]), \
              patch.object(main, "console") as console, \
              patch.object(main, "advise_limited_terminal"), \

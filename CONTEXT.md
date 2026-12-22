@@ -74,8 +74,8 @@ they match names only. Search errors become notices alongside partial results.
 History's optional `search_profile` snapshots reproduce combined settings.
 Creator facets stay on concrete providers. Keyword, creator and alternate-title
 flows share the session executor. `SearchResults` is a list with notices and a
-session reference (`CombinedResults` remains a compatibility alias). The result
-table can show an empty list while keeping diagnostics and retry available.
+session reference. The result table can show an empty list while keeping
+diagnostics and retry available.
 See [ADR-0014](docs/adr/0014-bounded-combined-search.md) for the latency correction
 to ADR-0013's original coordinator scheduling.
 

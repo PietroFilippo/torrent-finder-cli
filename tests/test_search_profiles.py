@@ -8,7 +8,8 @@ import isolation  # noqa: F401  # redirected settings and the shared test baseli
 from torrent_finder import main, state, store
 from torrent_finder.providers.anime_provider import AnimeProvider
 from torrent_finder.providers.manga_provider import MangaProvider
-from torrent_finder.providers.combined_provider import CombinedProvider, CombinedResults
+from torrent_finder.providers.combined_provider import CombinedProvider
+from torrent_finder.search_session import SearchResults
 from torrent_finder.search_profiles import ProfileLibrary
 from isolation import isolate_store, restart_store
 
@@ -165,7 +166,7 @@ class ProfileTests(unittest.TestCase):
              patch.object(main, "browse_results", return_value="next"), \
              patch.object(main, "_handle_whats_next", return_value="EXIT"), patch.object(main, "_goodbye"), \
              patch.object(main, "ProgressScreen"), \
-             patch.object(provider, "search_many", return_value=CombinedResults([{"name": "Example"}])):
+             patch.object(provider, "search_many", return_value=SearchResults([{"name": "Example"}])):
             main._main_loop(args)
         self.assertEqual(provider.selected_slugs, {"manga"})
         self.assertEqual(provider.result_sort, "newest")
