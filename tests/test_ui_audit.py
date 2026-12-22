@@ -467,3 +467,21 @@ class SearchPromptTests(unittest.TestCase):
         self.assertEqual(self.prompts_after([["Dune", "Emma"]], cancelled)[1], ("Emma", ["Dune"]))
         # Esc from the results: the search is in RECENT, and the field is empty for the next one.
         self.assertEqual(self.prompts_after([["Dune"]], ("back", None))[1], ("", []))
+
+
+class BatchCopyTests(unittest.TestCase):
+    def test_a_magnet_that_could_not_be_fetched_lists_its_page(self):
+        rows = [{"name": "Dune", "source": "Apibay", "info_hash": "a" * 40},
+                {"name": "Hades", "source": "FitGirl", "page_url": "https://fitgirl-repacks.site/hades/"},
+                {"name": "Vol 1", "source": "Madokami", "mdk_path": "/x.cbz", "page_url": "https://manga.madokami.al/x"}]
+        for chosen in ([0, 1, 2], [1]):
+            screen = Console(file=io.StringIO(), width=100, color_system=None)
+            with self.subTest(chosen=chosen), patch.object(main, "console", screen), patch.object(main, "clear_screen"), \
+                 patch.object(main, "_magnet_for", side_effect=lambda row: "magnet:?x" if row["name"] == "Dune" else None), \
+                 patch.object(main, "_copy_to_clipboard", return_value=True), patch.object(main, "wait_key"):
+                main._batch_copy_magnets(get_provider("games"), rows, chosen)
+            said = screen.file.getvalue()
+            self.assertIn("Couldn't fetch the magnet of 1", said)
+            self.assertIn("Grab manually: https://fitgirl-repacks.site/hades/", said)
+            self.assertNotIn("manga.madokami.al", said)
+            self.assertEqual("1 skipped (no magnet link)" in said, len(chosen) == 3)
