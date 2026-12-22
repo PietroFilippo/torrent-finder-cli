@@ -1249,10 +1249,10 @@ def subtitle_source_prompt(current: dict | None = None) -> dict:
             t("External subtitle file"), t("Path to a .srt, .ass, .ssa, .vtt, .sub or .idx file.")))
         if not isinstance(path, str) or path == "GO_BACK":
             return current
-        path = path.strip().strip('"').strip("'")
+        path = os.path.expanduser(path.strip().strip('"').strip("'"))
         if not path:
             return current
-        if not os.path.exists(path):
+        if not os.path.isfile(path):
             console.print(t('[warning] File not found: {value}[/warning]', value=escape(path)))
             console.print(t("[muted]Press [key]any key[/key] to continue…[/muted]"))
             wait_key()
