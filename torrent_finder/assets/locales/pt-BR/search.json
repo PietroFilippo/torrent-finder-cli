@@ -199,7 +199,7 @@
   "Back to results": "Voltar aos resultados",
   "Search diagnostics › {names}": "Diagnóstico da busca › {names}",
   "Search diagnostics": "Diagnóstico da busca",
-  "↑/↓ read • Enter action • Esc results": "↑/↓ ler • Enter agir • Esc resultados",
+  "↑/↓ read • Enter action • Esc results": "↑/↓ ler • Enter executar • Esc resultados",
   "{n} saved": {
     "one": "{n} salvo",
     "other": "{n} salvos"
