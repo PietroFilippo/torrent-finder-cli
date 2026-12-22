@@ -47,5 +47,18 @@ class TitleYearTests(unittest.TestCase):
         self.assertEqual(movie_title_score("Wonder.Woman.1984.2020.2160p", "Wonder Woman 1984"), 3)
 
 
+class BracketedTitleTests(unittest.TestCase):
+    def test_a_title_in_brackets_is_a_title(self):
+        for name, query in (("[SubsPlease] [Oshi no Ko] - 01 (1080p) [ABCD1234].mkv", "Oshi no Ko"),
+                            ("[Nekomoe kissaten][Sousou no Frieren][01][1080p]", "Sousou no Frieren"),
+                            ("[REC] 2007 1080p BluRay", "[REC]")):
+            with self.subTest(name=name):
+                self.assertEqual(title_score(name, query), 3)
+                self.assertEqual(movie_title_score(name, query), 3)
+
+    def test_a_release_group_is_not_a_title(self):
+        self.assertEqual(title_score("[Judas] One Piece - 01 [1080p]", "Judas"), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

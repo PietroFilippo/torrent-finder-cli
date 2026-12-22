@@ -96,25 +96,40 @@ def words(text: str) -> tuple[str, ...]:
 
 
 _YEAR_TOKEN = re.compile(r"\b(?:19|20)\d{2}\b")
+_BRACKETED = re.compile(r"\[([^\]]*)\]")
+# Where release details start after a title.
+_TITLE_END = re.compile(
+    r"(?:\b(?:19|20)\d{2}\b|\b\d{3,4}p\b|\bS\d{1,2}(?:E\d+)?\b"
+    r"|\b(?:blu[- .]?ray|web[- .]?(?:dl|rip)|bdrip|hdtv|x26[45]|hevc|repack)\b"
+    r"|\s+-\s+\d+(?:\b|\s)|\b(?:v\d+\.\d+|build\s+\d+))", re.I)
+
+
+def _without_brackets(name: str, wanted: tuple) -> str:
+    """*name* without its [bracketed] parts, which are groups and tags, except
+    the searched title itself: "[SubsPlease] [Oshi no Ko] - 01", or "[REC] 2007"
+    where nothing else could be the title (a lone word may be a group: "[Judas]
+    One Piece")."""
+    def unless(keeps):
+        return _BRACKETED.sub(lambda m: f" {m.group(1)} " if keeps(words(m.group(1))) else " ", name)
+    bare = unless(lambda inner: len(inner) > 1 and inner == wanted[:len(inner)])
+    end = _TITLE_END.search(bare)
+    if wanted and not words(bare[:end.start()] if end else bare):
+        return unless(lambda inner: inner == wanted)
+    return bare
 
 
 def media_title(name: str, keep=()) -> str:
     """Strip common release tags, preserving sequel/subtitle words.
 
-    Numbers the searched title has (*keep*, its words: "Cyberpunk 2077",
+    Numbers the searched title has (*keep*, its words in order: "Cyberpunk 2077",
     "1984") are title words, not years or episodes. Of several bare years only
     the last is the release year: "Blade Runner 2049 (2017)" keeps "2049"."""
+    name = _without_brackets(name, tuple(keep))
     keep = set(keep)
-    name = re.sub(r"\[[^\]]*\]", " ", name)
     name = re.sub(r"\.(?:mkv|mp4|avi|torrent)$", "", name, flags=re.I)
     years = [match.start() for match in _YEAR_TOKEN.finditer(name)]
-    boundaries = re.finditer(
-        r"(?:\b(?:19|20)\d{2}\b|\b\d{3,4}p\b|\bS\d{1,2}(?:E\d+)?\b"
-        r"|\b(?:blu[- .]?ray|web[- .]?(?:dl|rip)|bdrip|hdtv|x26[45]|hevc|repack)\b"
-        r"|\s+-\s+\d+(?:\b|\s)|\b(?:v\d+\.\d+|build\s+\d+))", name, re.I
-    )
     # A title may itself be a year (1917, 1984). Only strip tags after a title.
-    for boundary in boundaries:
+    for boundary in _TITLE_END.finditer(name):
         text = boundary.group(0)
         if keep and words(text) and set(words(text)) <= keep:
             continue  # the searched title's own number
