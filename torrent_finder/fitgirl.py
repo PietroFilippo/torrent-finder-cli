@@ -38,7 +38,7 @@ from torrent_finder.i18n import N_, t
 from torrent_finder.search_diagnostics import challenge
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_result import SearchResult
-from torrent_finder.search_control import SharedResults, search_request
+from torrent_finder.search_control import SearchInterrupted, SharedResults, search_request
 from torrent_finder.result_view import game_title_query, matches_name, number_variant, possessive_variant
 
 _BASE = "https://fitgirl-repacks.site"
@@ -184,7 +184,7 @@ def _search_once(query: str, wanted: tuple[str, ...]) -> list[SearchResult]:
         try:
             r2 = search_request(session.get, f"{_BASE}/page/2/", params={"s": query}, timeout=30)
             _parse_page(r2.text, results, seen, wanted)
-        except requests.RequestException:
+        except (requests.RequestException, SearchInterrupted):
             pass  # keep what page 1 yielded
     return results
 

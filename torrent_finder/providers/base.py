@@ -18,7 +18,7 @@ from torrent_finder.filters import FilterConfig, FilterPreset, apply_filters, st
 from torrent_finder.i18n import N_, t
 from torrent_finder.search_result import SearchResult, normalize_result
 from torrent_finder.search_errors import SearchError
-from torrent_finder.search_control import Cooldown, search_request
+from torrent_finder.search_control import Cooldown, SearchInterrupted, search_request
 from torrent_finder.search_diagnostics import ACCESS_STATUSES, failure_mark, forget_failures, record_failure
 from torrent_finder.result_view import _APOSTROPHES, plain_spelling, split_release_tags, title_score
 
@@ -335,7 +335,13 @@ class BaseProvider(ABC):
 
     def _search_apibay(self, query: str) -> list[SearchResult]:
         """Search APIBay live, then use its last successful rows on empties."""
-        results = self._search_apibay_live(query)
+        try:
+            results = self._search_apibay_live(query)
+        except SearchInterrupted:  # a slow APIBay used up the time; the attempt still reads as timed out
+            cached = apibay_cache.load(self.slug, query) if self.apibay_cache_enabled else []
+            if not cached:
+                raise
+            return cached
         if not self.apibay_cache_enabled:
             return results
         if results:
@@ -492,7 +498,14 @@ class BaseProvider(ABC):
         results: list[SearchResult] = []
         seen: set[str] = set()
         for category in _SOLIDTORRENTS_CATEGORIES.get(self.solidtorrents_category, (None,)):
-            for row in self._solidtorrents_page(query, category):
+            try:
+                page = self._solidtorrents_page(query, category)
+            except SearchError as error:
+                if not results:
+                    raise
+                record_failure(message=str(error))  # keep the categories that answered
+                break
+            for row in page:
                 if row.info_hash not in seen:
                     seen.add(row.info_hash)
                     results.append(row)
