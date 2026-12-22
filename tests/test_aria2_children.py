@@ -69,8 +69,7 @@ class Aria2ChildrenTests(unittest.TestCase):
                 file.write(bytes(9))
             return Mock(poll=Mock(return_value=7), returncode=7)
         with patch.object(downloader, "has_aria2", return_value=True), \
-                patch.object(downloader.subprocess, "Popen", side_effect=stalled), \
-                patch.object(downloader.subprocess, "run", side_effect=stalled):
+                patch.object(downloader.subprocess, "Popen", side_effect=stalled):
             self.assertEqual(downloader._fetch_torrent_subs(MAGNET, meta, [2]), {})
 
 
