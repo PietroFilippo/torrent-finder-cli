@@ -194,5 +194,18 @@ class InstallKindTests(unittest.TestCase):
         self.assertEqual(self.kind(folder / "torrent_finder"), "git")
 
 
+class InstallerCommandTests(unittest.TestCase):
+    def run_command(self, *command):
+        lines = []
+        code = updates._stream(list(command), io.StringIO(), lines.append)
+        return code, lines
+
+    def test_git_answers_in_english_on_a_translated_system(self):
+        # "Bereits aktuell." read as an update, and restarted the app into the same version.
+        with patch.dict(os.environ, {"LANGUAGE": "de"}):
+            code, lines = self.run_command(sys.executable, "-c", "import os; print(os.environ['LANGUAGE'])")
+        self.assertEqual((code, lines), (0, ["en"]))
+
+
 if __name__ == "__main__":
     unittest.main()
