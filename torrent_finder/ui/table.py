@@ -830,6 +830,19 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                               indexes=view_indexes[global_offset:global_offset + total], describe=notes(),
                               announcement=simple_notice, controls=session is not None)
 
+    # The ticker thread draws the page too: it must never see half of a page change.
+    page_lock = threading.RLock()
+
+    def turn_to(position: int) -> None:
+        """Move to the result at *position* in the view, on the page that holds it."""
+        nonlocal current_page, current, page_items, total, global_offset, visible_count
+        with page_lock:
+            current_page, current = divmod(position, per_page)
+            page_items = page_results()
+            total = len(page_items)
+            global_offset = current_page * per_page
+            visible_count = _fit_rows()
+
     # Reserve room for the header, notices, details and key bar.
     visible_count = _fit_rows()
 
@@ -945,61 +958,62 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                 if stop_event.wait(_TICK_INTERVAL_S):
                     break
 
-                current_size = console.size
-                size_changed = current_size != previous_size
-                previous_size = current_size
-                cur = current
+                with page_lock:
+                    current_size = console.size
+                    size_changed = current_size != previous_size
+                    previous_size = current_size
+                    cur = current
 
-                downloads_changed = downloads_ui.poll(watched)
-                old_notice = simple_notice
-                if (downloads_changed or size_changed) and frames.shows_message(*current_size):
-                    announcement = frames.take_message() or announcement
-                    simple_notice = "" if theme.FRAMED else announcement
-                if size_changed or simple_notice != old_notice:
-                    visible_count = _fit_rows()
-                    if cur < scroll_offset:
-                        scroll_offset = cur
-                    elif cur >= scroll_offset + visible_count:
-                        scroll_offset = max(0, cur - visible_count + 1)
+                    downloads_changed = downloads_ui.poll(watched)
+                    old_notice = simple_notice
+                    if (downloads_changed or size_changed) and frames.shows_message(*current_size):
+                        announcement = frames.take_message() or announcement
+                        simple_notice = "" if theme.FRAMED else announcement
+                    if size_changed or simple_notice != old_notice:
+                        visible_count = _fit_rows()
+                        if cur < scroll_offset:
+                            scroll_offset = cur
+                        elif cur >= scroll_offset + visible_count:
+                            scroll_offset = max(0, cur - visible_count + 1)
 
-                key = (view_revision, current_page, cur, current_size,
-                       theme.current(), theme.FRAMED, current_language())
-                layout_changed = measured_key is not None and measured_key != key
-                if key != measured_key:
-                    layout = _page_layout(page_items, current_size.width, show_from,
-                                          view_indexes[global_offset:global_offset + total])
-                    has_current = 0 <= cur < len(page_items)
-                    name = _result_name(page_items[cur]) if has_current else ""
-                    if has_current and show_provider and not layout.provider:
-                        name = f"{_provider_label(page_items[cur])} · {name}"
-                    overflows = cell_len(name) > layout.name_width
-                    measured_key = key
-                tick_changed = False
-                new_tick = 0
-                if overflows:
-                    elapsed = time.monotonic() - marquee_state["cursor_changed_at"]
-                    if elapsed > _MARQUEE_DWELL_S:
-                        new_tick = int(
-                            (elapsed - _MARQUEE_DWELL_S) * _MARQUEE_RATE
-                        )
-                    tick_changed = new_tick != last_tick
-                elif last_tick:
-                    tick_changed = True
+                    key = (view_revision, current_page, cur, current_size,
+                           theme.current(), theme.FRAMED, current_language())
+                    layout_changed = measured_key is not None and measured_key != key
+                    if key != measured_key:
+                        layout = _page_layout(page_items, current_size.width, show_from,
+                                              view_indexes[global_offset:global_offset + total])
+                        has_current = 0 <= cur < len(page_items)
+                        name = _result_name(page_items[cur]) if has_current else ""
+                        if has_current and show_provider and not layout.provider:
+                            name = f"{_provider_label(page_items[cur])} · {name}"
+                        overflows = cell_len(name) > layout.name_width
+                        measured_key = key
+                    tick_changed = False
+                    new_tick = 0
+                    if overflows:
+                        elapsed = time.monotonic() - marquee_state["cursor_changed_at"]
+                        if elapsed > _MARQUEE_DWELL_S:
+                            new_tick = int(
+                                (elapsed - _MARQUEE_DWELL_S) * _MARQUEE_RATE
+                            )
+                        tick_changed = new_tick != last_tick
+                    elif last_tick:
+                        tick_changed = True
 
-                if not size_changed and not tick_changed and not layout_changed and not downloads_changed:
-                    continue
-                last_tick = new_tick
-                marquee_state["tick"] = new_tick
-                live.update(
-                    framed(build_table(
-                        page_items, cur, cur if expanded else scroll_offset, 1 if expanded else visible_count, total,
-                        current_page, total_pages, global_offset, tick=new_tick,
-                        picked=frozenset(picked), show_from=show_from,
-                        original_indices=view_indexes[global_offset:global_offset + total],
-                        expanded=expanded, detail_offset=detail_offset, describe=notes(), announcement=simple_notice, received=len(results),
-                        failure=empty_reason_line(empty_search(results)),
-                    )), refresh=True
-                )
+                    if not size_changed and not tick_changed and not layout_changed and not downloads_changed:
+                        continue
+                    last_tick = new_tick
+                    marquee_state["tick"] = new_tick
+                    live.update(
+                        framed(build_table(
+                            page_items, cur, cur if expanded else scroll_offset, 1 if expanded else visible_count, total,
+                            current_page, total_pages, global_offset, tick=new_tick,
+                            picked=frozenset(picked), show_from=show_from,
+                            original_indices=view_indexes[global_offset:global_offset + total],
+                            expanded=expanded, detail_offset=detail_offset, describe=notes(), announcement=simple_notice, received=len(results),
+                            failure=empty_reason_line(empty_search(results)),
+                        )), refresh=True
+                    )
 
         ticker_thread = threading.Thread(target=ticker, daemon=True)
         ticker_thread.start()
@@ -1013,15 +1027,12 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                     # the CTRL_C key code handled below.
                     return None
                 if console.size != paged_size:  # resized since: the page holds what the window shows now
-                    paged_size, position = console.size, global_offset + current
-                    per_page = _page_size()
-                    total_pages = max(1, math.ceil(total_all / per_page))
-                    current_page, current = divmod(position, per_page)
-                    global_offset = current_page * per_page
-                    page_items = page_results()
-                    total = len(page_items)
-                    visible_count = _fit_rows()
-                    scroll_offset = min(current, max(0, total - visible_count))
+                    with page_lock:
+                        paged_size, position = console.size, global_offset + current
+                        per_page = _page_size()
+                        total_pages = max(1, math.ceil(total_all / per_page))
+                        turn_to(position)
+                        scroll_offset = min(current, max(0, total - visible_count))
                 prev_current = current
                 prev_page = current_page
 
@@ -1041,33 +1052,19 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                         step = max(1, visible_count)
                         position += step if key == readchar.key.PAGE_DOWN else -step
                         position = max(0, min(max(0, total_all - 1), position))
-                    current_page, current = divmod(position, per_page)
-                    page_items = page_results()
-                    total = len(page_items)
-                    global_offset = current_page * per_page
-                    visible_count = _fit_rows()
+                    turn_to(position)
                     if current_page != prev_page:
                         scroll_offset = 0
                     num_buffer = ""
                 elif key == readchar.key.LEFT:
                     if current_page > 0:
-                        current_page -= 1
-                        page_items = page_results()
-                        total = len(page_items)
-                        global_offset = current_page * per_page
-                        current = 0
+                        turn_to((current_page - 1) * per_page)
                         scroll_offset = 0
-                        visible_count = _fit_rows()
                     num_buffer = ""
                 elif key == readchar.key.RIGHT:
                     if current_page < total_pages - 1:
-                        current_page += 1
-                        page_items = page_results()
-                        total = len(page_items)
-                        global_offset = current_page * per_page
-                        current = 0
+                        turn_to((current_page + 1) * per_page)
                         scroll_offset = 0
-                        visible_count = _fit_rows()
                     num_buffer = ""
                 elif key == " ":
                     if not total:
@@ -1147,11 +1144,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                     per_page, paged_size = _page_size(), console.size
                     total_pages = max(1, math.ceil(total_all / per_page))
                     position = next((i for i, row in enumerate(all_results) if result_identity(row) == selected_id), 0)
-                    current_page, current = divmod(position, per_page)
-                    global_offset = current_page * per_page
-                    page_items = page_results()
-                    total = len(page_items)
-                    visible_count = _fit_rows()
+                    turn_to(position)
                     scroll_offset = min(scroll_offset, max(0, total - visible_count))
                     num_buffer = ""
                     # These are identity-preserving changes, not a user move.
@@ -1214,13 +1207,9 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                     total_pages = max(1, math.ceil(total_all / per_page))
                     position = next((i for i, row in enumerate(all_results)
                                      if result_identity(row) == selected_id), 0)
-                    current_page, current = divmod(position, per_page)
-                    global_offset = current_page * per_page
+                    turn_to(position)
                     if previous_refinement != (view_query, view_mode, view_order):
                         scroll_offset = 0
-                    page_items = page_results()
-                    total = len(page_items)
-                    visible_count = _fit_rows()
                     # Refining is not a cursor move: keep its feedback through the redraw.
                     prev_page, prev_current = current_page, current
                     marquee_state["tick"] = 0
@@ -1244,12 +1233,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                             num_buffer = key
                         original = int(num_buffer)
                         if original in view_indexes:
-                            position = view_indexes.index(original)
-                            current_page, current = divmod(position, per_page)
-                            page_items = page_results()
-                            total = len(page_items)
-                            global_offset = current_page * per_page
-                            visible_count = _fit_rows()
+                            turn_to(view_indexes.index(original))
                             if current_page != prev_page:
                                 scroll_offset = 0
                     except ValueError:
