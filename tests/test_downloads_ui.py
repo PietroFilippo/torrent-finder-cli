@@ -407,6 +407,7 @@ class DownloadsUITests(unittest.TestCase):
         argv = ["torrent", "-q", "dune", "-t", "movie", "--skip-warning"]
         with startup_untouched(), patch.object(main.sys, "argv", argv),              patch.object(main, "_main_loop", side_effect=main_loop), \
              patch.object(main, "_goodbye") as goodbye, patch.object(main, "_opened_in_profile_tab", return_value=False), \
+             patch.object(main, "_has_terminal", return_value=True), \
              patch.object(main, "record_session_start"), patch.object(main, "add_runtime_seconds"), \
              patch.object(downloads_ui, "quit_prompt", return_value=False), \
              patch.object(downloads, "shutdown_all"):
@@ -420,6 +421,7 @@ class DownloadsUITests(unittest.TestCase):
         with startup_untouched(), patch.object(main.sys, "argv", ["torrent"]), \
              patch.object(main, "_main_loop", side_effect=KeyboardInterrupt), \
              patch.object(main, "_goodbye") as goodbye, patch.object(main, "_opened_in_profile_tab", return_value=False), \
+             patch.object(main, "_has_terminal", return_value=True), \
              patch.object(main, "record_session_start"), patch.object(main, "add_runtime_seconds"), \
              patch.object(downloads_ui, "quit_prompt") as asked:
             main.main()

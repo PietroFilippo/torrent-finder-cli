@@ -178,6 +178,7 @@ class UpdateFlowTests(unittest.TestCase):
     def test_main_saves_the_session_then_restarts_in_this_terminal(self):
         events = []
         with patch("sys.argv", ["torrent-finder", "-y", "--theme", "quiet", "-t", "movies", "-q", "dune"]), \
+             patch.object(app, "_has_terminal", return_value=True), \
              patch.object(app, "_main_loop", side_effect=updates.RestartRequested), \
              patch.object(app, "record_session_start"), \
              patch.object(app, "add_runtime_seconds", side_effect=lambda seconds: events.append("runtime")), \
@@ -193,6 +194,7 @@ class UpdateFlowTests(unittest.TestCase):
     def test_restart_that_cannot_start_asks_the_user_to_reopen(self):
         console = Mock()
         with patch("sys.argv", ["torrent-finder"]), \
+             patch.object(app, "_has_terminal", return_value=True), \
              patch.object(app, "_main_loop", side_effect=updates.RestartRequested), \
              patch.object(app, "record_session_start"), patch.object(app, "add_runtime_seconds"), \
              patch.object(app.store, "flush"), patch.object(app, "console", console), \
