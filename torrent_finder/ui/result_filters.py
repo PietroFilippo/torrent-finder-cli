@@ -16,6 +16,7 @@ def choose_result_sort(order: str) -> str:
 
 def refine_results(query: str, mode: str, order: str) -> tuple[str, str, str]:
     from torrent_finder.ui.prompts import PROMPT, get_query_with_shortcut, input_screen
+    start = None
     while True:
         def section(label: str) -> SelectItem:
             return SelectItem(label, "section_header", enabled=False)
@@ -42,10 +43,11 @@ def refine_results(query: str, mode: str, order: str) -> tuple[str, str, str]:
             if (action == "match" and value == mode) or (action == "sort" and value == order):
                 item.hint = t("active")
         first = next(i for i, item in enumerate(items) if isinstance(item.value, tuple))
-        selected = arrow_select(items, title=t("Refine results"), start_index=first,
+        selected = arrow_select(items, title=t("Refine results"), start_index=first if start is None else start,
                                 footer=t("Enter choose  •  Esc apply and return"))
         if selected is None:
             return query, mode, order
+        start = selected
         action, value = items[selected].value
         if action == "sort":
             order = value

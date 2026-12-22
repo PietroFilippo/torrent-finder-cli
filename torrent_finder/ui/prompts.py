@@ -760,13 +760,14 @@ def get_query_with_shortcut(
                 watcher_thread.join(timeout=0.25)
             display.leave_screen()
 
-def quick_actions_menu(update_available: bool = False, provider=None) -> "str | None":
+def quick_actions_menu(update_available: bool = False, provider=None, focus: "str | None" = None) -> "str | None":
     """Search-prompt quick actions, opened with Tab.
 
     Returns "update" (only when ``update_available``), "filter", "history",
     "stats", "tips", or None if cancelled. The familiar U/F/H/S/T letters jump
     straight to each action; arrows + Enter also work. Lives behind Tab so it
-    never clashes with typing a query.
+    never clashes with typing a query. *focus* is the action to start on (the
+    one just used).
     """
     items: list[SelectItem] = []
     if update_available:
@@ -809,6 +810,7 @@ def quick_actions_menu(update_available: bool = False, provider=None) -> "str | 
         banner=_make_banner_panel(),
         footer=t("↑/↓ navigate  •  Enter select  •  Esc back"),  # each row shows its letter
         help_footer=t('↑/↓ select  •  Enter select  •  {jump} jump  •  Esc back', jump=jump),
+        start_index=next((i for i, item in enumerate(items) if focus and item.value == focus), 0),
         key_actions=key_actions,
     )
     if idx is None:
@@ -2121,11 +2123,12 @@ def _provider_note(provider) -> str:
     return t(note)
 
 
-def _provider_group_menu(group) -> object | None:
+def _provider_group_menu(group, focus=None) -> object | None:
     """Submenu for a provider group (e.g. Software → Desktop / Mobile / RuTracker).
 
     Returns the chosen child provider, or None to go back to the provider list.
     Mirrors the main screen: F opens a child's filter menu, Esc/Back returns None.
+    *focus* is the child to start on (the one just left).
     """
     items = [
         SelectItem(label=p.label, value=p, description=_provider_note(p))
@@ -2142,7 +2145,7 @@ def _provider_group_menu(group) -> object | None:
         _filter_request["target"] = target
         return cursor
 
-    start = 0
+    start = next((i for i, child in enumerate(group.children) if child is focus), 0)
     while True:
         _filter_request["target"] = None
         result = arrow_select(
@@ -2168,12 +2171,13 @@ def _provider_group_menu(group) -> object | None:
         return chosen
 
 
-def _provider_source_menu(provider, facets=None) -> "str | object | None":
+def _provider_source_menu(provider, facets=None, focus=None) -> "str | object | None":
     """Choose how to search a creator-capable provider.
 
     Shows normal keyword search up top, then one row per creator facet
     (director/studio/author/…) under a "By <labels>" section header. ``facets``
-    is the already-credential-filtered list (falls back to all when omitted).
+    is the already-credential-filtered list (falls back to all when omitted),
+    *focus* an earlier return value to start on.
     Returns:
       - ``"search"`` for the normal keyword search,
       - a ``CreatorFacet`` to search by that facet,
@@ -2211,7 +2215,8 @@ def _provider_source_menu(provider, facets=None) -> "str | object | None":
         title=t('Search options › {provider}', provider=provider.label),
         banner=_make_banner_panel(),
         footer=t("↑/↓ navigate  •  Enter select  •  Esc back"),
-        start_index=1,  # land on the keyword-search row, skipping the header
+        start_index=next((i for i, item in enumerate(items) if focus is not None and item.value in
+                          (f"__{focus}__", ("facet", focus))), 1),  # else the keyword-search row, past the header
     )
     if idx is None:
         return None
@@ -2431,7 +2436,7 @@ def language_menu() -> None:
 
 def provider_select_prompt(
     notice: str = "", open_group=None, update_available: bool = False,
-    quit_guard: "QuitGuard | None" = None, update_status: str = "", refresh_update=None,
+    quit_guard: "QuitGuard | None" = None, update_status: str = "", refresh_update=None, focus=None,
 ) -> object | None:
     """The main menu: continue the last search, pick a provider, or open a tool.
 
@@ -2457,6 +2462,9 @@ def provider_select_prompt(
     used by back-navigation from a group child so Esc returns to the source
     submenu (Esc in the submenu then falls through to the full provider list).
 
+    ``focus`` is the row to start on, the one left before: a provider (its
+    group's row when it sits in one) or a tool's value.
+
     Returns:
         - A provider object for normal selection.
         - A ``("history", entry)`` tuple when the user picks a history entry
@@ -2468,7 +2476,8 @@ def provider_select_prompt(
         - ``None`` if cancelled.
     """
     if open_group is not None:
-        chosen = _provider_group_menu(open_group)
+        chosen = _provider_group_menu(open_group, focus)
+        focus = open_group
         if chosen is not None:
             return chosen
         # backed out of the submenu → fall through to the full provider list
@@ -2550,6 +2559,12 @@ def provider_select_prompt(
             SelectItem(t("Settings"), value="__settings__", hint=t("theme · command · network"),
                        description=t("Theme and spacing, the quick-launch terminal command, and the network check."),
                        inspect=inspector.settings))
+        # The row the last screen was opened from, wherever it is now: the
+        # update row may have joined the list above it meanwhile.
+        start = next((i for i, item in enumerate(items) if focus is not None
+                      and (item.value is focus or item.value == focus
+                           or focus in getattr(item.value, "children", ()) and isinstance(item.value, ProviderGroup))),
+                     start)
         if start is None:
             start = 1  # the continue row when there is one, else the first provider
 
@@ -2625,12 +2640,13 @@ def provider_select_prompt(
         # F key pressed on a provider — open its filter menu
         if _filter_request["target"] is not None:
             filter_menu(_filter_request["target"])
-            start = result  # result is the cursor index returned by key_action
+            start, focus = result, items[result].value  # result is the cursor index returned by key_action
             continue
 
         # H/S hotkeys — open history / stats
         if isinstance(result, tuple) and result[0] == "hotkey":
             _, action, cursor = result
+            focus = items[cursor].value
             if action == "actions":
                 return "__actions__"
             if action == "history":
@@ -2658,7 +2674,7 @@ def provider_select_prompt(
                 return "__update__"
 
         value = items[result].value
-        start = result
+        start, focus = result, value
         if isinstance(value, tuple) and value[0] in ("history", "continue"):
             return value
         if value in ("__update__", "__actions__"):

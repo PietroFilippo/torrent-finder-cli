@@ -1044,8 +1044,9 @@ def _provider_entry(provider, cli_filters) -> str:
         return "keyword"
     from torrent_finder.ui.prompts import _provider_source_menu
     from torrent_finder.ui.creator import creator_search_flow
+    choice = None
     while True:
-        choice = _provider_source_menu(provider, facets)
+        choice = _provider_source_menu(provider, facets, focus=choice)  # back from a search: on its row
         if choice is None:
             return "provider"
         if choice == "search":
@@ -1131,11 +1132,13 @@ def _bookmarks_flow(cli_filters=None):
     from torrent_finder.ui.creator import _run_cancellable, _notice
     from torrent_finder.search_session import search_many
     from torrent_finder.search_errors import SearchError
+    focus = None
     while True:
-        chosen = _saved_data_action(bookmark_menu)
+        chosen = _saved_data_action(lambda: bookmark_menu(focus=focus))
         if not chosen:
             return
         operation, entry = chosen
+        focus = entry.get("id") if isinstance(entry, dict) else None
         if operation == "compare":
             from torrent_finder.providers.combined_provider import CombinedProvider
             provider = CombinedProvider(get_provider("all").templates)
@@ -1174,8 +1177,9 @@ def _bookmarks_flow(cli_filters=None):
 def _quick_actions_flow(provider=None, cli_filters=None, typed="", on_update=None):
     """Provider-bound actions stay scoped; global actions choose their scope."""
     from torrent_finder.ui.prompts import quick_actions_menu, action_provider_prompt
+    action = None
     while True:
-        action = quick_actions_menu(update_available=bool(on_update), provider=provider)
+        action = quick_actions_menu(update_available=bool(on_update), provider=provider, focus=action)
         scope = provider
         if action in {"filter", "titles", "discover", "save_search"} and scope is None:
             scope = action_provider_prompt({"filter": t('Filters'), "titles": t('Alternate titles'),
@@ -1784,6 +1788,9 @@ def _main_loop(args=None) -> None:
     # backing out of a group child returns to its source list, not the top list).
     pending_open_group = None
 
+    # What was last chosen on the main menu, so coming back starts on its row.
+    menu_focus = None
+
     # When set, (re)show the provider's "choose how to search" source screen — on
     # fresh selection, and when stepping back from a creator-capable provider's
     # keyword prompt (so Esc there lands on the source screen, not the prov list).
@@ -1836,6 +1843,7 @@ def _main_loop(args=None) -> None:
                     update_available=bool(session.update_info),
                     update_status=status_label(session.update_info),
                     refresh_update=session.poll_update,
+                    focus=menu_focus,
                 )
             except (KeyboardInterrupt, EOFError):
                 result = None  # Ctrl+C/Ctrl+D arm the same quit guard as Esc
@@ -1850,6 +1858,7 @@ def _main_loop(args=None) -> None:
                 quit_guard.armed = True
                 continue
             quit_guard.armed = False
+            menu_focus = None if isinstance(result, tuple) else result
             if result == "__update__":
                 if _run_update_flow(session.update_info):
                     session.update_info = None   # consumed → drop the notice + menu row

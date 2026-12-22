@@ -10,7 +10,7 @@ from torrent_finder.ui.selector import SelectItem, arrow_select
 def backup_menu():
     from torrent_finder.ui.prompts import PROMPT, confirm_prompt, get_query_with_shortcut, input_screen
     from torrent_finder import credentials
-    message, restored = "", False
+    message, restored, start = "", False, 0
     while True:
         options = [SelectItem(t("Export settings (no history or credentials)"), "export"),
                    SelectItem(t("Export settings with history (no credentials)"), "export_history"),
@@ -20,10 +20,10 @@ def backup_menu():
                    SelectItem(t("Import credentials separately…"), "import_credentials",
                               description=t("Changes only saved credentials. Environment overrides continue to take precedence.")),
                    SelectItem(t("Back"), "back")]
-        pick = arrow_select(options, title=t("Settings backup / transfer"), footer=escape(message) or t("Local JSON files • Enter choose • Esc back"))
+        pick = arrow_select(options, title=t("Settings backup / transfer"), start_index=start, footer=escape(message) or t("Local JSON files • Enter choose • Esc back"))
         if pick is None or options[pick].value == "back":
             return restored
-        action = options[pick].value
+        action, start = options[pick].value, pick
         titles = {"export": t("Export settings"), "export_history": t("Export settings with history"),
                   "import": t("Import settings"), "export_credentials": t("Export credentials"),
                   "import_credentials": t("Import credentials")}

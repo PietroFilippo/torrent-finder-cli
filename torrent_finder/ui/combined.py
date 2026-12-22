@@ -71,6 +71,7 @@ def _choose_providers(draft):
 
 def _configure_provider(draft):
     from torrent_finder.ui.prompts import _make_banner_panel, filter_menu
+    chosen = 0
     while True:
         items = [
             SelectItem(provider_display_label(p), p, is_action=True,
@@ -79,7 +80,7 @@ def _configure_provider(draft):
             for p in draft.children
         ]
         items.append(SelectItem(t("Back"), None, is_action=True))
-        chosen = arrow_select(items, title=t("Provider engines and presets"),
+        chosen = arrow_select(items, title=t("Provider engines and presets"), start_index=chosen,
                               banner=_make_banner_panel(), footer=t("Enter configure • Esc back"))
         if chosen is None or items[chosen].value is None:
             return
@@ -153,7 +154,7 @@ def combined_filter_menu(provider):
     library = provider.profile_draft()
     draft = CombinedProvider(provider.templates)
     draft.use_profile(library.current)
-    error = ""
+    error, start = "", 0
     while True:
         items = [
             SelectItem(t("Profile: {profile}…", profile=draft.profile_label), "profiles", enabled=bool(draft.selected_slugs),
@@ -178,14 +179,14 @@ def combined_filter_menu(provider):
         ]
         save_index = next(i for i, item in enumerate(items) if item.value == "save")
         chosen = arrow_select(
-            items, title=t("Filters › Search across providers"), banner=_make_banner_panel(),
+            items, title=t("Filters › Search across providers"), start_index=start, banner=_make_banner_panel(),
             footer=(escape(error) + "\n" if error else "") + t("Enter choose • w save all profiles • Esc discard changes"),
             key_actions={"w": lambda *_: save_index if draft.selected_slugs else True,
                          "W": lambda *_: save_index if draft.selected_slugs else True},
         )
         if chosen is None or items[chosen].value == "cancel":
             return
-        action = items[chosen].value
+        action, start = items[chosen].value, chosen
         if action == "providers":
             _choose_providers(draft)
         elif action == "profiles":

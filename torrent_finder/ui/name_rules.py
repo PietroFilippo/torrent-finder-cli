@@ -9,6 +9,7 @@ from torrent_finder.ui.selector import SelectItem, arrow_select
 def edit_name_rules(rules):
     from torrent_finder.ui.prompts import PROMPT, get_query_with_shortcut, input_screen
     draft = NameRules.restore(rules.snapshot())
+    start = 0
     while True:
         labels = {"all_words": t("All words"), "any_words": t("Any word"), "phrase": t("Exact phrase"),
                   "exclude_words": t("Exclude words")}
@@ -18,10 +19,10 @@ def edit_name_rules(rules):
         items = [SelectItem(label, key, hint=getattr(draft, key) or t("off", ctx="name rule"), description=explanation)
                  for key, label in labels.items()]
         items += [SelectItem(t("Apply rules"), "apply"), SelectItem(t("Cancel"), "cancel")]
-        pick = arrow_select(items, title=t("Literal release-name rules"), footer=t("Enter edit • Esc discard"))
+        pick = arrow_select(items, title=t("Literal release-name rules"), start_index=start, footer=t("Enter edit • Esc discard"))
         if pick is None or items[pick].value == "cancel":
             return rules
-        key = items[pick].value
+        key, start = items[pick].value, pick
         if key == "apply":
             return draft
         render = input_screen(t("Release-name rules › {rule}", rule=labels[key]), explanation,
