@@ -45,9 +45,9 @@ CONVERTED_MARK = re.compile(r"^[ \t]*#\s*i18n:\s*converted\b", re.MULTILINE)
 IGNORE_MARK = re.compile(r"#\s*i18n:\s*ignore\b")
 BUDGET_MARK = re.compile(r"#\s*i18n:\s*budget\s*=\s*(\d+)")
 
-# Shared messages the seed catalogue (common.json) holds before code uses them:
-# the screens that do are converted in later phases. Listed so the catalogue
-# check does not call them obsolete; harmless once code uses them too.
+# Shared messages of the seed catalogue (common.json). Listed so the catalogue
+# check does not call obsolete one that code reaches only through a variable
+# (a preset's Off); harmless for the ones t() names too.
 # argparse's own words, looked up through t(…, ctx="argparse") by main._speak_argparse:
 # the standard library says them, so no t() call in this tree names them.
 ARGPARSE = [
@@ -64,13 +64,7 @@ RESERVED = [*((message, "argparse") for message in ARGPARSE),
     ("Settings", ""),
     ("Press [key]any key[/key] to continue…", ""),
     ("↑/↓ navigate", ""),
-    ("Enter select", ""),
-    ("Enter choose", ""),
-    ("Enter confirm", ""),
-    ("Enter search", ""),
-    ("Enter save", ""),
     ("Esc back", ""),
-    ("Esc cancel", ""),
     ("keys", "key bar"),
     ("On", "engine mode"),
     ("Auto", "engine mode"),

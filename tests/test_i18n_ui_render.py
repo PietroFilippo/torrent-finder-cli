@@ -129,10 +129,10 @@ class RenderLanguageTests(unittest.TestCase):
 
     def test_keys_screen_translates_only_standard_extras(self):
         with patch.object(selector, "arrow_select") as select:
-            selector.show_keys("Back", i18n.t("Enter select"))
+            selector.show_keys("Back", i18n.t("Enter open"))
         items = select.call_args.args[0]
         self.assertEqual([item.label.plain.strip() for item in items[:-1]],
-                         ["Enter      selecionar", "↑/↓        mover", "PgUp/PgDn  paginar", "Home/End   primeiro / último",
+                         ["Enter      abrir", "↑/↓        mover", "PgUp/PgDn  paginar", "Home/End   primeiro / último",
                           "Esc        voltar", "Ctrl+C     voltar"])
         self.assertEqual(items[-1].label, "Voltar")
         self.assertEqual(select.call_args.kwargs["title"].plain, "Teclas › Back")
