@@ -227,7 +227,7 @@ class SearchSession:
                     operation = lambda: task.engine.search_fn(task.query)
                 else:
                     operation = lambda: task.engine.page_fn(task.query, task.page)
-                raw = control.run_engine(provider.slug, task.engine.name, operation, slots)
+                raw = control.run_engine(operation, slots)
                 more = getattr(raw, "has_more", None)
                 listed = [SearchResult.from_mapping(dict(normalize_result(r))) for r in raw or []]
                 rows = [r for r in listed if r.info_hash]

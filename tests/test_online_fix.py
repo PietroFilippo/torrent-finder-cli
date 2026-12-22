@@ -141,7 +141,7 @@ class SearchWaitTests(unittest.TestCase):
 
     def run_engine(self, operation, cancel=None):
         control = SearchControl(30, cancel_event=cancel)
-        return control.run_engine("online-fix", "Online-Fix", operation, threading.Semaphore(1))
+        return control.run_engine(operation, threading.Semaphore(1))
 
     def test_pause_runs_only_when_a_request_still_fits(self):
         self.assertTrue(self.run_engine(lambda: search_control.search_wait(0.2)))

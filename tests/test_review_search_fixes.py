@@ -62,8 +62,7 @@ class StoppedSearchTests(unittest.TestCase):
         stopped = threading.Event()
         stopped.set()
         with self.assertRaises(SearchInterrupted):
-            SearchControl(30, cancel_event=stopped).run_engine("anime", "Nyaa", lambda: ["row"],
-                                                               threading.Semaphore(1))
+            SearchControl(30, cancel_event=stopped).run_engine(lambda: ["row"], threading.Semaphore(1))
 
 
 class SharedResultsTests(unittest.TestCase):

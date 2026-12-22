@@ -28,7 +28,6 @@ class SearchInterrupted(Exception):
 class _RequestBudget:
     control: "SearchControl"
     deadline: float
-    timed_out: bool = False
 
 
 def search_request(send, *args, **kwargs):
@@ -53,8 +52,6 @@ def search_request(send, *args, **kwargs):
         return response
     except requests.RequestException as error:
         record_failure(error)
-        if budget is not None and isinstance(error, requests.Timeout):
-            budget.timed_out = True
         raise
 
 
@@ -178,17 +175,11 @@ class SearchControl:
         self.deadline = time.monotonic() + seconds
         self.cancel = cancel_event or threading.Event()
         self.finish = finish_event or threading.Event()
-        self._lock = threading.Lock()
-        self._timeouts = set()
 
     def stopped(self):
         return self.cancel.is_set() or self.finish.is_set() or time.monotonic() >= self.deadline
 
-    def timeouts(self):
-        with self._lock:
-            return set(self._timeouts)
-
-    def run_engine(self, provider_slug, engine_name, operation, slots):
+    def run_engine(self, operation, slots):
         """Run one engine search within its budget. A search stopped before it
         started raises ``SearchInterrupted``: it is unanswered, not empty."""
         while not self.stopped():
@@ -205,6 +196,3 @@ class SearchControl:
         finally:
             _request_budget.reset(token)
             slots.release()
-            if budget.timed_out or (time.monotonic() >= budget.deadline and not self.stopped()):
-                with self._lock:
-                    self._timeouts.add((provider_slug, engine_name))
