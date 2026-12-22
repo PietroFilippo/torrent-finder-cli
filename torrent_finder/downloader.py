@@ -1263,8 +1263,9 @@ def stream_with_webtorrent(session: "TorrentSession") -> str:
 
     multi = len(targets) > 1
     name_by_idx = {f.index: f.name for f in file_list}
-    is_multi_file = len(file_list) > 1
     torrent_name = session.torrent_name
+    # A torrent can also hold one file inside a folder of its own name.
+    is_multi_file = len(file_list) > 1 or (bool(file_list) and file_list[0].name != torrent_name)
     quiet = is_quiet_mode()
     log_path = _new_stream_log("webtorrent")
     failed_rc = 0
