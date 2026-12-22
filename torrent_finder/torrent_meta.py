@@ -172,7 +172,8 @@ def _metadata_from_torrent_dict(data: dict) -> TorrentMetadata | None:
     info = data.get(b"info")
     if not isinstance(info, dict):
         return None
-    name_raw = info.get(b"name", b"unknown")
+    # Old torrents name files in a local encoding and add a UTF-8 copy, which aria2c and webtorrent use.
+    name_raw = info.get(b"name.utf-8") or info.get(b"name", b"unknown")
     torrent_name = (
         name_raw.decode("utf-8", errors="replace") if isinstance(name_raw, bytes) else str(name_raw)
     )
@@ -182,7 +183,7 @@ def _metadata_from_torrent_dict(data: dict) -> TorrentMetadata | None:
         for i, entry in enumerate(multi, 1):
             if not isinstance(entry, dict):
                 continue
-            parts = entry.get(b"path", [])
+            parts = entry.get(b"path.utf-8") or entry.get(b"path", [])
             path = "/".join(
                 p.decode("utf-8", errors="replace") if isinstance(p, bytes) else str(p)
                 for p in parts
