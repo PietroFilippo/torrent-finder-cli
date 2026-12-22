@@ -179,7 +179,7 @@ def _export(path, document):
             import os
             if os.name == "posix":
                 os.chmod(target, 0o600)
-            json.dump(document, stream, ensure_ascii=False, indent=2)
+            stream.write(store.json_text(document))
             stream.flush()
             os.fsync(stream.fileno())
         except BaseException:
