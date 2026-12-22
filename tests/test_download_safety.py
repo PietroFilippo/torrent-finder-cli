@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 import requests
 
 import isolation  # noqa: F401  (keeps the user's settings out of reach)
-from torrent_finder import jimaku, libgen, madokami, online_fix
+from torrent_finder import direct_download, jimaku, libgen, madokami, online_fix
 from torrent_finder.direct_download import safe_filename, save_response
 
 
@@ -49,6 +49,11 @@ class SafeFilenameTests(FolderCase):
                 self.assertEqual(safe_filename(raw), safe)
         long_name = safe_filename("A" * 300 + ".epub")
         self.assertEqual((len(long_name), long_name[-5:]), (180, ".epub"))
+
+    def test_an_empty_answer_is_not_a_finished_file(self):
+        with self.assertRaises(direct_download.NotTheFile):
+            save_response(response([]), self.folder, "book.epub")
+        self.assertEqual(os.listdir(self.folder), [])
 
     def test_the_shared_writer_never_leaves_the_folder(self):
         path = save_response(response(), self.folder, "..\\..\\escaped.cbz")
