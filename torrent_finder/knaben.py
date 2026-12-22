@@ -78,15 +78,14 @@ def search(query: str, categories: Iterable[int], *, page: int = 1) -> list[Sear
         return []
 
     results: list[SearchResult] = []
-    seen_hashes: set[str] = set()
+    seen: set[tuple[str, str]] = set()
     for row in hits:
         if not isinstance(row, dict):
             continue
         raw_hash = row.get("hash")
         info_hash = str(raw_hash or "").strip().lower()
-        if not _INFO_HASH.fullmatch(info_hash) or info_hash in seen_hashes:
+        if not _INFO_HASH.fullmatch(info_hash):
             continue
-        seen_hashes.add(info_hash)
 
         raw_title = row.get("title")
         title = (
@@ -94,6 +93,11 @@ def search(query: str, categories: Iterable[int], *, page: int = 1) -> list[Sear
             if isinstance(raw_title, str) and raw_title
             else "Unknown"  # i18n: ignore — persisted result name
         )
+        # Trackers name one torrent differently; only one name may carry the
+        # language or quality a filter needs, so providers merge them after it.
+        if (info_hash, title) in seen:
+            continue
+        seen.add((info_hash, title))
         result = SearchResult(
             name=title,
             info_hash=info_hash,
