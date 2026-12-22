@@ -485,3 +485,20 @@ class BatchCopyTests(unittest.TestCase):
             self.assertIn("Grab manually: https://fitgirl-repacks.site/hades/", said)
             self.assertNotIn("manga.madokami.al", said)
             self.assertEqual("1 skipped (no magnet link)" in said, len(chosen) == 3)
+
+
+class InspectorTests(unittest.TestCase):
+    def test_recent_searches_with_long_names_keep_their_time(self):
+        isolate_store(self)
+        from torrent_finder.state import add_history_entry
+        for name in ("Naki no Ryuu: Hiryuu no Shou", "The Lord of the Rings", "Dune"):
+            add_history_entry(name, "manga")
+        with patch.object(inspector, "_when", return_value="11mo ago"), \
+             patch.object(inspector, "console", Console(file=io.StringIO(), width=120, height=36)):
+            lines = inspector.continue_search({"query": "Dune", "provider": "manga"})
+        narrowest = selector._PANE_MIN
+        recent = [line.plain for line in lines if "Manga" in line.plain]
+        self.assertEqual(len(recent), 2)
+        for line in recent:
+            self.assertTrue(line.endswith("11mo ago"))
+            self.assertLessEqual(len(line), narrowest)
