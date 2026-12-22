@@ -405,8 +405,9 @@ def _show_search_notices(notices) -> None:
     items = [SelectItem(notice.splitlines()[0].split(":", 1)[0], value=notice, description=escape(notice))
              for notice in notices]
     items.append(SelectItem(t("Back to results"), is_action=True))
+    idx = 0
     while True:
-        idx = arrow_select(items, title=t("Search notices"),
+        idx = arrow_select(items, title=t("Search notices"), start_index=idx,
                            footer=t("↑/↓ read notices • Enter whole text • Esc back to results"))
         if idx is None or items[idx].value is None:
             return

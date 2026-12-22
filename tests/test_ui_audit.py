@@ -12,12 +12,15 @@ from readchar import key as K
 from rich.console import Console
 
 from torrent_finder import i18n, main
-from torrent_finder.providers import get_provider
+from torrent_finder.name_rules import NameRules
+from torrent_finder.providers import MANGA_GROUP, get_provider
 from torrent_finder.resolvers import topics
 from torrent_finder.resolvers.titles import CATALOGS, TitleMatch
 from torrent_finder.resolvers.types import CreatorFacet, Entity, Work
 from torrent_finder.search_errors import SearchError
-from torrent_finder.ui import creator, discovery, prompts, selector, theme, titles
+from torrent_finder.ui import bookmarks as bookmarks_ui
+from torrent_finder.ui import (combined, creator, discovery, name_rules, prompts, result_filters, selector, table,
+                               theme, titles)
 from torrent_finder.ui.selector import SelectItem
 
 
@@ -277,3 +280,112 @@ class CreatorTests(unittest.TestCase):
         self.assertEqual(picker.call_count, 2)
         self.assertIn("Tick at least one title", picker.call_args.kwargs["note"])
         name_input.assert_called_once()
+
+
+class ReturnToRowTests(unittest.TestCase):
+    """A menu that opens again starts on the row it was left on."""
+
+    def setUp(self):
+        isolate_store(self)
+
+    def opened_on(self, script) -> list:
+        """The label each menu of *script* started on."""
+        return [rows[kwargs.get("start_index", 0)][0] for _title, rows, kwargs in script.rows]
+
+    def test_the_main_menu_returns_to_the_provider_that_was_left(self):
+        books, anime, madokami = map(get_provider, ("books", "anime", "madokami"))
+        seen = []
+
+        def menu(**kwargs):
+            seen.append(kwargs["focus"])
+            return [books, "__actions__", None, None][len(seen) - 1]
+        with patch("sys.argv", ["torrent", "-y"]), patch.object(main, "advise_limited_terminal"), \
+             patch.object(main, "check_for_update", return_value=None), patch.object(main, "remove_moved_launchers"), \
+             patch.object(main, "consume_update_report", return_value=None), patch.object(main, "console"), \
+             patch.object(main, "provider_select_prompt", side_effect=menu), patch.object(main, "clear_screen"), \
+             patch.object(main, "_provider_entry", return_value="provider"), \
+             patch.object(main, "_quick_actions_flow", return_value=None), patch.object(main, "_goodbye"):
+            main._main_loop()
+        self.assertEqual(seen, [None, books, "__actions__", "__actions__"])
+
+        for target, title, label in ((books, "Select", "Books"), (anime, "Select", "Anime"),
+                                     ("__actions__", "Select", "Quick actions"), (madokami, "Select", "Manga")):
+            script = Script((title, None))
+            with patch.object(prompts, "arrow_select", script):
+                prompts.provider_select_prompt(focus=target)
+            self.assertEqual(self.opened_on(script), [label])
+        script = Script(("Manga", None), ("Select", None))
+        with patch.object(prompts, "arrow_select", script):
+            prompts.provider_select_prompt(open_group=MANGA_GROUP, focus=madokami)
+        self.assertEqual(self.opened_on(script), ["Madokami", "Manga"])
+
+    def test_the_main_menu_keeps_its_row_when_the_update_row_joins_it(self):
+        script = Script(("Select", "__download_dir__"), ("Select", None))
+
+        def opened(items, **kwargs):
+            index = script(items, **kwargs)
+            kwargs["refresh"]()  # the update check answers while the menu is open
+            return index
+        with patch.object(prompts, "arrow_select", opened), patch.object(prompts, "download_dir_prompt"):
+            prompts.provider_select_prompt(refresh_update=lambda: ({"kind": "git", "behind": 1}, "update"))
+        self.assertEqual(self.opened_on(script)[1], "Download folder")
+
+    def test_quick_actions_and_search_options_return_to_the_last_choice(self):
+        script = Script(("Quick actions", "stats"), ("Quick actions", None))
+        with patch.object(prompts, "arrow_select", script), patch("torrent_finder.ui.stats.stats_page"):
+            main._quick_actions_flow(get_provider("anime"))
+        self.assertEqual(self.opened_on(script)[1], "Usage stats")
+
+        script = Script(("Search options", "__discover__"), ("Search options", None))
+        with patch.object(prompts, "arrow_select", script), \
+             patch("torrent_finder.ui.discovery.discovery_flow", return_value="back"):
+            self.assertEqual(main._provider_entry(get_provider("anime"), None), "provider")
+        self.assertEqual(self.opened_on(script)[1], "Discover by topic / genre")
+
+    def test_settings_lists_return_to_the_edited_row(self):
+        script = Script(("Filters", "exclude_keywords"), ("Filters", None))
+        with patch.object(combined, "arrow_select", script), \
+             patch.object(prompts, "get_query_with_shortcut", return_value="sample"):
+            combined.combined_filter_menu(get_provider("all"))
+        self.assertIn("exclude", self.opened_on(script)[1])
+
+        script = Script(("Refine", ("sort", "size")), ("Refine", None))
+        with patch.object(result_filters, "arrow_select", script):
+            self.assertEqual(result_filters.refine_results("", "contains", "relevance"), ("", "contains", "size"))
+        self.assertEqual(self.opened_on(script)[1], "Largest size")
+
+        script = Script(("Literal", "phrase"), ("Literal", None))
+        with patch.object(name_rules, "arrow_select", script), \
+             patch.object(prompts, "get_query_with_shortcut", return_value="x"):
+            name_rules.edit_name_rules(NameRules())
+        self.assertEqual(self.opened_on(script)[1], "Exact phrase")
+
+    def test_reading_one_notice_returns_to_it(self):
+        script = Script(("Search notices", "Knaben: blocked"), ("Search notices", None))
+        with patch("torrent_finder.ui.selector.arrow_select", script), \
+             patch("torrent_finder.ui.search_diagnostics.read_details"):
+            table._show_search_notices("Apibay: timed out\nKnaben: blocked")
+        self.assertEqual(self.opened_on(script)[1], "Knaben")
+
+    def test_removing_a_bookmark_stays_near_it_and_opening_one_returns_to_it(self):
+        saved = [{"id": str(i), "kind": "search", "name": f"search {i}", "provider": "anime"} for i in range(4)]
+        script = Script(("Bookmarks", lambda items: saved[2]), ("search 2", "remove"), ("Bookmarks", None))
+        with patch.object(bookmarks_ui, "arrow_select", script), \
+             patch.object(bookmarks_ui.bookmarks, "entries", side_effect=lambda: list(saved)), \
+             patch.object(bookmarks_ui.bookmarks, "remove", side_effect=lambda _id: saved.pop(2)):
+            bookmarks_ui.bookmark_menu()
+        self.assertEqual(self.opened_on(script)[2], "search 3")
+        script = Script(("Bookmarks", None))
+        with patch.object(bookmarks_ui, "arrow_select", script), \
+             patch.object(bookmarks_ui.bookmarks, "entries", return_value=saved):
+            bookmarks_ui.bookmark_menu(focus="1")
+        self.assertEqual(self.opened_on(script), ["search 1"])
+
+    def test_adding_a_topic_does_not_leave_the_cursor_on_removing_it(self):
+        topic = topics.Topic("tag", "1", "Mahjong")
+        script = Script(("Topics", "add"), ("Choose the intended", topic), ("Topics", None))
+        with patch.object(discovery, "arrow_select", script), \
+             patch.object(discovery, "_lookup", return_value=[topic]), \
+             patch.object(discovery, "get_query_with_shortcut", return_value="mahjong"):
+            discovery._choose_topics(CATALOGS[0], [])
+        self.assertEqual(self.opened_on(script)[2], "Add topic / keyword")

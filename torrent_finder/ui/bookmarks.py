@@ -24,9 +24,14 @@ def _description(entry) -> str:
     return escape("\n".join(lines))
 
 
-def bookmark_menu():
+def bookmark_menu(focus=None):
+    """Pick a bookmark and what to do with it. *focus* is the id of the one to start on,
+    the bookmark just opened; after a removal the cursor stays near the removed one."""
+    start = None
     while True:
         saved = bookmarks.entries()
+        if start is None:
+            start = next((i for i, e in enumerate(saved) if e["id"] == focus), 0)
         items = [SelectItem(_display_name(e), e, hint=t("result") if e["kind"] == "result" else t("search"), description=_description(e)) for e in saved]
         items.append(SelectItem(t("Back"), None))
         if any(e["kind"] == "result" for e in saved):
@@ -34,10 +39,10 @@ def bookmark_menu():
         footer = t("Enter review • Esc back") if saved else t(
             "No bookmarks yet. In search results, b saves a listing; Quick actions → "
             "Bookmark current search saves a search.\nEsc back")
-        pick = arrow_select(items, title=t("Bookmarks / download later"), status=tn("{n} saved", "{n} saved", len(saved)), footer=footer)
+        pick = arrow_select(items, title=t("Bookmarks / download later"), start_index=start, status=tn("{n} saved", "{n} saved", len(saved)), footer=footer)
         if pick is None or items[pick].value is None:
             return None
-        entry = items[pick].value
+        entry, start = items[pick].value, pick
         if entry == "compare":
             return "compare", [e for e in saved if e["kind"] == "result"]
         actions = [SelectItem(t("Open saved result / download options") if entry["kind"] == "result" else t("Run saved search"), "open"),

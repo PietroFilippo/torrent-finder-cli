@@ -28,6 +28,7 @@ def _lookup(fn, message):
 def _choose_topics(catalog, selected, initial=""):
     selected = list(selected)
     limit = 1 if catalog.key == "books" else topics.MAX_TOPICS
+    add_row = False  # after adding a topic the cursor waits on Add, not on the Remove row that took its place
     while True:
         items = [SelectItem(t("Remove: {name}", name=topic.name), topic, hint=topics.kind_label(topic.kind), description=escape(topic.detail)) for topic in selected]
         items += [SelectItem(t("Add topic / keyword"), "add", enabled=len(selected) < limit,
@@ -35,7 +36,8 @@ def _choose_topics(catalog, selected, initial=""):
                   SelectItem(t("Browse matching titles"), "browse", enabled=bool(selected),
                              description=t("Match ALL chosen catalog terms. AniList tags require at least 60% relevance. Release availability is checked after selecting titles.")),
                   SelectItem(t("Back"), None)]
-        index = arrow_select(items, title=t("Topics › {catalog}", catalog=t(catalog.label)), status=t("{count} of {limit} chosen", count=len(selected), limit=limit),
+        index = arrow_select(items, start_index=len(selected) if add_row else 0,
+                             title=t("Topics › {catalog}", catalog=t(catalog.label)), status=t("{count} of {limit} chosen", count=len(selected), limit=limit),
                              banner=_make_banner_panel(), footer=t("Enter add/remove • Esc back • Catalog vocabulary varies"))
         if index is None or items[index].value is None:
             return None
@@ -44,7 +46,9 @@ def _choose_topics(catalog, selected, initial=""):
             return selected
         if action != "add":
             selected.remove(action)
+            add_row = False
             continue
+        add_row = True
         phrase = get_query_with_shortcut(PROMPT, initial=initial, screen_renderer=input_screen(
             t("{catalog} › find topic", catalog=t(catalog.label)), t("One phrase; you choose the catalog term next."),
             keys=t("Enter confirm  •  Esc cancel")))

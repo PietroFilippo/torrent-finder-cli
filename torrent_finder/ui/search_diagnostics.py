@@ -143,6 +143,7 @@ def diagnostics_menu(session, notices=()):
     found, the sources it left out and how to add them)."""
     from torrent_finder.credential_registry import CREDENTIAL_REGISTRY
     notices = [line for line in notices if line.strip()]
+    start = 0
     while True:
         failed = _failed(session.diagnostics)
         pages = session.page_states()
@@ -186,11 +187,11 @@ def diagnostics_menu(session, notices=()):
         items.append(SelectItem(t("Back to results"), value=None, is_action=True))
         names = escape(", ".join(session.queries))
         idx = arrow_select(items, title=t("Search diagnostics › {names}", names=names) if names else t("Search diagnostics"),
-                           status=diagnostics_status(session), banner=_make_banner_panel(),
+                           status=diagnostics_status(session), start_index=start, banner=_make_banner_panel(),
                            footer=t("↑/↓ read • Enter action • Esc results"))
         if idx is None or items[idx].value is None:
             return None
-        action = items[idx].value
+        action, start = items[idx].value, idx
         if not isinstance(action, str):
             read_details(action[1] if isinstance(action, tuple) else action.describe())
             continue
