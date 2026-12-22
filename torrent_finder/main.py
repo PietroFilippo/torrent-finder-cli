@@ -385,14 +385,21 @@ def _batch_handoff_run(provider, results: list, idxs: list[int], extra_lines=())
     return download_complete_prompt(t('Batch handoff finished'), summary="\n".join(lines), retry=retry), remaining
 
 
+def _print_skipped(count: int) -> None:
+    console.print(tn('[dim]{count} skipped (no magnet link).[/dim]', '[dim]{count} skipped (no magnet link).[/dim]',
+                     count, count=count))
+
+
 def _batch_copy_magnets(results: list, idxs: list[int]) -> None:
     """Copy the selection's magnet links to the clipboard.
 
     Online-Fix and Madokami entries have no magnet and are skipped; RuTracker
-    and FitGirl magnets are resolved on demand (so this can take a moment).
+    and FitGirl magnets are resolved on demand (so this can take a moment);
+    one that couldn't be fetched is listed with its page.
     """
     magnets: list[str] = []
     skipped = 0
+    failed: list = []
     with console.status(t('[accent]Collecting magnet links…[/accent]'), spinner=theme.SPINNER):
         for gi in idxs:
             if not (0 <= gi < len(results)):
@@ -400,11 +407,28 @@ def _batch_copy_magnets(results: list, idxs: list[int]) -> None:
             magnet = _magnet_for(results[gi])
             if magnet:
                 magnets.append(magnet)
+            elif acquisition.for_result(results[gi]).has_magnet:
+                failed.append(results[gi])
             else:
                 skipped += 1
 
-    if not magnets:
+    def print_failed() -> None:
+        """The items whose page didn't give its magnet, with the page."""
+        if not failed:
+            return
+        names = ", ".join(str(r.get("name") or t("Unknown")) for r in failed[:6]) + (" …" if len(failed) > 6 else "")
+        console.print(t("[warning] Couldn't fetch the magnet of {count}:[/warning] {names}",
+                        count=len(failed), names=markup_escape(names)))
+        for url in [r["page_url"] for r in failed if r.get("page_url")][:6]:
+            console.print(t('[dim]Grab manually: {url}[/dim]', url=markup_escape(url)))
+
+    if not magnets and failed:
+        print_failed()
+    elif not magnets:
         console.print(t('[warning] No magnet links in this selection (e.g. all Online-Fix / Madokami).[/warning]'))
+    if not magnets:
+        if failed and skipped:
+            _print_skipped(skipped)
         console.print(t('[muted]Press [key]any key[/key] to continue…[/muted]'))
         wait_key()
         clear_screen()
@@ -421,11 +445,9 @@ def _batch_copy_magnets(results: list, idxs: list[int]) -> None:
                 len(magnets))
             + "\n".join(magnets)
         )
+    print_failed()
     if skipped:
-        console.print(tn('[dim]{count} skipped (no magnet link).[/dim]',
-            '[dim]{count} skipped (no magnet link).[/dim]',
-            skipped,
-            count=skipped))
+        _print_skipped(skipped)
     console.print(t('[muted]Press [key]any key[/key] to continue…[/muted]'))
     wait_key()
     clear_screen()
