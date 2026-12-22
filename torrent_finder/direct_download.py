@@ -94,8 +94,8 @@ def save_response(resp, dest_dir: str, filename: str, cancel_event=None, progres
     total_or_None)`` runs per chunk, the total coming from Content-Length when
     the server sends one. *filename* is made safe first (``safe_filename``).
     Raises ``Cancelled`` or the underlying error, and ``NotTheFile`` (nothing
-    saved) when the body is a web page although *filename* isn't one, or
-    doesn't begin with *starts_with* (e.g. ``b"d"`` for a ``.torrent``).
+    saved) when the body is empty, is a web page although *filename* isn't one,
+    or doesn't begin with *starts_with* (e.g. ``b"d"`` for a ``.torrent``).
     """
     filename = safe_filename(filename)
     dest = os.path.join(dest_dir, filename)
@@ -129,8 +129,8 @@ def save_response(resp, dest_dir: str, filename: str, cancel_event=None, progres
         # file is removed below instead of being published under its name.
         if cancel_event is not None and cancel_event.is_set():
             raise Cancelled()
-        if starts_with and not checked:
-            raise NotTheFile(_not_the_file())  # an empty body is no .torrent either
+        if not checked:
+            raise NotTheFile(_not_the_file())  # an empty body is no file either
         return _promote(temporary, dest, cancel_event)
     except BaseException:
         try:
