@@ -337,6 +337,7 @@ _ARIA2_CAUSES = {
     "3": N_("The file was not found at its source."),
     "6": N_("A network problem stopped it."),
     "9": N_("There is not enough disk space."),
+    "12": N_("This torrent is already downloading; try again when it finishes."),
     "13": N_("The file already exists in the folder."),
     "19": N_("The server's name could not be found."),
     "24": N_("The source refused the login."),
@@ -347,12 +348,15 @@ _URI = re.compile(r"\s*URI=\S+")
 
 def _failure(job) -> str:
     """Why a download failed, in one plain sentence; the raw message and log stay in the details."""
-    text = " ".join([job.error or ""] + [_log_note(job)])
-    if re.search(r"no peers", text, re.IGNORECASE):
-        return t("No peers answered for a long time.")
-    code = re.search(r"errorCode=(\d+)", text)
-    if code and code.group(1) in _ARIA2_CAUSES:
-        return t(_ARIA2_CAUSES[code.group(1)])
+    code = job.error_code
+    if not code:  # only the log can tell; its last lines may be another download's
+        text = " ".join([job.error or "", _log_note(job)])
+        if re.search(r"no peers", text, re.IGNORECASE):
+            return t("No peers answered for a long time.")
+        found = re.search(r"errorCode=(\d+)", text)
+        code = found.group(1) if found else ""
+    if code in _ARIA2_CAUSES:
+        return t(_ARIA2_CAUSES[code])
     plain = _URI.sub("", job.error or "")
     for prefix in (t("aria2c download failed: {error}", error=""), "aria2c download failed: "):  # i18n: ignore — the English prefix of older saved jobs
         if plain.startswith(prefix):

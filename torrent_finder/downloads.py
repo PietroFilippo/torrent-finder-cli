@@ -65,6 +65,7 @@ class Job:
     files: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
     error: str = ""
+    error_code: str = ""  # aria2c's own code for this download's failure
     log_path: str = ""
     created_at: float = field(default_factory=time.time)
     updated_at: float = field(default_factory=time.time)
@@ -560,6 +561,7 @@ class JobManager:
                 job = self._jobs[job_id]
                 if detail:
                     job.notes += (t("aria2c log: {detail}", detail=detail),)
+                job.error_code = str(status.get("errorCode") or "")
                 self._terminal(job, "failed", message)
             self._remove_result(job_id, gid)
             return True
