@@ -420,6 +420,7 @@ def _note_line_count(note: str, width: int) -> int:
     return max(1, len(_note_preview(note).wrap(console, max(8, width))))
 
 
+_PAGE_SAMPLE = 60  # rows measured to choose the page's size
 _METADATA_LINES = {"full": 1, "medium": 1, "compact": 2, "minimal": 3}
 
 
@@ -788,14 +789,29 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
     # title (multi-title search); redundant for a single query.
     show_from = len({r.get("from_work") for r in all_results if r.get("from_work")}) > 1
     show_provider = any(r.get("provider_slug") for r in all_results)
-    total_pages = max(1, math.ceil(total_all / RESULTS_PER_PAGE))
+    # The Athanor message line while the table is open (Simple: a notice above the keys); without one, the
+    # message waits for a screen that has it.
+    from torrent_finder.ui import downloads as downloads_ui
+    watched = downloads_ui.watch()
+    announcement = frames.take_message() if frames.shows_message(console.size.width, console.size.height) else ""
+    simple_notice = "" if theme.FRAMED else announcement
+
+    def _page_size() -> int:
+        """Results per page: as many as a tall window shows, never fewer than RESULTS_PER_PAGE."""
+        return max(RESULTS_PER_PAGE, _visible_count(
+            total_all, console.size.height, console.size.width, note, show_from, show_provider, heading=heading,
+            rows=all_results[:_PAGE_SAMPLE], indexes=view_indexes[:_PAGE_SAMPLE], describe=notes(),
+            announcement=simple_notice, controls=session is not None))
+
+    per_page, paged_size = _page_size(), console.size
+    total_pages = max(1, math.ceil(total_all / per_page))
     position = next((i for i, row in enumerate(all_results) if result_identity(row) == workspace.focused),
-                    min(workspace.page * RESULTS_PER_PAGE, max(0, total_all - 1)))
-    current_page, current = divmod(position, RESULTS_PER_PAGE)
+                    min(workspace.page * per_page, max(0, total_all - 1)))
+    current_page, current = divmod(position, per_page)
 
     def page_results():
-        start = current_page * RESULTS_PER_PAGE
-        end = start + RESULTS_PER_PAGE
+        start = current_page * per_page
+        end = start + per_page
         return all_results[start:end]
 
     # Current selection index (local to the page)
@@ -805,13 +821,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
     picked = {i for i in view_indexes if result_identity(results[i]) in workspace.checked}
     page_items = page_results()
     total = len(page_items)
-    global_offset = current_page * RESULTS_PER_PAGE
-    # The Athanor message line while the table is open (Simple: a notice above the keys); without one, the
-    # message waits for a screen that has it.
-    from torrent_finder.ui import downloads as downloads_ui
-    watched = downloads_ui.watch()
-    announcement = frames.take_message() if frames.shows_message(console.size.width, console.size.height) else ""
-    simple_notice = "" if theme.FRAMED else announcement
+    global_offset = current_page * per_page
 
     def _fit_rows() -> int:
         """Result rows that fit now, measuring this page's tallest details block."""
@@ -1002,6 +1012,16 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                     # Some terminals raise for Ctrl+C instead of returning
                     # the CTRL_C key code handled below.
                     return None
+                if console.size != paged_size:  # resized since: the page holds what the window shows now
+                    paged_size, position = console.size, global_offset + current
+                    per_page = _page_size()
+                    total_pages = max(1, math.ceil(total_all / per_page))
+                    current_page, current = divmod(position, per_page)
+                    global_offset = current_page * per_page
+                    page_items = page_results()
+                    total = len(page_items)
+                    visible_count = _fit_rows()
+                    scroll_offset = min(current, max(0, total - visible_count))
                 prev_current = current
                 prev_page = current_page
 
@@ -1021,10 +1041,10 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                         step = max(1, visible_count)
                         position += step if key == readchar.key.PAGE_DOWN else -step
                         position = max(0, min(max(0, total_all - 1), position))
-                    current_page, current = divmod(position, RESULTS_PER_PAGE)
+                    current_page, current = divmod(position, per_page)
                     page_items = page_results()
                     total = len(page_items)
-                    global_offset = current_page * RESULTS_PER_PAGE
+                    global_offset = current_page * per_page
                     visible_count = _fit_rows()
                     if current_page != prev_page:
                         scroll_offset = 0
@@ -1034,7 +1054,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                         current_page -= 1
                         page_items = page_results()
                         total = len(page_items)
-                        global_offset = current_page * RESULTS_PER_PAGE
+                        global_offset = current_page * per_page
                         current = 0
                         scroll_offset = 0
                         visible_count = _fit_rows()
@@ -1044,7 +1064,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                         current_page += 1
                         page_items = page_results()
                         total = len(page_items)
-                        global_offset = current_page * RESULTS_PER_PAGE
+                        global_offset = current_page * per_page
                         current = 0
                         scroll_offset = 0
                         visible_count = _fit_rows()
@@ -1122,14 +1142,15 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                     view_revision += 1
                     picked = {i for i in view_indexes if result_identity(results[i]) in checked_ids}
                     total_all = len(all_results)
-                    total_pages = max(1, math.ceil(total_all / RESULTS_PER_PAGE))
-                    position = next((i for i, row in enumerate(all_results) if result_identity(row) == selected_id), 0)
-                    current_page, current = divmod(position, RESULTS_PER_PAGE)
-                    global_offset = current_page * RESULTS_PER_PAGE
-                    page_items = page_results()
-                    total = len(page_items)
                     show_from = len({r.get("from_work") for r in all_results if r.get("from_work")}) > 1
                     show_provider = any(r.get("provider_slug") for r in all_results)
+                    per_page, paged_size = _page_size(), console.size
+                    total_pages = max(1, math.ceil(total_all / per_page))
+                    position = next((i for i, row in enumerate(all_results) if result_identity(row) == selected_id), 0)
+                    current_page, current = divmod(position, per_page)
+                    global_offset = current_page * per_page
+                    page_items = page_results()
+                    total = len(page_items)
                     visible_count = _fit_rows()
                     scroll_offset = min(scroll_offset, max(0, total - visible_count))
                     num_buffer = ""
@@ -1188,11 +1209,12 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                         feedback = tn("{n} hidden selection cleared", "{n} hidden selections cleared", cleared)
                         feedback_style = theme.WARN
                     total_all = len(all_results)
-                    total_pages = max(1, math.ceil(total_all / RESULTS_PER_PAGE))
+                    per_page, paged_size = _page_size(), console.size
+                    total_pages = max(1, math.ceil(total_all / per_page))
                     position = next((i for i, row in enumerate(all_results)
                                      if result_identity(row) == selected_id), 0)
-                    current_page, current = divmod(position, RESULTS_PER_PAGE)
-                    global_offset = current_page * RESULTS_PER_PAGE
+                    current_page, current = divmod(position, per_page)
+                    global_offset = current_page * per_page
                     if previous_refinement != (view_query, view_mode, view_order):
                         scroll_offset = 0
                     page_items = page_results()
@@ -1222,10 +1244,10 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                         original = int(num_buffer)
                         if original in view_indexes:
                             position = view_indexes.index(original)
-                            current_page, current = divmod(position, RESULTS_PER_PAGE)
+                            current_page, current = divmod(position, per_page)
                             page_items = page_results()
                             total = len(page_items)
-                            global_offset = current_page * RESULTS_PER_PAGE
+                            global_offset = current_page * per_page
                             visible_count = _fit_rows()
                             if current_page != prev_page:
                                 scroll_offset = 0
