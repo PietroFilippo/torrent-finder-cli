@@ -23,5 +23,24 @@ class NameTests(unittest.TestCase):
         self.assertEqual((meta.name, meta.files[0].name), ("动画", "第1集.mkv"))
 
 
+class StreamAddressTests(unittest.TestCase):
+    def address(self, metadata):
+        session = TorrentSession({"name": "Movie"}, f"magnet:?xt=urn:btih:{HASH}")
+        session._files_meta = metadata
+        with patch.object(downloader, "_cli_command", return_value=["webtorrent"]), \
+                patch.object(downloader, "_stream_port", return_value=8080), \
+                patch.object(downloader, "_print_stream_header"), patch.object(downloader, "_clear_terminal"), \
+                patch.object(downloader, "_reset_terminal_title"), patch.object(downloader.time, "sleep"), \
+                patch.object(downloader, "_run_stream", return_value=(0, "none")) as run:
+            downloader.stream_with_webtorrent(session)
+        return run.call_args.args[1]
+
+    def test_one_file_inside_a_folder_is_served_under_the_folder(self):
+        base = f"http://127.0.0.1:8080/webtorrent/{HASH}/"
+        self.assertEqual(self.address(TorrentMetadata("Movie [1080p]", files("Movie.mkv"))),
+                         base + "Movie%20%5B1080p%5D/Movie.mkv")
+        self.assertEqual(self.address(TorrentMetadata("Movie.mkv", files("Movie.mkv"))), base + "Movie.mkv")
+
+
 if __name__ == "__main__":
     unittest.main()
