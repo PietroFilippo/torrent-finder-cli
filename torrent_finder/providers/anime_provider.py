@@ -1,7 +1,7 @@
 """Anime torrent provider — searches Nyaa by default, with optional Apibay/SolidTorrents."""
 
 # i18n: converted
-from torrent_finder.filters import FilterConfig, FilterPreset
+from torrent_finder.filters import FilterConfig, FilterPreset, whole_words
 from torrent_finder.i18n import N_
 from torrent_finder.providers.base import BaseProvider, SearchEngine
 from torrent_finder.resolvers import CreatorFacet, anilist
@@ -36,7 +36,7 @@ class AnimeProvider(BaseProvider):
         FilterPreset(N_("720p"), FilterConfig(quality=["720p"])),
         FilterPreset(N_("1080p"), FilterConfig(quality=["1080p"])),
         FilterPreset(N_("4K"), FilterConfig(quality=["2160p", "4k"])),
-        FilterPreset(N_("Dual Audio"), FilterConfig(include_regex=r"\bdual[ ._-]*audio\b")),  # i18n: ignore — release-name match data
+        FilterPreset(N_("Dual Audio"), FilterConfig(include_regex=whole_words(r"dual[ ._-]*audio"))),  # i18n: ignore — release-name match data
         FilterPreset(N_("Subbed"), FilterConfig(include_keywords=["sub"])),
         FilterPreset(N_("Batch"), FilterConfig(include_keywords=["batch"])),
         FilterPreset(N_("Trusted Uploaders"), FilterConfig(include_keywords=[

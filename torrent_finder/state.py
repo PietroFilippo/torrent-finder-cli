@@ -409,7 +409,7 @@ def creator_history(provider_slug: str, facet_key: str) -> list[str]:
         if e.get("kind") == "creator"
         and e.get("provider") == provider_slug
         and e.get("facet") == facet_key
-        and e.get("name")
+        and e.get("name") and isinstance(e["name"], str)
     ]
 
 
