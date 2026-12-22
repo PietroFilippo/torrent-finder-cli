@@ -580,6 +580,7 @@ class HandOffTests(unittest.TestCase):
              patch.object(appearance, "refresh_stale_profile"), \
              patch.object(app.sys, "stdin", Mock(isatty=Mock(return_value=tty))), \
              patch("sys.argv", ["tf", "-q", "dune"]), \
+             patch.object(app, "_has_terminal", return_value=True), \
              patch.object(app, "_main_loop") as loop, \
              patch.object(app, "record_session_start") as stats, \
              patch.object(app, "add_runtime_seconds"), patch.object(app, "console"):

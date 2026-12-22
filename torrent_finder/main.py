@@ -2046,13 +2046,23 @@ def _opened_in_profile_tab() -> bool:
     return True
 
 
+def _has_terminal() -> bool:
+    """True when the app can draw its screens and read keys.
+
+    On Windows keys come from the console whatever stdin is (see
+    ``ui/keyboard.py``), so only the output has to be a terminal there.
+    """
+    return sys.stdout.isatty() and (sys.platform == "win32" or sys.stdin.isatty())
+
+
 def main() -> None:
     from torrent_finder.search_profiles import ProfileError
     from torrent_finder.ui import keyboard
     keyboard.install()  # on Windows a typed "à" stays a letter instead of a special-key prefix
     _early_language()
     _speak_argparse()
-    args = _build_parser().parse_args()
+    parser = _build_parser()
+    args = parser.parse_args()
     if args.preview_update:
         _apply_language(args)
         _apply_appearance(args)
@@ -2061,6 +2071,8 @@ def main() -> None:
         except (KeyboardInterrupt, EOFError):
             pass
         return
+    if not _has_terminal():  # a pipe, a file or a scheduled task: no screen to draw, no keys to read
+        parser.exit(2, t("Torrent Finder needs an interactive terminal: its input and output can't be piped or redirected.") + "\n")
     from torrent_finder.ui import appearance
     appearance.refresh_stale_profile()  # before a hand-over, so the profile's tab opens with the new look
     if _opened_in_profile_tab():
