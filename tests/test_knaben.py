@@ -6,6 +6,7 @@ import requests
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
 from torrent_finder import knaben
+from torrent_finder.providers.movie_provider import MovieProvider
 from torrent_finder.ui.table import _selected_metadata, _table_layout
 
 
@@ -17,6 +18,17 @@ def _response(payload):
 
 
 class KnabenSearchTests(unittest.TestCase):
+    def test_a_name_with_the_required_language_is_not_hidden_by_the_same_torrent_s_other_name(self):
+        hits = [{"title": title, "hash": "a" * 40, "seeders": 5}
+                for title in ("Toy Story 1995 1080p", "Toy Story 1995 1080p", "Toy Story 1995 Dublado PT-BR 1080p")]
+        provider = MovieProvider()
+        provider.active_presets = [preset for preset in provider.presets if preset.name == "Dublado (PT-BR)"]
+        with patch("torrent_finder.knaben.requests.get", return_value=_response({"hits": hits})):
+            rows = knaben.search("toy story", (3_000_000,))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual([row.name for row in provider._filter_search_results(rows, "Toy Story", None, None)],
+                         ["Toy Story 1995 Dublado PT-BR 1080p"])
+
     def test_search_is_category_scoped_safe_bounded_and_normalized(self):
         duplicate_hash = "A" * 40
         payload = {
@@ -34,7 +46,7 @@ class KnabenSearchTests(unittest.TestCase):
                     "virusDetection": 0.02,
                 },
                 {
-                    "title": "Duplicate",
+                    "title": "Fantastic Mr. Fox",
                     "hash": duplicate_hash.lower(),
                     "seeders": 1,
                 },
