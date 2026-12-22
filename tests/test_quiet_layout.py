@@ -100,7 +100,7 @@ class SearchProgressTests(unittest.TestCase):
                     frame = search_progress.progress_frame(
                         "Movies & Series › dune", "Searching Movies & Series for: dune",
                         ["30 s search limit; Enter shows the results received so far."],
-                        progress, 3.4, "Searching…", 0.0)
+                        progress, 3.4, "Searching…")
                 lines = plain_lines(frame, width, height)
                 output = "\n".join(lines)
                 self.assertLessEqual(len(lines), height)
@@ -148,7 +148,7 @@ class CredentialFormTests(unittest.TestCase):
         with patch.object(credentials_ui, "console", screen), \
              patch.object(credentials_ui, "_render", lambda banner, frame, **kw: frames.append(frame)), \
              patch.object(credentials_ui.readchar, "readkey", side_effect=keys), \
-             patch.object(credentials_ui.sys, "stdout", io.StringIO()):
+             patch("sys.stdout", io.StringIO()):
             result = credentials_ui._credentials_form(meta, buffers)
         return result, buffers, frames, meta
 
@@ -179,7 +179,7 @@ class SecurityWarningTests(unittest.TestCase):
              patch.dict(security.os.environ, {"TORRENT_SKIP_WARNING": ""}), \
              patch.object(security, "save_setting") as save, \
              patch.object(security.readchar, "readkey", side_effect=keys), \
-             patch.object(security.sys, "stdout", io.StringIO()):
+             patch("sys.stdout", io.StringIO()):
             result = security.show_security_warning(force=force)
         return result, frames, save
 
@@ -475,7 +475,7 @@ class SignInFitTests(unittest.TestCase):
                 with patch.object(credentials_ui, "console", screen), \
                      patch.object(credentials_ui, "_render", lambda banner, frame, **kw: frames.append(frame)), \
                      patch.object(credentials_ui.readchar, "readkey", side_effect=keys), \
-                     patch.object(credentials_ui.sys, "stdout", io.StringIO()):
+                     patch("sys.stdout", io.StringIO()):
                     credentials_ui._credentials_form(meta, {})
                 for focus, frame in enumerate(frames):
                     with self.subTest(form=meta.id, width=width, height=height, focus=focus):

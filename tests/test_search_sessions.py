@@ -12,7 +12,6 @@ import isolation  # noqa: F401  # redirected settings and the shared test baseli
 from torrent_finder.filters import FilterConfig, FilterPreset
 from torrent_finder.name_rules import NameRules
 from torrent_finder.providers.base import BaseProvider, SearchEngine
-from torrent_finder.providers.combined_provider import CombinedProvider
 from torrent_finder.search_session import PageRows, SearchSession
 from torrent_finder.search_result import SearchResult
 from torrent_finder.search_control import search_request

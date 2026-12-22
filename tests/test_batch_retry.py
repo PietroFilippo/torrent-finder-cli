@@ -14,7 +14,6 @@ import isolation  # noqa: F401  # redirects saved settings before anything reads
 from torrent_finder import acquisition, main
 from torrent_finder.acquisition import BatchItemOutcome
 from torrent_finder.ui import prompts
-from torrent_finder.ui.selector import SelectItem
 
 PROVIDER = SimpleNamespace(slug="movies", name="Movies & Series")
 

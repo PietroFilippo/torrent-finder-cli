@@ -4,7 +4,6 @@ import datetime as dt
 import io
 import unittest
 import warnings
-from types import SimpleNamespace
 from unittest.mock import patch
 
 warnings.filterwarnings("ignore", module=".*requests.*")

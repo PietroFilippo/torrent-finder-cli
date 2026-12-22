@@ -152,7 +152,7 @@ def progress_message(progress, waiting_label: str) -> str:
 
 
 def progress_frame(title: str, intro: str, notes: list[str], progress, elapsed: float,
-                   waiting_label: str, now: float | None = None):
+                   waiting_label: str):
     """One frame: header, what is searched, a line per provider, live counts, keys.
 
     The live status and the keys always fit: in a short window the spacing goes

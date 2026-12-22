@@ -187,7 +187,7 @@ class SecondReviewTests(unittest.TestCase):
         self.addCleanup(security._exposure.update, state=None)
         with patch.object(security, "_fetch_network_info", return_value=None), \
              patch.object(security.readchar, "readkey", return_value="\x1b"), \
-             patch.object(security.sys, "stdout", io.StringIO()), \
+             patch("sys.stdout", io.StringIO()), \
              patch.object(security, "console", Console(file=io.StringIO(), width=80, height=24)):
             security.show_security_warning(force=True)
         self.assertIsNone(security.exposure())

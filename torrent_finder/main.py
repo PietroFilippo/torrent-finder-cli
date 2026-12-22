@@ -58,7 +58,6 @@ from torrent_finder.ui.prompts import (
     PROMPT,
     input_screen,
     make_search_screen_renderer,
-    print_banner,
     provider_select_prompt,
     QuitGuard,
     search_again_prompt,
@@ -386,7 +385,7 @@ def _batch_handoff_run(provider, results: list, idxs: list[int], extra_lines=())
     return download_complete_prompt(t('Batch handoff finished'), summary="\n".join(lines), retry=retry), remaining
 
 
-def _batch_copy_magnets(provider, results: list, idxs: list[int]) -> None:
+def _batch_copy_magnets(results: list, idxs: list[int]) -> None:
     """Copy the selection's magnet links to the clipboard.
 
     Online-Fix and Madokami entries have no magnet and are skipped; RuTracker
@@ -629,7 +628,7 @@ def _batch_flow(provider, results: list, idxs: list[int]) -> str:
                 return "next"
             continue
         if action == "copy":
-            _batch_copy_magnets(provider, results, idxs)
+            _batch_copy_magnets(results, idxs)
             continue
         if action == "cancel":
             clear_screen()
@@ -1706,7 +1705,7 @@ def _search_and_browse(provider, queries: list[str],
                 now = time.monotonic()
                 if now - drawn_at >= SEARCH_REDRAW_S:
                     screen.draw(progress_frame(title, intro, notes, search_result.get("progress"),
-                                               now - started, waiting_label, now))
+                                               now - started, waiting_label))
                     drawn_at = now
                 if search_result.get("done") or cancel_event.is_set():
                     break
