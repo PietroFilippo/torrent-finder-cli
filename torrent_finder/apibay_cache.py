@@ -14,6 +14,7 @@ import os
 import threading
 import time
 from collections.abc import Iterable
+from datetime import datetime, timezone
 
 from torrent_finder.constants import machine_state_path
 from torrent_finder.search_result import SearchResult, normalize_result
@@ -55,7 +56,7 @@ def _read_cache() -> dict:
             and isinstance(candidate.get("entries"), dict)
         ):
             data = candidate
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):  # ValueError: not JSON, or not even UTF-8
         pass
 
     _cache = data or _empty_cache()
@@ -97,6 +98,7 @@ def _serialized_rows(
                 "size": result.size,
                 "source": "Apibay",  # i18n: ignore — persisted acquisition identity
                 "page_url": result.page_url,
+                "uploaded_at": result.uploaded_at,
             }
         )
     return rows
@@ -158,6 +160,8 @@ def load(provider_slug: str, query: str) -> list[SearchResult]:
                 continue
             result.source = "Apibay"  # i18n: ignore — acquisition identity
             result.extra["apibay_cached_at"] = saved_at
+            if saved_at:  # an ISO time, as on every other row
+                result.extra["fetched_at"] = datetime.fromtimestamp(saved_at, timezone.utc).isoformat()
             results.append(result)
         return results
 
