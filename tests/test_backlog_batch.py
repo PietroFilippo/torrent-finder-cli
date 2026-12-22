@@ -212,7 +212,7 @@ class BackupTests(IsolatedState):
         self.path.write_text("{broken", encoding="utf-8")
         legacy = self.root / "legacy.json"
         legacy.write_text('{"settings":{}}', encoding="utf-8")
-        self.assertEqual(store._load_initial_state(str(self.path), [str(legacy)]), {})
+        self.assertEqual(store._initial_load(str(self.path), [str(legacy)])[0], {})
         with self.assertRaises(ValueError):
             store.commit({})
         self.assertEqual(self.path.read_text(), "{broken")

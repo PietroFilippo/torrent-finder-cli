@@ -87,10 +87,6 @@ class Painting:
     wide: bool = False  # a landscape work that fills the window behind the text
     reach: float = 0.0  # how far its side toward the text dissolves; 0 means SIDE_FADE
 
-    @property
-    def credit(self) -> str:
-        return f"{self.artist}, {self.year}" + (f" ({self.work})" if self.work else "")
-
     def title_label(self) -> str:
         """The title at draw time; the catalogue's English title remains intact."""
         marked = _TITLES.get(self.title)
@@ -105,7 +101,7 @@ class Painting:
         return f"{artist}, {self.year}"
 
     def credit_label(self) -> str:
-        """Localised credit without changing the public English credit property."""
+        """The credit line at draw time: the artist, the year and the work it illustrates."""
         marked = _WORKS.get(self.work)
         work = t(marked) if marked is not None else self.work
         return self.artist_credit_label() + (f" ({work})" if work else "")

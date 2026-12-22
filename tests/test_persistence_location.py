@@ -67,7 +67,7 @@ class LegacyStateMigrationTests(unittest.TestCase):
             os.utime(older_path, (1, 1))
             os.utime(newer_path, (2, 2))
 
-            merged = store._load_initial_state(target_path, [older_path, newer_path])
+            merged = store._initial_load(target_path, [older_path, newer_path])[0]
 
             self.assertTrue(os.path.isfile(target_path))
             self.assertEqual(merged["settings"], newer["settings"])
@@ -95,7 +95,7 @@ class LegacyStateMigrationTests(unittest.TestCase):
                 "stats": {"session_count": 99},
             })
 
-            loaded = store._load_initial_state(target_path, [legacy_path])
+            loaded = store._initial_load(target_path, [legacy_path])[0]
 
             self.assertEqual(loaded, current)
 

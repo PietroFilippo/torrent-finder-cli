@@ -1,7 +1,6 @@
 """Utility functions for formatting, styling, and magnet link building."""
 
 # i18n: converted
-import re
 import threading
 import time
 from urllib.parse import quote
@@ -115,17 +114,6 @@ def format_size(size_bytes: int) -> str:
     return f"{size:.1f} {units[idx]}"
 
 
-def parse_size_to_bytes(size_str: str) -> int:
-    """Parse a human-readable size string like '5.0 MB' or '2.6 GB' to bytes."""
-    match = re.match(r"([\d.]+)\s*(B|KB|MB|GB|TB)", size_str.strip(), re.IGNORECASE)
-    if not match:
-        return 0
-    value = float(match.group(1))
-    unit = match.group(2).upper()
-    multipliers = {"B": 1, "KB": 1024, "MB": 1024**2, "GB": 1024**3, "TB": 1024**4}
-    return int(value * multipliers.get(unit, 1))
-
-
 def seed_style(seeds: int) -> str:
     """Seed-health colour from the active theme: good from 10 seeds, warn below, bad at none."""
     return theme.seed_style(seeds)
@@ -134,22 +122,6 @@ def seed_style(seeds: int) -> str:
 def leech_style(leeches: int) -> str:
     """Leech colour from the active theme: muted when few, then warn, bad."""
     return theme.leech_style(leeches)
-
-
-def marquee(text: str, width: int, tick: int, sep: str = "   •   ") -> str:
-    """Return a `width`-char window into `text`, shifted left by `tick` chars.
-
-    For text shorter than `width`, returns it unchanged. Otherwise wraps
-    around with `sep` between repetitions so the scroll loops smoothly.
-    """
-    if width <= 0:
-        return ""
-    if len(text) <= width:
-        return text
-    period = len(text) + len(sep)
-    offset = tick % period
-    full = text + sep + text + sep
-    return full[offset:offset + width]
 
 
 def build_magnet(info_hash: str, name: str) -> str:

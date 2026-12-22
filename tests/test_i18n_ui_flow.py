@@ -53,7 +53,7 @@ class FlowLanguageTests(unittest.TestCase):
     def test_madokami_names_translate_only_in_bookmark_and_detail_display(self):
         path = "/Manga/O/ON/ONE_/One%20Piece"
         row = SearchResult(name=madokami.display_name(path), handle={"mdk_path": path})
-        entry = {"kind": "result", "name": row.name, "result": row.to_dict()}
+        entry = {"kind": "result", "name": row.name, "result": dict(row)}
         for language in ("pt-BR", "qps", "en"):
             i18n.use(language)
             with self.subTest(language=language):

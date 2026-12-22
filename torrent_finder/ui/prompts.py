@@ -47,7 +47,6 @@ _PEERFLIX_INSTALL_URL = "https://www.npmjs.com/package/peerflix"
 # would collide with Enter on POSIX — readchar leaves ICRNL set, so the Enter key
 # arrives as '\n' there (see readchar's _posix_key.py: ENTER = LF).
 _ADD_LINE_KEYS = {readchar.key.CTRL_N}
-MULTI_ADD_KEY_LABEL = "Ctrl+N"
 
 def search_shortcuts_line(has_history: bool) -> str:
     """Build the search-screen key line in display-priority order."""

@@ -185,7 +185,6 @@ class EmptyScreenTests(unittest.TestCase):
         line = ("Nothing found by the sources that answered; 1 couldn't be searched: "
                 "Fixture / Broken: Network or HTTP request failed.")
         self.assertEqual(table.empty_reason_line(outcome), line)
-        self.assertEqual(table.unsearched_reason(results), "")  # one source answered
         shown = render(results)
         self.assertIn(line, shown)
         self.assertIn("Search incomplete", shown)
@@ -195,7 +194,7 @@ class EmptyScreenTests(unittest.TestCase):
     def test_the_reason_names_its_source(self):
         # Before: "No source could be searched, so nothing came back: Source request timed out."
         results = search(SearchEngine("Slow", "", Mock(side_effect=requests.Timeout())))
-        self.assertEqual(table.unsearched_reason(results), "Fixture / Slow: Source request timed out.")
+        self.assertEqual(table.empty_search(results).reasons, ("Fixture / Slow: Source request timed out.",))
         shown = render(results, 80, 24)
         self.assertIn("No source answered, so nothing came back: Fixture / Slow: Source request timed out.", shown)
         self.assertIn("Search failed", shown)
@@ -222,7 +221,6 @@ class EmptyScreenTests(unittest.TestCase):
             release.set()
         self.assertTrue(results.session.stopped_by_user)
         self.assertEqual(table.empty_search(results).kind, "stopped")
-        self.assertEqual(table.unsearched_reason(results), "")
         self.assertEqual(table.results_status(0, 0, 0, 0, 1, frozenset(), stopped=True), "search stopped")
         shown = render(results)
         self.assertIn("You stopped the search before every source answered", shown)

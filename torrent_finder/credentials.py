@@ -273,15 +273,6 @@ def rutracker_config() -> dict | None:
     return {"username": username, "password": password}
 
 
-def online_fix_config() -> dict | None:
-    """Username/password for the Online-Fix provider, or None when unset."""
-    username = get_credential("ONLINE_FIX_USERNAME")
-    password = get_credential("ONLINE_FIX_PASSWORD")
-    if not username or not password:
-        return None
-    return {"username": username, "password": password}
-
-
 def madokami_config() -> dict | None:
     """Username/password for the Madokami provider, or None when unset."""
     username = get_credential("MADOKAMI_USERNAME")

@@ -57,7 +57,7 @@ class AppearanceLanguageTests(unittest.TestCase):
 
     def test_painting_display_switches_without_changing_catalogue_records(self):
         entries = paintings.catalog()
-        originals = {key: (entry.title, entry.artist, entry.work, entry.credit, entry.file)
+        originals = {key: (entry.title, entry.artist, entry.work, entry.file)
                      for key, entry in entries.items()}
         i18n.use("pt-BR")
         self.assertEqual(entries["dore-raven"].title_label(), "O Corvo")
@@ -66,14 +66,14 @@ class AppearanceLanguageTests(unittest.TestCase):
         self.assertEqual(entries["flammarion"].artist_credit_label(), "Artista desconhecido, 1888")
         self.assertEqual(entries["dore-satan"].credit_label(), "Gustave Doré, 1866 (Paraíso Perdido)")
         self.assertIn("Matthäus Merian, para Michael Maier", entries["maier-emblem"].credit_label())
-        self.assertEqual(originals, {key: (entry.title, entry.artist, entry.work, entry.credit, entry.file)
+        self.assertEqual(originals, {key: (entry.title, entry.artist, entry.work, entry.file)
                                      for key, entry in entries.items()})
         self.assertEqual(set(paintings._TITLES), {entry.title for entry in entries.values()})
         self.assertEqual(set(paintings._WORKS), {entry.work for entry in entries.values() if entry.work})
         i18n.use("en")
         for entry in entries.values():
             self.assertEqual(entry.title_label(), entry.title)
-            self.assertEqual(entry.credit_label(), entry.credit)
+            self.assertEqual(entry.credit_label(), f"{entry.artist}, {entry.year}" + (f" ({entry.work})" if entry.work else ""))
 
     def test_display_copies_match_the_english_theme_registry(self):
         self.assertEqual(appearance._DESIGN_NOTES, {key: value.note for key, value in theme.DESIGNS.items()})
