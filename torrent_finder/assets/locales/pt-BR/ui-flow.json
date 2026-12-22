@@ -82,10 +82,10 @@
   "\n[muted]Press [key]any key[/key] to return to download options…[/muted]": "\n[muted]Pressione [key]qualquer tecla[/key] para voltar às opções de download…[/muted]",
   "Download finished": "Download concluído",
   "[success]Saved. Next stream will use[/success] [highlight]{name}[/highlight] [success]as primary, plus {n} more track(s).[/success]": {
-    "one": "[success]Salvo. A próxima transmissão usará[/success] [highlight]{name}[/highlight] [success]como principal, mais {n} faixa.[/success]",
-    "other": "[success]Salvo. A próxima transmissão usará[/success] [highlight]{name}[/highlight] [success]como principal, mais {n} faixas.[/success]"
+    "one": "[success]Salvo. A próxima transmissão usa[/success] [highlight]{name}[/highlight] [success]como principal, mais {n} faixa.[/success]",
+    "other": "[success]Salvo. A próxima transmissão usa[/success] [highlight]{name}[/highlight] [success]como principal, mais {n} faixas.[/success]"
   },
-  "[success]Saved. Next stream will use[/success] [highlight]{name}[/highlight] [success]as the subtitle source.[/success]": "[success]Salvo. A próxima transmissão usará[/success] [highlight]{name}[/highlight] [success]como fonte de legendas.[/success]",
+  "[success]Saved. Next stream will use[/success] [highlight]{name}[/highlight] [success]as the subtitle source.[/success]": "[success]Salvo. A próxima transmissão usa[/success] [highlight]{name}[/highlight] [success]como fonte de legendas.[/success]",
   "[success]Saved[/success] [highlight]{name}[/highlight][success].[/success]": "[success]Salvo[/success] [highlight]{name}[/highlight][success].[/success]",
   "Saved listing; current availability is unverified. i: metadata details": "Resultado salvo; disponibilidade atual não verificada. i: detalhes dos metadados",
   "Searching saved names…": "Buscando nomes salvos…",

@@ -103,7 +103,7 @@
   "[warning]No valid language codes recognised. Try e.g. eng, por, pt-BR.[/warning]": "[warning]Nenhum código de idioma válido reconhecido. Tente eng, por, pt-BR.[/warning]",
   "[warning]Ignored unrecognised code(s): {value}[/warning]": "[warning]Códigos não reconhecidos ignorados: {value}[/warning]",
   "[info]Searching subtitles for:[/info] [highlight]{label_list}[/highlight]": "[info]Buscando legendas em:[/info] [highlight]{label_list}[/highlight]",
-  "[dim]Tip: set OpenSubtitles.com credentials (main menu › Credentials) for far better matches.[/dim]": "[dim]Dica: configure as Credenciais do OpenSubtitles.com (menu principal › Credenciais) para encontrar legendas mais precisas.[/dim]",
+  "[dim]Tip: set OpenSubtitles.com credentials (main menu › Credentials) for far better matches.[/dim]": "[dim]Dica: configure as credenciais do OpenSubtitles.com (menu principal › Credenciais) para encontrar legendas mais precisas.[/dim]",
   "[dim]Matching against downloaded file [/dim][highlight]{value}[/highlight] [dim]for accurate sync.[/dim]": "[dim]Buscando pelo arquivo baixado [/dim][highlight]{value}[/highlight] [dim]para sincronização precisa.[/dim]",
   "[accent]Downloading subtitles for '[highlight]{torrent_name}[/highlight]'...[/accent]": "[accent]Baixando legendas para '[highlight]{torrent_name}[/highlight]'...[/accent]",
   "[warning]✗ {value} — no subtitle found.[/warning]": "[warning]✗ {value} — nenhuma legenda encontrada.[/warning]",
