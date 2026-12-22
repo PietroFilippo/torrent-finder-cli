@@ -1546,6 +1546,18 @@ def _start_session(args=None) -> _Session | None:
                 profiles=', '.join((p['name'] for p in library.entries))))
     if args.providers and args.type != "all":
         parser.error(t('--providers requires -t all'))
+    if args.by or args.name is not None:
+        # --by alone searches Movies & Series, like -q alone.
+        creator_provider = get_provider(args.type) if args.type else PROVIDERS[0]
+        available = [facet.key for facet in getattr(creator_provider, "creator_facets", [])]
+        if not args.by:
+            parser.error(t('--name requires --by, e.g. --by director'))
+        if args.by not in available:
+            parser.error(t("{provider} has no '--by {facet}' option (available: {available})",
+                           provider=t(creator_provider.name), facet=args.by,
+                           available=", ".join(available) or t("none")))
+        if not (args.name or "").strip():
+            parser.error(t('--by requires --name "<creator>"'))
     update_check = UpdateCheck(check_for_update)
     advise_limited_terminal()
     if not args.skip_warning:
@@ -1592,21 +1604,8 @@ def _start_session(args=None) -> _Session | None:
     cli_facet = None
     pending_creator_name = None
     if args.by:
-        cli_facet = next(
-            (f for f in getattr(current_provider, "creator_facets", []) if f.key == args.by),
-            None,
-        )
-        if cli_facet is None:
-            avail = ", ".join(f.key for f in getattr(current_provider, "creator_facets", [])) or t("none")
-            console.print(t("[warning] {provider} has no '--by {facet}' option (available: {available}).[/warning]",
-                provider=markup_escape(t(current_provider.name)),
-                facet=markup_escape(args.by),
-                available=markup_escape(avail)))
-        elif not args.name:
-            console.print(t('[warning] --by requires --name "<creator>".[/warning]'))
-            cli_facet = None
-        else:
-            pending_creator_name = args.name
+        cli_facet = next(f for f in current_provider.creator_facets if f.key == args.by)
+        pending_creator_name = args.name
 
     # Clean the terminal for initial run if an interactive search is expected
     if not (args.type and args.query):
