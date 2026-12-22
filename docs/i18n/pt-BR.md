@@ -5,7 +5,9 @@ agent. The terms below are also in [pt-BR.glossary.json](pt-BR.glossary.json),
 which `python scripts/i18n.py todo pt-BR` shows beside each message and
 `python scripts/i18n.py check pt-BR` enforces. How the machinery works:
 [ADR-0028](../adr/0028-interface-languages.md); how to run the tools:
-[Translating](../development.md#translating).
+[Translating](../development.md#translating). To read the screens in Portuguese:
+`python scripts/ui_snapshots.py capture NAME citrinitas:lang=pt-BR` (the harness
+ignores `TORRENT_FINDER_LANG`).
 
 ## Voice
 
@@ -58,6 +60,13 @@ which `python scripts/i18n.py todo pt-BR` shows beside each message and
 | file / screen / user | arquivo / tela / usuário | ficheiro / ecrã / utilizador |
 | clipboard | área de transferência | |
 | press | pressione | prima, carregue |
+| torrent client | cliente de torrent | cliente torrent |
+| peer | peer | par |
+| unpack | descompactar | extrair |
+| refine | refinar | filtrar |
+| retry (failed sources) | repetir | |
+| publisher | publicadora (games), editora (manga, books) | distribuidora |
+| writer | roteirista (manga) | escritor |
 
 A **provider** is what the user is looking for, not who serves it: the main
 menu lists *Filmes e séries*, *Jogos*, *Anime*. "Provedor" reads like an
@@ -74,6 +83,12 @@ longest state:
 
 **Scene jargon stays English**: torrent (never "torrente"), magnet (*link
 magnet*), seeds, leechers, swarm, release. Units (GB, MB/s) stay as they are.
+*Release* is feminine: "as releases", "nome da release".
+
+**Quote a menu, row or field exactly as the screen shows it.** Help text and
+tips name labels that have their own entry in the catalogue (*Favoritar busca
+atual*, *Usar arquivo de legenda externo*): copy that entry's translation, and
+when you change a label, search the catalogue for the places that quote it.
 
 ## Names never translated
 
@@ -84,8 +99,9 @@ magnet*), seeds, leechers, swarm, release. Units (GB, MB/s) stay as they are.
 - Painting titles and the works they come from stay in English unless
   Portuguese has an established title: *O Corvo*, *Caronte*, *A gravura de
   Flammarion*, *O Eremita*, *Paraíso Perdido*, *Dom Quixote*, *Tarô
-  Rider–Waite*. When Portuguese editions disagree (Coleridge's *The Rime of
-  the Ancient Mariner*), keep the English.
+  Rider–Waite*, *A Ilha dos Mortos*, *O Mar de Gelo*. When Portuguese
+  editions disagree (Coleridge's *The Rime of the Ancient Mariner*), keep the
+  English.
 - Torrent Finder, torrent-finder, Windows Terminal, qBittorrent, source and
   site names (Apibay, Knaben, Nyaa, RuTracker, FitGirl…).
 - Command-line flags (`--theme`, `-t`), file names (`filter_state.json`),
@@ -114,6 +130,9 @@ register in Portuguese; alchemical words are welcome (*atanor*, *cadinho*,
 - Placeholders hold names and numbers whose gender you cannot know: build
   the sentence so nothing agrees with them ("Salvo: {name}", not "{name}
   salvo").
+- A count the code cannot decline (a plain string with `{count}`) may be 1:
+  write "removidos: {count}" or "falha em {failed} de {tried}", not
+  "{count} removidos".
 - Counted messages: give `"one"` and `"other"`. Zero takes "other" ("0
   resultados"); add `"zero"` when a sentence reads better ("Nenhum
   resultado").
