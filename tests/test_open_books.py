@@ -92,9 +92,13 @@ class GutenbergTests(unittest.TestCase):
             self.assertEqual(len(open_books.search_gutenberg("casmurro")), 1)
 
     def test_a_damaged_catalog_is_downloaded_again(self):
-        self.save(catalog()[:60])
-        with patch.object(open_books.requests, "get", return_value=answer(catalog())):
-            self.assertEqual(len(open_books.search_gutenberg("casmurro")), 1)
+        garbled = catalog()[:20] + b"\xff" * 40 + catalog()[60:]
+        for damaged in (catalog()[:60], garbled, b"<html>"):
+            with self.subTest(damaged=damaged[:30]), patch.object(open_books, "_books", None), \
+                    patch.object(open_books.requests, "get", return_value=answer(catalog())):
+                self.save(damaged)
+                open_books._loaded_at = 0.0
+                self.assertEqual(len(open_books.search_gutenberg("casmurro")), 1)
 
     def test_no_catalog_is_a_failure_not_an_empty_search(self):
         for reply in (requests.ConnectionError(), [answer(b"<html>busy</html>")]):
