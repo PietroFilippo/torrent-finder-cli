@@ -20,7 +20,7 @@ download.
 # i18n: converted
 import os
 import re
-import tempfile
+import secrets
 import time
 
 from torrent_finder.i18n import t
@@ -86,6 +86,18 @@ def safe_filename(name: str, fallback: str = "download") -> str:
     return name
 
 
+def _create_part(dest_dir: str, filename: str) -> "tuple[int, str]":
+    """A new temporary sibling of *filename*. Not mkstemp: its files are private
+    to the user, and the finished download would stay unreadable to others."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    while True:
+        path = os.path.join(dest_dir, f"{filename}.{secrets.token_hex(4)}.part")
+        try:
+            return os.open(path, flags, 0o666), path
+        except FileExistsError:
+            continue
+
+
 def save_response(resp, dest_dir: str, filename: str, cancel_event=None, progress_cb=None,
                   *, starts_with: bytes = b"") -> str:
     """Stream a ``requests`` response body into a new file in *dest_dir*; return its path.
@@ -106,7 +118,7 @@ def save_response(resp, dest_dir: str, filename: str, cancel_event=None, progres
     except ValueError:
         total = None
     page_allowed = filename.lower().endswith(_HTML_NAMES)
-    fd, temporary = tempfile.mkstemp(prefix=filename + ".", suffix=".part", dir=dest_dir)
+    fd, temporary = _create_part(dest_dir, filename)
     try:
         with os.fdopen(fd, "wb") as fh:
             done = 0
