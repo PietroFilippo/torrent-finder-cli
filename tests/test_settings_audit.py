@@ -206,6 +206,13 @@ class InstallerCommandTests(unittest.TestCase):
             code, lines = self.run_command(sys.executable, "-c", "import os; print(os.environ['LANGUAGE'])")
         self.assertEqual((code, lines), (0, ["en"]))
 
+    @unittest.skipUnless(os.name == "nt", "batch files are Windows'")
+    def test_a_pipx_that_is_a_batch_shim_runs(self):
+        folder = temporary_folder(self)
+        (folder / "pipx.bat").write_text("@echo off\necho shim %*\n", encoding="ascii")
+        with patch.dict(os.environ, {"PATH": str(folder) + os.pathsep + os.environ["PATH"]}):
+            self.assertEqual(self.run_command("pipx", "upgrade"), (0, ["shim upgrade"]))
+
 
 if __name__ == "__main__":
     unittest.main()
