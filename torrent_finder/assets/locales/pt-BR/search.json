@@ -71,8 +71,8 @@
   "missing login": "login necessário",
   "rejected login": "login rejeitado",
   "login error": "erro de login",
-  "{raw} returned, {kept} kept before deduplication": "{raw} recebidos, {kept} mantidos antes de remover duplicatas",
-  "{name}: removed {count}": "{name}: {count} removidos",
+  "{raw} returned, {kept} kept before deduplication": "recebidos: {raw}; mantidos antes de remover duplicatas: {kept}",
+  "{name}: removed {count}": "{name} · removidos: {count}",
   "page {number}": "página {number}",
   "initial search": "busca inicial",
   "{n} requests": {
@@ -105,7 +105,7 @@
     "one": "{n} resultado tem a tag {filter} e vem primeiro entre correspondências equivalentes; o título também foi buscado sozinho.",
     "other": "{n} resultados têm a tag {filter} e vêm primeiro entre correspondências equivalentes; o título também foi buscado sozinho."
   },
-  "No result carries a {filter} tag; the title alone was searched too, so other releases are shown.": "Nenhum resultado tem a tag {filter}; o título também foi buscado sozinho, então outros releases são exibidos.",
+  "No result carries a {filter} tag; the title alone was searched too, so other releases are shown.": "Nenhum resultado tem a tag {filter}; o título também foi buscado sozinho, então outras releases são exibidas.",
   "This search is still running.": "Esta busca ainda está em andamento.",
   "stopped waiting; showing results received so far.": "espera encerrada; exibindo os resultados recebidos até agora.",
   "search time limit reached; showing results received so far.": "limite de tempo da busca atingido; exibindo os resultados recebidos até agora.",
@@ -132,7 +132,7 @@
   "Result order": "Ordem dos resultados",
   "Enter choose • Esc keep current order": "Enter escolher • Esc manter ordem atual",
   "Words in name": "Palavras no nome",
-  "Exact media title (ignore release tags)": "Título exato da mídia (ignorar tags do release)",
+  "Exact media title (ignore release tags)": "Título exato da mídia (ignorar tags da release)",
   "Exact full torrent filename": "Nome completo exato do torrent",
   "Changes this result list only. Other sorts override preferences; required filters still apply.": "Altera apenas esta lista. Outras ordens substituem as preferências; filtros obrigatórios continuam ativos.",
   "Clear name filter": "Limpar filtro de nome",
@@ -171,7 +171,7 @@
   "Search action failed; earlier results are retained.": "A ação de busca falhou; os resultados anteriores são mantidos.",
   "Retrying failed sources · Enter: results so far · Esc: stop": "Tentando fontes que falharam · Enter: resultados até agora · Esc: parar",
   "Loading more results · Enter: results so far · Esc: stop": "Carregando mais resultados · Enter: resultados até agora · Esc: parar",
-  "[warn]{failed} of {tried} failed[/warn]": "[warn]{failed} de {tried} falharam[/warn]",
+  "[warn]{failed} of {tried} failed[/warn]": "[warn]falha em {failed} de {tried}[/warn]",
   "{n} source answered": {
     "one": "{n} fonte respondeu",
     "other": "{n} fontes responderam"

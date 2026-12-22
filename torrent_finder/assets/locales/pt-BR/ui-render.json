@@ -85,7 +85,7 @@
     "other": "Resposta de {provider}: {n} resultados."
   },
   "{provider} finds nothing.": "Nada se revela em {provider}.",
-  "{completed}/{total} providers finished · {results} results ready · {seconds}s": "{completed}/{total} categorias prontas · {results} resultados prontos · {seconds}s",
+  "{completed}/{total} providers finished · {results} results ready · {seconds}s": "{completed}/{total} categorias prontas · resultados prontos: {results} · {seconds}s",
   "{names} +{count} more": "{names} +{count} mais",
   "Waiting: {pending}": "Aguardando: {pending}",
   "↑/↓ navigate  •  Enter toggle/select  •  Esc cancel": "↑/↓ navegar  •  Enter alternar/selecionar  •  Esc cancelar",
