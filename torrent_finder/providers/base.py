@@ -64,6 +64,9 @@ _SOLIDTORRENTS_CATEGORIES = {
 }
 _SOLIDTORRENTS_ADULT = 9  # never requested; dropped from uncategorized answers
 
+# What may join a title to a typed preset word: "Photoshop for mac", "Berserk em português".
+_TYPED_LINKS = {"for", "in", "para", "em", "en"}
+
 _APIBAY_FALLBACK_IGNORED = {
     "a",
     "an",
@@ -741,14 +744,18 @@ class BaseProvider(ABC):
 
     def typed_split(self, query: str):
         """(title, preset) when the query ends in a word from ``typed_presets``
-        ("Berserk português" → ("Berserk", Portuguese)), else (query, None)."""
+        ("Berserk português" → ("Berserk", Portuguese)), else (query, None).
+        A "for" or "em" before that word goes with it: "Photoshop for mac"."""
         words = query.split()
         if len(words) >= 2 and self.typed_presets:
             last = strip_accents(words[-1]).casefold().strip("()[]")
             for name, typed in self.typed_presets.items():
                 preset = next((p for p in self.presets if p.name == name), None)
                 if preset is not None and last in typed:
-                    return " ".join(words[:-1]), preset
+                    title = words[:-1]
+                    if len(title) > 1 and title[-1].casefold().strip("([") in _TYPED_LINKS:
+                        title.pop()
+                    return " ".join(title), preset
         return query, None
 
     def typed_preset(self, query: str):

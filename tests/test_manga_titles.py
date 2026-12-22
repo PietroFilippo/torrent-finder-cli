@@ -155,6 +155,7 @@ class TypedLanguageTests(MangaCase):
             return (title, preset.name) if preset else None
         self.assertEqual(typed("Berserk português"), ("Berserk", "Portuguese"))
         self.assertEqual(typed("One Piece raw"), ("One Piece", "Raw (Japanese)"))
+        self.assertEqual(typed("Berserk em português"), ("Berserk", "Portuguese"))
         self.assertIsNone(typed("The Italian Job"))
         self.assertIsNone(typed("Raw"))
         self.assertEqual(provider.expand_queries("Berserk italiano"), ["Berserk italiano", "Berserk"])
