@@ -223,5 +223,26 @@ class UpdateCheckDateTests(unittest.TestCase):
             self.assertFalse(updates._due(False))
 
 
+@unittest.skipUnless(os.name == "nt", "runs a batch file")
+class AccentedLauncherTests(unittest.TestCase):
+    def test_the_quick_command_starts_the_app_from_an_accented_folder(self):
+        for folder_name in ("José 100% & cia", "日本"):
+            with self.subTest(folder=folder_name):
+                folder = temporary_folder(self)
+                home = folder / folder_name
+                home.mkdir()
+                (home / "app.py").write_text(
+                    "import os, sys\nprint(ascii([os.getcwd(), *sys.argv[1:]]))\nsys.exit(7)\n", encoding="ascii")
+                (home / "app.cmd").write_text(f'@"{sys.executable}" app.py %*\n', encoding="ascii")
+                target = launcher_alias.LaunchTarget((str(home / "app.cmd"),), cwd=str(home))
+                launcher = folder / "tf.cmd"
+                with launcher.open("w", encoding="utf-8", newline="") as stream:
+                    stream.write(launcher_alias._render_launcher(target, "win32"))
+                result = subprocess.run(["cmd", "/d", "/c", str(launcher), "-q", "dune two"], capture_output=True)
+                self.assertEqual(result.stdout.decode("ascii").strip(), ascii([str(home), "-q", "dune two"]),
+                                 result.stderr)
+                self.assertEqual(result.returncode, 7)
+
+
 if __name__ == "__main__":
     unittest.main()
