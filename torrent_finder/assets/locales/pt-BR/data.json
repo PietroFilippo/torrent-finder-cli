@@ -165,7 +165,7 @@
   "Studio": "Estúdio",
   "Subtitle search": "Busca de legendas",
   "Summary": "Resumo",
-  "Terminal Command": "Comando do terminal",
+  "Terminal Command": "Comando no terminal",
   "The command changed, but saving that choice failed: {error}": "O comando mudou, mas não foi possível salvar a escolha: {error}",
   "the file is not valid settings data": "o arquivo não contém configurações válidas",
   "Top 10 Creators Searched": "10 criadores mais buscados",

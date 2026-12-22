@@ -28,7 +28,7 @@
   "↑/↓ select  •  Enter select  •  {jump} jump  •  Esc back": "↑/↓ selecionar  •  Enter selecionar  •  {jump} ir direto  •  Esc voltar",
   "U update": "U atualizar",
   "Choose a provider.": "Escolha uma categoria.",
-  "All / selected providers uses its current profile.\n↑/↓ navigate  •  Enter select  •  Esc back": "Todas / categorias selecionadas usa o perfil atual.\n↑/↓ navegar  •  Enter selecionar  •  Esc voltar",
+  "All / selected providers uses its current profile.\n↑/↓ navigate  •  Enter select  •  Esc back": "Buscar em todas as categorias usa o perfil atual.\n↑/↓ navegar  •  Enter selecionar  •  Esc voltar",
   "─── Search Engines ───": "─── Mecanismos de busca ───",
   "─── Filter Presets ───": "─── Filtros ───",
   "Require excludes others; Prefer ranks similar matches higher. {description}": "Exigir exclui os demais; Preferir prioriza resultados parecidos. {description}",
