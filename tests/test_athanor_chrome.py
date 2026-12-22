@@ -83,12 +83,10 @@ class MessageTests(AthanorCase):
 
     def test_the_status_line_counts_and_dates(self):
         isolate_store(self)
-        chrome.turn()
         security._exposure["state"] = "exposed"
         self.addCleanup(security._exposure.update, state=None)
         line = chrome.status_line(80, now=dt.datetime(2026, 10, 4, 9, 41)).plain
         self.assertRegex(line, r"Searches:\d+ +Picked:\d+ +Bookmarks:\d+ ")
-        self.assertNotIn("T:", line)  # the turn counter is not a figure anyone reads
         self.assertIn("Sun 4 Oct", line)
         self.assertIn("IP visible", line)
         self.assertEqual(cell_len(line), 80)

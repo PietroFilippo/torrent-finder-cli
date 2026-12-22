@@ -576,7 +576,6 @@ def get_query_with_shortcut(
     try:
         while True:
             key = readchar.readkey()
-            frames.turn()
 
             if multi and key in _ADD_LINE_KEYS:
                 text = "".join(buffer).strip()

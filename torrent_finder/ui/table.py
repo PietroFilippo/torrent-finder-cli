@@ -997,7 +997,6 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
             while True:
                 try:
                     key = readchar.readkey()
-                    frames.turn()
                 except KeyboardInterrupt:
                     # Some terminals raise for Ctrl+C instead of returning
                     # the CTRL_C key code handled below.

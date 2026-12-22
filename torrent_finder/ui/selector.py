@@ -1266,7 +1266,6 @@ def arrow_select(
         while True:
             try:
                 key = readchar.readkey()
-                frames.turn()
             except KeyboardInterrupt:
                 # Some terminals raise for Ctrl+C instead of returning \x03.
                 # Treat both forms exactly like Esc at the active selector.
