@@ -12,8 +12,10 @@ from unittest.mock import patch
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
 from isolation import isolate_store, restart_store
+from rich.console import Console
 from torrent_finder import bookmarks, credentials, launcher_alias, settings_backup, state, stats, store, updates
 from torrent_finder.providers import PROVIDERS
+from torrent_finder.ui import storage
 
 
 def temporary_folder(case) -> Path:
@@ -58,6 +60,20 @@ class StartFreshInTwoWindowsTests(unittest.TestCase):
         self.assertIsNone(store.problem())
         self.assertEqual(store.read(), {"bookmarks": ["other window"]})
         self.assertEqual([entry.name for entry in path.parent.glob("*unreadable*")], [])
+
+    def test_the_startup_prompt_says_the_other_window_repaired_it(self):
+        path = isolate_store(self)
+        path.write_text("{damaged", encoding="utf-8")
+        screen = Console(file=io.StringIO(), width=100)
+
+        def start_fresh(items, **_kwargs):
+            path.write_text("{}", encoding="utf-8")
+            return next(i for i, item in enumerate(items) if item.value == "aside")
+        with patch.object(storage, "arrow_select", side_effect=start_fresh), patch.object(storage, "console", screen), \
+                patch.object(storage, "wait_key") as waited:
+            storage.storage_problem_prompt()
+        waited.assert_called_once()
+        self.assertIn("Another window already repaired", screen.file.getvalue())
 
 
 class WrongKindsOfValueTests(unittest.TestCase):
@@ -200,8 +216,8 @@ class InstallerCommandTests(unittest.TestCase):
         code = updates._stream(list(command), io.StringIO(), lines.append)
         return code, lines
 
-    def test_git_answers_in_english_on_a_translated_system(self):
-        # "Bereits aktuell." read as an update, and restarted the app into the same version.
+    def test_installer_commands_run_with_english_messages(self):
+        # git's "Bereits aktuell." read as an update, and restarted the app into the same version.
         with patch.dict(os.environ, {"LANGUAGE": "de"}):
             code, lines = self.run_command(sys.executable, "-c", "import os; print(os.environ['LANGUAGE'])")
         self.assertEqual((code, lines), (0, ["en"]))

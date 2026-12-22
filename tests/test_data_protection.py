@@ -177,7 +177,7 @@ class UnreadableStateTests(unittest.TestCase):
         self.assertEqual(self.path.read_text(encoding="utf-8"), "{broken")
 
         with patch.object(storage_ui, "arrow_select", side_effect=lambda items, **kw: [i.value for i in items].index("aside")), \
-             patch.object(storage_ui, "console"), patch.object(storage_ui.readchar, "readkey"):
+             patch.object(storage_ui, "console"), patch.object(storage_ui, "wait_key"):
             storage_ui.storage_problem_prompt()
         self.assertIsNone(store.problem())
         self.assertEqual([p.read_text(encoding="utf-8") for p in self.path.parent.glob("*.unreadable-*")], ["{broken"])
