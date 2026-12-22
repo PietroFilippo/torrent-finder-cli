@@ -19,6 +19,7 @@ class ClientTests(unittest.TestCase):
     def setUp(self):
         self.calls, self.rows = [], {}
         self.fail_login = False
+        self.modern = False  # qBittorrent 5.2+ (Web API 2.14+)
         test = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -29,6 +30,12 @@ class ClientTests(unittest.TestCase):
                 body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
                 test.calls.append((self.path, body, dict(self.headers)))
                 if self.path.endswith("/auth/login"):
+                    if test.modern:
+                        self.send_response(401 if test.fail_login else 204)
+                        if not test.fail_login:
+                            self.send_header("Set-Cookie", "SID=test-session; Path=/")
+                        self.end_headers()
+                        return
                     self.send_response(200)
                     self.send_header("Set-Cookie", "SID=test-session; Path=/")
                     self.end_headers()
@@ -40,13 +47,18 @@ class ClientTests(unittest.TestCase):
                 if self.path.endswith("/torrents/add"):
                     values = parse_qs(body.decode())
                     payload = qb.magnet_payload(values["urls"][0])
+                    if test.modern and payload.info_hash == "f" * 40:
+                        self.send_error(409)
+                        return
                     test.rows[payload.info_hash] = dict(hash=payload.info_hash, name="Test torrent",
                         progress=0.25, state="downloading", downloaded=1024, dlspeed=128,
                         eta=60, save_path=values.get("savepath", ["default"])[0],
                         category=values.get("category", [""])[0])
                     self.send_response(200)
                     self.end_headers()
-                    self.wfile.write(b"Ok.")
+                    self.wfile.write(json.dumps({"success_count": 1, "failure_count": 0, "pending_count": 0,
+                                                 "added_torrent_ids": [payload.info_hash]}).encode()
+                                     if test.modern else b"Ok.")
 
             def do_GET(self):
                 test.calls.append((self.path, b"", dict(self.headers)))
@@ -91,6 +103,17 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(len(adds), 1)
         self.assertIn(b"autoTMM=false", adds[0][1])
         self.assertTrue(all("/api/v2/" in c[0] for c in self.calls))
+
+    def test_qbittorrent_5_2_answers(self):
+        """Login answers 204 without a body, add answers JSON, and a refused torrent 409."""
+        self.modern = True
+        self.client.connect()
+        self.assertEqual(self.client.add(qb.magnet_payload("magnet:?xt=urn:btih:" + "a" * 40)), "added to client")
+        with self.assertRaisesRegex(qb.ClientError, "did not accept"):
+            self.client.add(qb.magnet_payload("magnet:?xt=urn:btih:" + "f" * 40))
+        self.fail_login = True
+        with self.assertRaisesRegex(qb.ClientError, "rejected access"):
+            self.client.connect()
 
     def test_rejected_login_does_not_send_or_claim_connected(self):
         self.fail_login = True

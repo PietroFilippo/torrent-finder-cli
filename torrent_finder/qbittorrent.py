@@ -115,6 +115,21 @@ def torrent_payload(data):
     return TorrentPayload(info_hash, data=data)
 
 
+def _not_accepted():
+    return t("qBittorrent did not accept this torrent. Check the client before retrying.")
+
+
+def _accepted(response):
+    """Whether an add was taken: ``Ok.``, or the counts qBittorrent 5.2+ sends as JSON."""
+    if response.text.strip() == "Ok.":
+        return True
+    try:
+        counts = response.json()
+    except ValueError:
+        return False
+    return isinstance(counts, dict) and bool(counts.get("success_count") or counts.get("pending_count"))
+
+
 class Client:
     def __init__(self, url, username="", password="", session=None):
         self.url = normalize_url(url)
@@ -142,7 +157,10 @@ class Client:
         if response.status_code in {401, 403}:
             raise ClientError(
                 t("qBittorrent rejected access. Check the WebUI login, host restrictions or temporary IP ban."))
-        if response.status_code != 200:
+        if response.status_code == 409 and endpoint == "torrents/add":  # 5.2+: nothing was added
+            raise ClientError(_not_accepted())
+        # 5.2+ (Web API 2.14) answers a login with 204 and a pending add with 202.
+        if response.status_code not in {200, 202, 204}:
             raise ClientError(t("qBittorrent returned HTTP {code}. Check WebUI access and API compatibility.",
                                 code=response.status_code))
         return response
@@ -159,7 +177,7 @@ class Client:
     def connect(self):
         if self.username or self.password:
             response = self._request("POST", "auth/login", data={"username": self.username, "password": self.password})
-            if response.text.strip() != "Ok.":
+            if response.status_code != 204 and response.text.strip() != "Ok.":
                 raise ClientError(t("qBittorrent login was rejected. Check username and password."))
         version = self._request("GET", "app/version").text.strip()
         if not re.fullmatch(r"v?\d+\.\d+(?:\.\d+)?[\w.\-+]*", version):
@@ -190,8 +208,8 @@ class Client:
         else:
             files = {"torrents": ("selected.torrent", payload.data, "application/x-bittorrent")}
         response = self._request("POST", "torrents/add", data=data, files=files)
-        if response.text.strip() != "Ok.":
-            raise ClientError(t("qBittorrent did not accept this torrent. Check the client before retrying."))
+        if not _accepted(response):
+            raise ClientError(_not_accepted())
         try:
             present = bool(self.torrents([payload.info_hash]))
         except ClientError:
