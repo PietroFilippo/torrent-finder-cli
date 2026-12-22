@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
 from torrent_finder import apibay_cache
+from torrent_finder.providers.movie_provider import MovieProvider
 from torrent_finder.result_details import detail_lines
 from torrent_finder.search_result import SearchResult
 from torrent_finder.ui.table import _source_label, _table_caption, _table_layout
@@ -66,6 +67,13 @@ class APIBayCacheTests(unittest.TestCase):
         details = "\n".join(detail_lines(row))
         self.assertIn("(last-known-good): 2023-11-14T22:13:20+00:00", details)
         self.assertNotIn("1700000000", details)
+
+    def test_a_live_row_replaces_the_cached_copy_of_the_same_torrent(self):
+        old = SearchResult(name="Dune 2021", info_hash="a" * 40, seeders=900, source="Apibay",
+                           extra={"apibay_cached_at": 1.0})
+        live = SearchResult(name="Dune 2021", info_hash="a" * 40, seeders=3, source="Knaben")
+        rows = MovieProvider()._filter_search_results([old, live], "Dune", None, None)
+        self.assertEqual([(row.source, row.seeders) for row in rows], [("Knaben", 3)])
 
     def test_a_damaged_cache_file_never_loses_a_live_answer(self):
         Path(apibay_cache.CACHE_PATH).write_bytes(b'{"version": 1, "entries": {"\xff\xfe')

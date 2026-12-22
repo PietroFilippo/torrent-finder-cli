@@ -717,6 +717,10 @@ class BaseProvider(ABC):
             row.setdefault("fetched_at", row.get("apibay_cached_at") or fetched)
         merged, _removed = self.filter_with_reasons(merged, cli_filters, result_filter)
 
+        # A saved APIBay row must not hide another source's live one: its
+        # seeders are as old as the cache.
+        merged = sorted(merged, key=lambda row: bool(row.get("apibay_cached_at")))
+
         # Prefer the best-matching alias before hash deduplication. Sorting a
         # new list also keeps engine/cache-owned lists and rows untouched.
         if self.preferred_presets:
