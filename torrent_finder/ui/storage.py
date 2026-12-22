@@ -1,13 +1,13 @@
 """Recovery screen for saved settings that could not be read at startup."""
 
 # i18n: converted
-import readchar
 from rich.markup import escape
 
 from torrent_finder import store
 from torrent_finder.constants import console
 from torrent_finder.i18n import t
 from torrent_finder.ui.selector import SelectItem, arrow_select
+from torrent_finder.utils import wait_key
 
 
 def storage_problem_prompt() -> None:
@@ -41,9 +41,14 @@ def storage_problem_prompt() -> None:
         try:
             aside = store.set_aside_unreadable()
         except OSError as error:
+            if store.problem() is None:  # another window repaired it meanwhile
+                console.print(f"[info]{escape(str(error))}[/info]")
+                console.print(t("[muted]Press [key]any key[/key] to continue…[/muted]"))
+                wait_key()
+                return
             notice = t("[error]Could not rename it:[/error] {error}", error=escape(str(error)))
             continue
         console.print(t("[info]The unreadable settings were kept as {path}. "
                         "New settings are saved from now on.[/info]", path=escape(aside)))
         console.print(t("[muted]Press [key]any key[/key] to continue…[/muted]"))
-        readchar.readkey()
+        wait_key()
