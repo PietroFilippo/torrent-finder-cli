@@ -58,7 +58,9 @@ def install_kind() -> str:
     if getattr(sys, "frozen", False):
         return "binary"
     try:
-        if _git("rev-parse", "--is-inside-work-tree").stdout.strip() == "true":
+        # The package folder at the top of its repository: a virtual environment
+        # inside someone else's repository is not a checkout of this app.
+        if _git("rev-parse", "--show-prefix").stdout.strip() == "torrent_finder/":
             return "git"
     except Exception:
         pass

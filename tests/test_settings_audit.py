@@ -180,5 +180,19 @@ class CredentialFileTests(unittest.TestCase):
         self.assertEqual(settings_backup.read_backup(target, credentials=True), {"JIMAKU_API_KEY": "fixture"})
 
 
+class InstallKindTests(unittest.TestCase):
+    def kind(self, package: Path) -> str:
+        package.mkdir(parents=True)
+        with patch.object(updates, "_REPO_DIR", str(package)):
+            return updates.install_kind()
+
+    def test_an_install_inside_someone_elses_repository_is_not_a_checkout(self):
+        # "git" would offer that repository's commits and run git pull in it.
+        folder = temporary_folder(self)
+        subprocess.run(["git", "init", "-q", str(folder)], check=True, capture_output=True)
+        self.assertNotEqual(self.kind(folder / ".venv" / "Lib" / "site-packages" / "torrent_finder"), "git")
+        self.assertEqual(self.kind(folder / "torrent_finder"), "git")
+
+
 if __name__ == "__main__":
     unittest.main()
