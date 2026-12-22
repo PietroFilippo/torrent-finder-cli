@@ -16,15 +16,13 @@ from rich.text import Span, Text
 from torrent_finder.constants import buffer_console, console
 from torrent_finder.downloader import (
     detect_torrent_client,
-    download_with_webtorrent,
     has_aria2,
     has_webtorrent,
     has_peerflix,
-    open_magnet,
     torrent_client_label,
 )
 from torrent_finder.i18n import N_, current, t, tn
-from torrent_finder.providers import PROVIDER_MENU, PROVIDERS, ProviderGroup
+from torrent_finder.providers import PROVIDER_MENU, ProviderGroup
 from torrent_finder.ui import chrome as frames, display, inspector, theme
 from torrent_finder.ui.selector import SelectItem, arrow_select
 from torrent_finder.ui.selection import MultiSelection, SelectionPolicy

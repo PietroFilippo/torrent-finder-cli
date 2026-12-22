@@ -16,7 +16,7 @@ from torrent_finder.providers.movie_provider import MovieProvider
 from torrent_finder.providers.online_fix_provider import OnlineFixProvider
 from torrent_finder.providers.rutracker_provider import RuTrackerProvider
 from torrent_finder.providers.software_provider import SoftwareProvider
-from torrent_finder.providers.combined_provider import CombinedProvider, provider_label, provider_display_label
+from torrent_finder.providers.combined_provider import CombinedProvider, provider_display_label
 
 # Singleton provider instances. Named so the display menu can nest some of them
 # under a group without changing the flat registry below.

@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
 from torrent_finder.providers import get_provider

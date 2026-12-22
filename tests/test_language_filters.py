@@ -478,7 +478,6 @@ class LanguageSearchRegressionTests(unittest.TestCase):
             return next(i for i, item in enumerate(items) if item.value == "confirm")
 
         with (
-            patch.object(prompts, "PROVIDERS", [provider]),
             patch.object(prompts, "arrow_select", side_effect=select),
         ):
             prompts.filter_menu(provider)

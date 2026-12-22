@@ -122,7 +122,7 @@ class FlowLanguageTests(unittest.TestCase):
              patch.object(main, "_copy_to_clipboard", return_value=True), \
              patch.object(main.readchar, "readkey", return_value="x"), patch.object(main, "clear_screen"), \
              patch.object(main.console, "status", return_value=nullcontext()), patch.object(main.console, "print") as printed:
-            main._batch_copy_magnets(MovieProvider(), [{}], [0])
+            main._batch_copy_magnets([{}], [0])
         self.assertIn("1 link magnet copiado", printed.call_args_list[0].args[0])
 
 

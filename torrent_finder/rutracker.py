@@ -279,7 +279,7 @@ def resolve_info_hash(topic_id: str) -> str | None:
 def test_credentials(username: str, password: str) -> tuple[bool | None, str]:
     """Verify credentials by logging in. Returns (ok, message): True logged in,
     False rejected, None couldn't reach RuTracker."""
-    session, reason = _login(username, password)
+    reason = _login(username, password)[1]
     return {
         "ok": (True, t("Login successful")),
         "rejected": (False, t("Login failed — check username/password")),

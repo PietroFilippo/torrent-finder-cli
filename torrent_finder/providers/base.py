@@ -1,7 +1,7 @@
 """Abstract base class for torrent search providers."""
 
 # i18n: converted
-from abc import ABC, abstractmethod
+from abc import ABC
 
 import re
 import xml.etree.ElementTree as ET
@@ -13,10 +13,10 @@ from urllib.parse import quote, quote_plus, urlencode
 import requests
 
 from torrent_finder import apibay_cache, knaben
-from torrent_finder.constants import API_URL, console
+from torrent_finder.constants import API_URL
 from torrent_finder.filters import FilterConfig, FilterPreset, apply_filters, strip_accents
 from torrent_finder.i18n import N_, t
-from torrent_finder.search_result import SearchResult, normalize_result
+from torrent_finder.search_result import SearchResult
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_control import Cooldown, SearchInterrupted, search_request
 from torrent_finder.search_diagnostics import ACCESS_STATUSES, failure_mark, forget_failures, record_failure
