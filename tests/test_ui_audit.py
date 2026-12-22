@@ -22,7 +22,7 @@ from torrent_finder.resolvers.titles import CATALOGS, TitleMatch
 from torrent_finder.resolvers.types import CreatorFacet, Entity, Work
 from torrent_finder.search_errors import SearchError
 from torrent_finder.ui import bookmarks as bookmarks_ui
-from torrent_finder.ui import (chrome, combined, creator, discovery, inspector, name_rules, prompts, result_filters, selector, table,
+from torrent_finder.ui import (chrome, combined, creator, discovery, inspector, layout, name_rules, prompts, result_filters, selector, table,
                                theme, titles)
 from torrent_finder.ui.selector import SelectItem
 
@@ -428,7 +428,7 @@ class ResultsTableTests(unittest.TestCase):
         frames, _ = table_frames(rows, [K.DOWN], width=60, height=24)
         self.assertRegex(frames[-1], r"\n[^\n]*Dune Part Two")
         self.assertNotIn("\x07", frames[-1])
-        self.assertNotIn("\x1b", frames[-1])
+        self.assertEqual(layout.one_line("Dune\x1b[2J\x1b]0;title\x07 1080p"), "Dune 1080p")  # table_frames drops colour codes itself
         self.assertIn("? keys", frames[-1])
 
     def test_the_view_line_shows_a_new_sort_after_an_older_message(self):

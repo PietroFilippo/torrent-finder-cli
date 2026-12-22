@@ -604,7 +604,8 @@ view.
 
 ## Working with results
 
-A page holds as many results as the window shows, and at least 20.
+A page holds as many results as the window shows, and at least 20. After a
+resize it is refilled at the next key.
 
 | Key | Action |
 |---|---|
@@ -1231,6 +1232,8 @@ in the folder above on macOS and Linux.
   recent APIBay searches (public listing data), reused when APIBay answers a
   repeat search with nothing. Deleting it only forgets those; settings and
   history are untouched.
+- **`gutenberg_catalog.csv.gz`**, there too, is Project Gutenberg's catalog
+  (6 MB); without it, the next Books search downloads it again.
 - **`update.log`** holds the output of the last in-app update, and
   **`aria2-background.log`** (with aria2's DHT files) belongs to background
   downloads.
