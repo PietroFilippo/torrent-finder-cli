@@ -108,6 +108,7 @@ class TorrentFileCancelTests(unittest.TestCase):
 
         with patch.object(torrent_meta, "has_aria2", return_value=True), \
              patch.object(torrent_meta.subprocess, "Popen", return_value=proc), \
+             patch("torrent_finder.downloader._kill_process_tree") as kill, \
              patch.object(torrent_meta.time, "sleep", side_effect=KeyboardInterrupt):
             metadata = torrent_meta.fetch_file_list(
                 "magnet:?xt=urn:btih:" + "a" * 40,
@@ -116,7 +117,7 @@ class TorrentFileCancelTests(unittest.TestCase):
 
         self.assertIsNone(metadata)
         self.assertTrue(cancel_event.is_set())
-        proc.terminate.assert_called_once_with()
+        kill.assert_called_once_with(proc)
 
 
 class ActiveOperationCancelTests(unittest.TestCase):

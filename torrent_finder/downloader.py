@@ -232,14 +232,18 @@ def _fetch_torrent_subs(magnet: str, files_meta, indexes: list[int]) -> dict[int
         magnet,
     ]
     try:
-        subprocess.run(
-            cmd,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=180,
-        )
-    except (subprocess.TimeoutExpired, OSError):
+        proc = _spawn_detached(cmd, quiet=True)
+    except OSError:
         return {}
+    try:
+        deadline = time.monotonic() + 180
+        while proc.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.25)
+    finally:  # too slow, or Ctrl+C
+        if proc.poll() is None:
+            _kill_process_tree(proc)
+    if proc.returncode:
+        return {}  # stopped part-way: the files on disk may have holes
 
     idx_to_file = {f.index: f for f in files_meta.files}
     multi_file = len(files_meta.files) > 1
