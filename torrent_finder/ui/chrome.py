@@ -34,7 +34,6 @@ TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, HORIZONTAL, VERTICAL = "â•”", "â
 
 @dataclass
 class _Session:
-    turns: int = 0  # keys read this session, NetHack's T
     messages: list = field(default_factory=list)  # announcements waiting for the message line
     shown: str = ""
 
@@ -43,11 +42,6 @@ _session = _Session()
 # Background downloads announce from a menu's watcher thread while the main
 # thread opens the next screen: the queue is read and written under this lock.
 _messages_lock = threading.Lock()
-
-
-def turn() -> None:
-    """Count one key read (the status line's T)."""
-    _session.turns += 1
 
 
 def announce(message: str) -> None:
