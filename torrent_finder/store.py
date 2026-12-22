@@ -541,7 +541,11 @@ def retry_load() -> bool:
 
 
 def set_aside_unreadable() -> str:
-    """Rename unreadable saved settings aside and start fresh; return the new path."""
+    """Rename unreadable saved settings aside and start fresh; return the new path.
+
+    Raises ``SaveError``, with the store healthy again, when another window
+    has repaired or replaced the file meanwhile: its settings are used, not renamed.
+    """
     global _cache, _signature, _problem
     with _mutex:
         _ensure_loaded()
@@ -550,6 +554,8 @@ def set_aside_unreadable() -> str:
         root, extension = os.path.splitext(STATE_PATH)
         aside = f"{root}.unreadable-{datetime.now():%Y%m%d-%H%M%S}{extension}"
         with _file_lock(STATE_PATH, LOCK_TIMEOUT):
+            if retry_load():
+                raise SaveError(t("Another window already repaired the saved settings; they are in use now."))
             os.rename(STATE_PATH, aside)
         data = {}
         _apply_pending(data)
