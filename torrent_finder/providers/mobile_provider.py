@@ -11,7 +11,7 @@ official repository of free and open-source apps, downloaded directly.
 import re
 
 from torrent_finder import fdroid
-from torrent_finder.filters import FilterConfig, FilterPreset
+from torrent_finder.filters import FilterConfig, FilterPreset, whole_words
 from torrent_finder.i18n import N_, t
 from torrent_finder.providers.base import BaseProvider, SearchEngine
 from torrent_finder.result_view import product_title_score
@@ -41,13 +41,12 @@ class MobileProvider(BaseProvider):
                                    or bool(re.search(r"\b(?:android|apk)\b", name, re.I)))
 
     presets = [
-        FilterPreset(N_("MOD / Patched"), FilterConfig(include_keywords=[
-            "mod", "modded", "patched", "premium", "unlocked", "pro",
-        ])),
+        FilterPreset(N_("MOD / Patched"), FilterConfig(include_regex=whole_words(
+            "mod(?:s|ded|apk)?", "patched", "premium", "unlocked", "pro"))),
         FilterPreset(N_("APK only"), FilterConfig(include_keywords=["apk"]), description=(
             N_("Names that say APK. Android-category listings are apps either way and many never say "
             "APK (none of the audit's Stardew Valley rows did), so Prefer is usually better than Require."))),
-        FilterPreset(N_("With OBB / Data"), FilterConfig(include_keywords=["obb", "data"])),
+        FilterPreset(N_("With OBB / Data"), FilterConfig(include_regex=whole_words("obb", "data"))),
         FilterPreset(N_("Games"), FilterConfig(include_keywords=["game"])),
         FilterPreset(N_("Ad-Free"), FilterConfig(include_keywords=["ad-free", "adfree", "no ads", "no-ads"])),  # i18n: ignore — literal service or release-name match data
     ]

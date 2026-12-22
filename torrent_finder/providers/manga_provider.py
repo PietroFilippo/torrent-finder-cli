@@ -3,7 +3,7 @@
 # i18n: converted
 from torrent_finder import madokami
 from torrent_finder.credentials import madokami_config
-from torrent_finder.filters import FilterConfig, FilterPreset
+from torrent_finder.filters import FilterConfig, FilterPreset, whole_words
 from torrent_finder.i18n import N_, t
 from torrent_finder.language_tags import is_raw_release, manga_language_tag
 from torrent_finder.providers.base import BaseProvider, SearchEngine
@@ -57,7 +57,8 @@ class MangaProvider(BaseProvider):
 
     presets = [
         FilterPreset(N_("Complete / Full"), FilterConfig(include_keywords=["complete", "full series"])),  # i18n: ignore — literal service or release-name match data
-        FilterPreset(N_("By Volume"), FilterConfig(include_keywords=["volume", "vol."])),
+        FilterPreset(N_("By Volume"), FilterConfig(
+            include_regex=whole_words(r"vol(?:ume)?s?[ ._]?\d*", r"v\d{2,3}", r"v\d ?- ?v?\d+"))),  # i18n: ignore — release-name match data
         FilterPreset(N_("Color"), FilterConfig(include_keywords=["color", "colour"])),
         FilterPreset(N_("Official / Digital"), FilterConfig(include_keywords=["official", "digital"])),
         FilterPreset(N_("Official Publishers"), FilterConfig(include_keywords=[

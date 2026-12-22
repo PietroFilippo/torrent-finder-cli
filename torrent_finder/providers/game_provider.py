@@ -1,11 +1,17 @@
 """Game torrent provider — searches PC game and console categories."""
 
 # i18n: converted
-from torrent_finder.filters import FilterConfig, FilterPreset
+import re
+
+from torrent_finder.filters import FilterConfig, FilterPreset, whole_words
 from torrent_finder.i18n import N_
 from torrent_finder.providers.base import BaseProvider, SearchEngine
 from torrent_finder.search_result import SearchResult
 from torrent_finder.resolvers import CreatorFacet, games
+
+
+_ROM_TAGS = ("rom(?:s|sets?)?", "nds", "gba", "3ds", "nsp", "xci", "pkg", "wbfs")
+_CONSOLE = re.compile(whole_words(*_ROM_TAGS, "wiiu?", "ps[345]", r"xbox\w*"), re.I)
 
 
 class GameProvider(BaseProvider):
@@ -29,15 +35,15 @@ class GameProvider(BaseProvider):
     default_filters = FilterConfig(exclude_keywords=["update only", "update v"])  # i18n: ignore — literal service or release-name match data
     presets = [
         FilterPreset(N_("Repacks Only"), FilterConfig(include_keywords=["fitgirl", "dodi", "kaos"])),
-        FilterPreset(N_("Scene"), FilterConfig(include_keywords=["plaza", "rune"])),
-        FilterPreset(N_("ROM Only"), FilterConfig(include_keywords=["rom", "nds", "gba", "3ds", "nsp", "xci", "pkg", "wbfs"])),
-        FilterPreset(N_("PC Only"), FilterConfig(exclude_keywords=["rom", "nds", "gba", "3ds", "nsp", "xci", "pkg", "wbfs", "wii", "ps3", "ps4", "xbox"])),
+        FilterPreset(N_("Scene"), FilterConfig(include_keywords=["plaza"], include_regex=whole_words("rune"))),
+        FilterPreset(N_("ROM Only"), FilterConfig(include_regex=whole_words(*_ROM_TAGS))),
+        FilterPreset(N_("PC Only"), FilterConfig(name_predicate=lambda name: not _CONSOLE.search(name))),
         FilterPreset(N_("GOG"), FilterConfig(include_keywords=["gog"])),
         FilterPreset(N_("Online Fix"), FilterConfig(include_keywords=["online-fix", "onlinefix"])),
         FilterPreset(N_("Trusted Uploaders"), FilterConfig(include_keywords=[
             "fitgirl", "dodi", "kaos", "empress", "razor1911",
-            "plaza", "codex", "rune", "tenoke", "skidrow",
-        ])),
+            "plaza", "codex", "tenoke", "skidrow",
+        ], include_regex=whole_words("rune"))),
     ]
 
     # Search by creator. Always available: keyless Wikidata fallback by default,
