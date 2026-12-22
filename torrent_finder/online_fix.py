@@ -16,7 +16,7 @@ pipeline:
   2. resolve and download a post's ``.torrent`` — also without login: the post
      page is public and online-fix's uploads host gates files by HTTP *referer*
      (hotlink protection), not auth, so we just send the site referer,
-  3. (optional) log in for the credentials menu / future needs, via online-fix's
+  3. (optional) log in to verify credentials in the menu, via online-fix's
      JS ``authtoken`` DataLife Engine flow.
 
 Credentials are optional — search and ``.torrent`` download both work
@@ -51,7 +51,7 @@ _UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.
 _REFERER = {"Referer": _BASE + "/"}
 
 # The single archive password online-fix.me uses for every release. Surfaced to
-# the user on select and consumed by the (future) post-download unpack step.
+# the user after a pick, who unpacks the archives.
 ARCHIVE_PASSWORD = "online-fix.me"
 
 # Search and download are anonymous, so we cache one anonymous session. Login is

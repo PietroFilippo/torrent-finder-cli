@@ -120,7 +120,7 @@ def _scenarios():
     anime = get_provider("anime")
     combined = get_provider("all")
 
-    def search_editor(provider, notice="", committed=()):
+    def search_editor(provider, notice=""):
         def run():
             renderer = prompts.make_search_screen_renderer(
                 ", ".join(e.name for e in provider.effective_engines) or "None",

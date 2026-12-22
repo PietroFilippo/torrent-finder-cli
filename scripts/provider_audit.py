@@ -120,7 +120,7 @@ def environment(out):
     from torrent_finder import store, apibay_cache
     store.STATE_PATH = str(out / "isolated-state.json")
     store.LEGACY_STATE_PATHS = []
-    store._cache, store._dirty = {}, False
+    store._cache = {}
     apibay_cache.CACHE_PATH = str(out / "isolated-cache.json")
     from torrent_finder.providers import PROVIDERS
     return {p.slug: type(p) for p in PROVIDERS if p.slug != "all"}
