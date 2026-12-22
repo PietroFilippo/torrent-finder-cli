@@ -43,8 +43,8 @@
   },
   "[warning] Nothing to download via aria2c — no magnet links (e.g. all Online-Fix / Madokami).[/warning]": "[warning] Nada para baixar via aria2c — nenhum link magnet (ex.: só Online-Fix / Madokami).[/warning]",
   "[dim]{n} item(s) skipped — no magnet (e.g. Online-Fix / Madokami). Use “Open all in client” for those.[/dim]": {
-    "one": "[dim]{n} item ignorado — sem link magnet (ex.: Online-Fix / Madokami). Use “Abrir todos no cliente” para ele.[/dim]",
-    "other": "[dim]{n} itens ignorados — sem link magnet (ex.: Online-Fix / Madokami). Use “Abrir todos no cliente” para eles.[/dim]"
+    "one": "[dim]{n} item ignorado — sem link magnet (ex.: Online-Fix / Madokami). Use “Abrir seleção” para ele.[/dim]",
+    "other": "[dim]{n} itens ignorados — sem link magnet (ex.: Online-Fix / Madokami). Use “Abrir seleção” para eles.[/dim]"
   },
   "[muted]Press [key]any key[/key] to return to download options…[/muted]": "[muted]Pressione [key]qualquer tecla[/key] para voltar às opções de download…[/muted]",
   "{n} torrent(s) downloaded; {skipped} skipped (no magnet).": {
