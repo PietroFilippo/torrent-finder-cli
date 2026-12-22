@@ -30,8 +30,8 @@ class RelativeTimeTests(unittest.TestCase):
     def test_unit_boundaries_and_plural_forms_in_both_languages(self):
         now = datetime(2026, 10, 13, tzinfo=timezone.utc)
         for seconds, english, portuguese in (
-            (-60, "just now", "agora mesmo"), (0, "just now", "agora mesmo"),
-            (59, "just now", "agora mesmo"), (60, "1m ago", "há 1 min"),
+            (-60, "just now", "agora"), (0, "just now", "agora"),
+            (59, "just now", "agora"), (60, "1m ago", "há 1 min"),
             (300, "5m ago", "há 5 min"), (3599, "59m ago", "há 59 min"),
             (3600, "1h ago", "há 1 h"), (7200, "2h ago", "há 2 h"),
             (86399, "23h ago", "há 23 h"), (86400, "1d ago", "há 1 dia"),

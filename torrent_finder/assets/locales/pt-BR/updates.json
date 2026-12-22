@@ -89,7 +89,7 @@
   "Open {url} to download the new version.": "Abra {url} para baixar a nova versão.",
   "Opened the Releases page — download v{version}.": "Página de releases aberta — baixe v{version}.",
   "Could not write the update log {log}: {error}": "Não foi possível gravar o log da atualização {log}: {error}",
-  "just now": "agora mesmo",
+  "just now": "agora",
   "{n}m ago": {
     "one": "há {n} min",
     "other": "há {n} min"

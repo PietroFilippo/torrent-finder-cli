@@ -80,7 +80,7 @@ def save_results(provider, results):
                 for key in ("listing_hash", "info_hash"):
                     existing["result"][key] = entry["result"][key]
     _change(edit)
-    return t("Bookmarked. Open Bookmarks from the main menu or quick actions to review.")
+    return t("Bookmarked. Open Bookmarks from quick actions (Tab) to review.")
 
 
 def save_search(provider, query):

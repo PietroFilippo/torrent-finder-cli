@@ -161,7 +161,7 @@ class PromptLanguageTests(unittest.TestCase):
             prompts.download_method_prompt(sub_choice=choice)
         self.assertEqual(next(i.label for i in captured if i.value == "set_subs"), "Legendas: detectar no torrent")
         self.assertIn("legendas auto", prompts.torrent_summary(None, subtitles="auto-detect from torrent").plain)
-        self.assertIn("legendas não", prompts.torrent_summary(None, subtitles="disabled").plain)
+        self.assertIn("legendas desativadas", prompts.torrent_summary(None, subtitles="disabled").plain)
         self.assertEqual(choice, {"mode": "auto", "path": None})
 
     def test_credential_count_uses_identity_status(self):
@@ -169,7 +169,7 @@ class PromptLanguageTests(unittest.TestCase):
                  for status in ("not set", "saved", "set via environment")]
         i18n.use("pt-BR")
         with patch("torrent_finder.credential_registry.CREDENTIAL_REGISTRY", specs):
-            self.assertEqual(prompts._credentials_hint(), "2 de 3 configurados")
+            self.assertEqual(prompts._credentials_hint(), "2 de 3 configuradas")
         self.assertTrue(all(spec.status.call_count == 1 for spec in specs))
 
     def test_download_and_batch_client_labels_keep_action_values(self):
@@ -184,8 +184,8 @@ class PromptLanguageTests(unittest.TestCase):
              patch("torrent_finder.qbittorrent.configured", return_value=False):
             prompts.download_method_prompt(show_subtitles=False, show_streaming=False)
             prompts.batch_download_menu(2, 2)
-        self.assertEqual(next(i.label for i in captured[0] if i.value == "t"), "Abrir em cliente de torrent padrão")
-        self.assertEqual(next(i.label for i in captured[1] if i.value == "open"), "Abrir seleção (2) em cliente de torrent padrão")
+        self.assertEqual(next(i.label for i in captured[0] if i.value == "t"), "Abrir no cliente de torrent padrão")
+        self.assertEqual(next(i.label for i in captured[1] if i.value == "open"), "Abrir seleção (2) no cliente de torrent padrão")
 
     def test_torrent_info_translates_generated_text_preserving_site_data(self):
         info = TorrentInfo(source="YTS", title="Back", description="IMDb rating: 8/10\n\nEnglish site text",

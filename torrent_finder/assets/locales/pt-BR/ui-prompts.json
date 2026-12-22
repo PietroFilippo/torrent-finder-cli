@@ -115,7 +115,7 @@
     "other": "{n} selecionados"
   },
   "subtitle mode::auto": "auto",
-  "subtitle mode::off": "não",
+  "subtitle mode::off": "desativadas",
   "subs {subtitles}": "legendas {subtitles}",
   "{first}–{last} of {total}": "{first}–{last} de {total}",
   "Torrent & files": "Torrent e arquivos",
@@ -151,7 +151,7 @@
   "Watch while downloading via VLC (peerflix) — try if webtorrent stalls or finds no peers": "Assistir no VLC enquanto baixa (peerflix) — tente se webtorrent travar ou não encontrar peers",
   "\nInstall: {PEERFLIX_INSTALL_URL}": "\nInstalar: {PEERFLIX_INSTALL_URL}",
   "Download": "Download",
-  "Open in {client_name}": "Abrir em {client_name}",
+  "Open in {client_name}": "Abrir no {client_name}",
   "untick unwanted files in its dialog": "desmarque arquivos indesejados no cliente",
   "recommended": "recomendado",
   " · seeds · GUI": " · semeia · GUI",
@@ -189,7 +189,7 @@
   "↑/↓ navigate  •  Enter select  •  Esc back to results": "↑/↓ navegar  •  Enter selecionar  •  Esc voltar aos resultados",
   "Copy all magnet links": "Copiar todos os links magnet",
   "Download all with aria2c": "Baixar todos com aria2c",
-  "Open all {count} in {client}": "Abrir seleção ({count}) em {client}",
+  "Open all {count} in {client}": "Abrir seleção ({count}) no {client}",
   "Hand every selected torrent to your desktop client at once — it queues and downloads them in parallel. Press Esc mid-run to stop.": "Enviar todos os torrents selecionados ao cliente no computador — ele enfileira e baixa em paralelo. Pressione Esc durante a execução para parar.",
   "aria2c not installed — {ARIA2_INSTALL_URL}": "aria2c não instalado — {ARIA2_INSTALL_URL}",
   "no magnet links in this selection": "nenhum link magnet nesta seleção",
@@ -222,8 +222,8 @@
   " · profile {profile}": " · perfil {profile}",
   "no engines On": "nenhum mecanismo em Sempre",
   "{n} of {total} set": {
-    "one": "{n} de {total} configurado",
-    "other": "{n} de {total} configurados"
+    "one": "{n} de {total} configurada",
+    "other": "{n} de {total} configuradas"
   },
   " · {n} name": {
     "one": " · {n} nome",
