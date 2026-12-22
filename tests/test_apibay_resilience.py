@@ -96,6 +96,15 @@ class APIBayResilienceTests(unittest.TestCase):
         self.assertEqual([result.name for result in results], ["Elden Ring"])
         self.assertEqual(get.call_count, 2)
 
+    def test_retries_drop_apostrophes_and_accents_whole(self):
+        def retries(query):
+            return list(GameProvider()._apibay_retry_queries(query))
+        self.assertIn("oceans eleven 2001", retries("Ocean's Eleven 2001"))
+        self.assertIn("pokemon red", retries("Pokémon Red"))
+        for query, broken in (("Ocean's Eleven", "ocean s 11"), ("Pokémon Red", "pok mon red"),
+                              ("Дюна Part Two", "part 2")):
+            self.assertNotIn(broken, retries(query))
+
     def test_one_word_transport_failure_gets_one_retry(self):
         hit = _response(
             [

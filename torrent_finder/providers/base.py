@@ -20,7 +20,7 @@ from torrent_finder.search_result import SearchResult, normalize_result
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_control import Cooldown, search_request
 from torrent_finder.search_diagnostics import ACCESS_STATUSES, failure_mark, forget_failures, record_failure
-from torrent_finder.result_view import split_release_tags, title_score
+from torrent_finder.result_view import _APOSTROPHES, plain_spelling, split_release_tags, title_score
 
 _APIBAY_NUMBER_WORDS = {
     "zero": "0",
@@ -99,7 +99,10 @@ def _apibay_title_case(query: str) -> str:
 
 
 def _apibay_fallback_query(query: str) -> str | None:
-    """Return one conservative retry for Apibay's brittle phrase search."""
+    """Return one conservative retry for Apibay's brittle phrase search, or
+    None for a title in another script, whose words these rules can't read."""
+    if re.search(r"[^\W\d_]", re.sub(r"[\x00-\x7f]", "", query)):
+        return None
     tokens = re.findall(r"[a-z0-9]+", query.casefold())
     if len(tokens) < 2:
         return None
@@ -295,6 +298,12 @@ class BaseProvider(ABC):
         normalized = " ".join(query.split())
         yield normalized.casefold()
         yield _apibay_title_case(normalized)
+        # Release names rarely carry apostrophes or accents, and APIBay matches
+        # them literally: "Ocean's Eleven 2001" found nothing, "oceans eleven
+        # 2001" 35 rows (live check, 2026-12-22).
+        plain = _APOSTROPHES.sub("", plain_spelling(normalized) or normalized)
+        if plain != normalized:
+            yield plain.casefold()
         # A preset suffix is not a title token. Keep the complete title for
         # these retries: the longest-word fallback could otherwise search for
         # just "dublado" or "nacional" and return unrelated movies.
@@ -309,7 +318,7 @@ class BaseProvider(ABC):
         # "portable"); the bare title is searched as its own expansion.
         if self.typed_split(normalized)[1] is not None:
             return
-        fallback = _apibay_fallback_query(query)
+        fallback = _apibay_fallback_query(plain)
         if fallback:
             yield fallback
             yield _apibay_title_case(fallback)
