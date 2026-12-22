@@ -1925,6 +1925,7 @@ def _main_loop(args=None) -> None:
         provider = current_provider
 
         # 2. Get query
+        typed_here = not query
         if not query:
             # Build status line showing active engines and filters
             engine_names = [e.name for e in provider.effective_engines]
@@ -2024,6 +2025,9 @@ def _main_loop(args=None) -> None:
         if search_notice is not None:
             notice_msg = search_notice
         if outcome == "back":
+            if search_notice is not None and (typed_here or len(queries) == 1):
+                # Cancelled or failed, so not in the past searches: the field gets it back.
+                pending_query, pending_titles = queries[-1], queries[:-1]
             query = None
             clear_screen()
             continue
