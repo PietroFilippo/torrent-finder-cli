@@ -558,7 +558,9 @@ def _stream(command: list[str], log, on_line) -> int:
            "LANGUAGE": "en"}  # git translates the messages read here
     try:
         process = subprocess.Popen(
-            command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            # Windows starts only .exe files by bare name; pipx may be a .bat or .cmd shim (pyenv-win).
+            [shutil.which(command[0]) or command[0], *command[1:]],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", env=env,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), start_new_session=os.name != "nt",
         )
