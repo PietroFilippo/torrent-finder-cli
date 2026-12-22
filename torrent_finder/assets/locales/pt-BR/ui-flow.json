@@ -107,8 +107,6 @@
   "You feel watched: every peer can see your real IP.": "Você se sente observado: todo peer vê seu IP real.",
   "A cloak of VPN hides your address from the swarm.": "Um manto de VPN oculta seu endereço do swarm.",
   "[warning] Unknown provider type '{provider}'. Falling back to Movies.[/warning]": "[warning] Categoria desconhecida: '{provider}'. Usando Filmes.[/warning]",
-  "[warning] {provider} has no '--by {facet}' option (available: {available}).[/warning]": "[warning] {provider} não tem a opção '--by {facet}' (disponíveis: {available}).[/warning]",
-  "[warning] --by requires --name \"<creator>\".[/warning]": "[warning] --by requer --name \"<criador>\".[/warning]",
   "A raven arrives: {version}. U installs it.": "Um corvo chega: {version}. U o instala.",
   "None": "Nenhum",
   "Providers": "Categorias",
