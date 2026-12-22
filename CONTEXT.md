@@ -339,7 +339,7 @@ limited, unreachable, rejected key…) instead of returning an empty list, and
 works may come back as a `WorkList` that records why it is short (a later page
 failed, a catalog cap). Failures are never cached. After a 429, AniList calls
 fail at once until its `Retry-After` passes. The `None`-returning helpers
-(`_post`, `_get`, `_sparql`) remain for the title and topic catalogs;
+(`_post`, `_get`) remain for the title and topic catalogs;
 `titles.find_aliases` / `last_failure` report an alias lookup that AniList
 failed, and the search session notes it.
 
@@ -624,9 +624,9 @@ whose credential is missing when it has no keyless fallback). `__main__.py`
 root, Windows launcher for a clone). `terminal_check.py` (plain-ASCII advisory
 for terminals without VT processing or `TERM=dumb`, with the `winget` and
 `VirtualTerminalLevel` fixes). `security.py` (network exposure warning through
-`ip-api.com`). `constants.py` (shared console, trackers, `user_data_dir()`,
+`ip-api.com`, or `ipinfo.io` when that fails). `constants.py` (shared console, trackers, `user_data_dir()`,
 `machine_state_dir()`, legacy-location discovery, `get_download_dir()`).
-`utils.py` (formatting, seed colours, marquee, `build_magnet`).
+`utils.py` (formatting, seed colours, the Esc listener, `build_magnet`).
 
 **Providers and search.** `providers/`: the registry with `ProviderGroup` and
 CLI choices (`__init__.py`), `base.py` (`BaseProvider`, `SearchEngine`, engine
@@ -658,7 +658,7 @@ Filtering and ranking: `filters.py`, `language_tags.py`, `name_rules.py`,
 **Resolvers.** `resolvers/__init__.py` re-exports the common types;
 `resolvers/types.py` defines `CreatorFacet`, `Entity` and `Work`; facets
 expose `search_entities(name)` and `list_works(entity, page)` → `(works,
-has_more)`. `anilist.py` (anime director and studio, manga writer), `jikan.py`
+has_more)`. `failures.py` holds `CatalogError` and `WorkList`. `anilist.py` (anime director and studio, manga writer), `jikan.py`
 (manga magazines), `wikidata.py` (keyless movie and game fallback),
 `openlibrary.py` (authors, works by edition count), `tmdb.py`, `igdb.py`, and
 `movies.py` / `games.py`, which pick TMDB or IGDB when configured and Wikidata

@@ -1,6 +1,8 @@
 # ADR-0026: Fonts and text sizes in the Windows Terminal profile, per design
 
 Status: accepted (2026-10-05). Extends ADR-0022's Windows Terminal profile.
+Amended in v0.12.2: Athanor may also use the ordinary fonts listed for Simple;
+the pixel fonts stay Athanor's alone.
 
 ## Context
 

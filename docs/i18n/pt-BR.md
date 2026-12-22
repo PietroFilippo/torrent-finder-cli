@@ -102,7 +102,7 @@ register in Portuguese; alchemical words are welcome (*atanor*, *cadinho*,
 | ~ The Index ~ | ~ O Índice ~ |
 | Obvious exits: | Saídas óbvias: |
 | --More-- | --Mais-- |
-| Searches / Picked / Bookmarks / T (status line) | Buscas / Escolhas / Favoritos / T |
+| Searches / Picked / Bookmarks (status line) | Buscas / Escolhas / Favoritos |
 | You feel watched: every peer can see your real IP. | Você se sente observado: todo peer vê seu IP real. |
 | A raven arrives: … U installs it. | Um corvo chega: … U o instala. |
 
