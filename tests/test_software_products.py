@@ -94,6 +94,12 @@ class DesktopSearchTests(unittest.TestCase):
                       "was searched too.",
                       results.notices)
 
+    def test_for_before_a_typed_platform_is_not_part_of_the_name(self):
+        mac = "Adobe Photoshop 2024 v25.7.0 macOS"
+        results, calls = search("Photoshop for mac", {"Photoshop": [row("Mac Fan Magazine for Photoshop", 900), row(mac, 30)]})
+        self.assertIn(("Knaben", "Photoshop"), calls)
+        self.assertEqual(results[0].name, mac)
+
 
 if __name__ == "__main__":
     unittest.main()
