@@ -60,7 +60,8 @@ class BackgroundFetch:
         self.title, self.key, self.folder, self.fetch, self.expect_pages = title, key, folder, fetch, expect_pages
 
 
-_DEFAULT_SLUG = {"Madokami": "madokami", "Libgen": "books", "F-Droid": "mobile"}  # i18n: ignore — source identities
+_DEFAULT_SLUG = {"Madokami": "madokami", "Libgen": "books", "Project Gutenberg": "books",  # i18n: ignore — source identities
+                 "Internet Archive": "books", "F-Droid": "mobile"}  # i18n: ignore — source identities
 
 
 class QueueFailure(Exception):
@@ -696,24 +697,35 @@ class MadokamiAcquisition:
         return BatchItemOutcome(ok=False, manual_url=result.get("page_url") or "")
 
 
-class LibgenAcquisition:
-    """Libgen: public direct-download library — no magnet, no login.
+class BookAcquisition:
+    """A library's book file: no magnet, no login.
 
-    A pick resolves the file's keyed download link (mirror failover inside
-    ``libgen.resolve_download_url``) and streams it to the download folder
-    with a transfer bar; Esc aborts mid-file. On failure the ads page URL is
-    shown for a manual grab.
+    A pick looks up the file's download link and streams it to the download
+    folder with a transfer bar; Esc aborts mid-file. On failure the listing's
+    page is shown for a manual grab. Subclasses supply the *source* name, a
+    row's identity (``_key``), ``_resolve`` and ``_download``.
     """
 
     style = "direct-download"
     has_magnet = False
+    source = ""
+
+    def _key(self, result) -> str:
+        raise NotImplementedError
+
+    def _resolve(self, result, cancel_event=None) -> str | None:
+        """The file's address, or None when the site doesn't give one."""
+        raise NotImplementedError
+
+    def _download(self, url, result, folder, cancel_event, progress_cb) -> str | None:
+        """The saved path, or None with nothing saved."""
+        raise NotImplementedError
 
     def magnet(self, result) -> str | None:
         return None
 
     def pick(self, result) -> PickOutcome:
         import os
-        from torrent_finder import libgen
         from torrent_finder.constants import get_download_dir
         from torrent_finder.utils import start_esc_listener
         from rich.progress import (
@@ -722,21 +734,21 @@ class LibgenAcquisition:
         )
 
         name = result.get("name", "Unknown")
-        md5 = result.get("lg_md5") or ""
         page_url = result.get("page_url", "")
 
         from torrent_finder.ui.prompts import download_dir_ready
         if not download_dir_ready():
             return PickOutcome("back")
         if _background_on():  # the link is resolved in the job too: nothing to wait for here
-            return _background_pick(name, [self.background_fetch(result, get_download_dir())], "Libgen", result)  # i18n: ignore — source identity
+            return _background_pick(name, [self.background_fetch(result, get_download_dir())], self.source, result)
         _background_tip()
 
-        url, cancelled = _wait_with_esc(t("Resolving the download link from Libgen…"), libgen.resolve_download_url, md5)
+        url, cancelled = _wait_with_esc(t("Resolving the download link from {site}…", site=self.source),
+                                        self._resolve, result)
         if cancelled:
             return PickOutcome("back")
         if not url:
-            console.print(theme.report("Libgen", t("[bold]{name}[/bold]\n\n[warning]Couldn't resolve the download link[/warning] (mirrors unreachable or page layout changed).\n[muted]Open the page and grab it manually:[/muted]\n{page_url}", name=escape(name), page_url=escape(page_url)), tone=theme.WARN))  # i18n: ignore — stable identity, source/tool data or public English value
+            console.print(theme.report(self.source, t("[bold]{name}[/bold]\n\n[warning]Couldn't resolve the download link[/warning] (site unreachable or its pages changed).\n[muted]Open the page and grab it manually:[/muted]\n{page_url}", name=escape(name), page_url=escape(page_url)), tone=theme.WARN))
             console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
             readchar.readkey()
             return PickOutcome("back")
@@ -753,9 +765,7 @@ class LibgenAcquisition:
             TimeRemainingColumn(),
             console=console,
         )
-        console.print(t("[info]Downloading from Libgen — press Esc to stop.[/info]"))
-        ext = result.get("lg_ext") or "bin"
-        fallback = f"libgen-{md5[:8]}.{ext}"
+        console.print(t("[info]Downloading from {site} — press Esc to stop.[/info]", site=self.source))
         try:
             with progress:
                 label = name if len(name) <= 46 else name[:45] + "…"
@@ -764,10 +774,7 @@ class LibgenAcquisition:
                 def _on_progress(done: int, total: int | None) -> None:
                     progress.update(task, completed=done, total=total)
 
-                dest = libgen.download_file(
-                    url, get_download_dir(), fallback,
-                    cancel_event=cancel_event, progress_cb=_on_progress,
-                )
+                dest = self._download(url, result, get_download_dir(), cancel_event, _on_progress)
         finally:
             stop_listener.set()
 
@@ -777,37 +784,32 @@ class LibgenAcquisition:
             body = t("[warning] Download cancelled.[/warning]")
         else:
             body = (t("[warning]Download failed.[/warning]\n[muted]Grab it manually:[/muted]\n{page_url}", page_url=escape(page_url)))
-        console.print(theme.report("Libgen", f"[bold]{escape(name)}[/bold]\n\n{body}"))  # i18n: ignore — stable identity, source/tool data or public English value
+        console.print(theme.report(self.source, f"[bold]{escape(name)}[/bold]\n\n{body}"))
         console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
         readchar.readkey()
         return PickOutcome("next" if dest else "back")
 
     def background_fetch(self, result, folder: str) -> BackgroundFetch:
-        from torrent_finder import libgen
         from torrent_finder.downloads import DirectDownloadError
-        md5 = result.get("lg_md5") or ""
         page_url = result.get("page_url") or ""
-        fallback = f"libgen-{md5[:8]}.{result.get('lg_ext') or 'bin'}"
+        key = self._key(result) or page_url
 
         def fetch(cancel_event, progress, note):
-            url = libgen.resolve_download_url(md5, cancel_event=cancel_event)
+            url = self._resolve(result, cancel_event)
             if cancel_event.is_set():
                 return []
             if not url:
-                raise DirectDownloadError(t("Couldn't resolve the download link (mirrors unreachable or page "
-                                            "layout changed). Grab it manually: {url}", url=page_url))
-            dest = libgen.download_file(url, folder, fallback, cancel_event=cancel_event, progress_cb=progress)
+                raise DirectDownloadError(t("Couldn't resolve the download link (site unreachable or its pages "
+                                            "changed). Grab it manually: {url}", url=page_url))
+            dest = self._download(url, result, folder, cancel_event, progress)
             if dest or cancel_event.is_set():
                 return [dest] if dest else []
             raise DirectDownloadError(t("Download failed. Grab it manually: {url}", url=page_url))
-        return BackgroundFetch(result.get("name") or fallback, md5 or page_url, folder, fetch)
+        return BackgroundFetch(result.get("name") or key, key, folder, fetch)
 
     def batch_item(self, result, *, download_dir, cancel_event, set_status) -> BatchItemOutcome:
         # Direct download, not a client handoff (mirrors Madokami's batch path).
-        from torrent_finder import libgen
-
-        md5 = result.get("lg_md5") or ""
-        url = libgen.resolve_download_url(md5, cancel_event=cancel_event)
+        url = self._resolve(result, cancel_event)
         if not url:
             return BatchItemOutcome(ok=False, manual_url=result.get("page_url") or "")
 
@@ -816,13 +818,46 @@ class LibgenAcquisition:
                     if total else f"{done / 1048576:.1f} MB")  # i18n: ignore — stable identity, source/tool data or public English value
             set_status(size)
 
-        ext = result.get("lg_ext") or "bin"
-        if libgen.download_file(
-            url, download_dir, f"libgen-{md5[:8]}.{ext}",
-            cancel_event=cancel_event, progress_cb=_on_progress,
-        ):
+        if self._download(url, result, download_dir, cancel_event, _on_progress):
             return BatchItemOutcome(ok=True, saved_direct=True)
         return BatchItemOutcome(ok=False, manual_url=result.get("page_url") or "")
+
+
+class LibgenAcquisition(BookAcquisition):
+    """Libgen: the link is keyed and looked up on its mirrors in turn."""
+
+    source = "Libgen"  # i18n: ignore — source identity
+
+    def _key(self, result) -> str:
+        return result.get("lg_md5") or ""
+
+    def _resolve(self, result, cancel_event=None) -> str | None:
+        from torrent_finder import libgen
+        return libgen.resolve_download_url(self._key(result), cancel_event=cancel_event)
+
+    def _download(self, url, result, folder, cancel_event, progress_cb) -> str | None:
+        from torrent_finder import libgen
+        return libgen.download_file(url, folder, f"libgen-{self._key(result)[:8]}.{result.get('lg_ext') or 'bin'}",
+                                    cancel_event=cancel_event, progress_cb=progress_cb)
+
+
+class OpenBookAcquisition(BookAcquisition):
+    """Project Gutenberg and Internet Archive files (``open_books``)."""
+
+    def __init__(self, source: str) -> None:
+        self.source = source
+
+    def _key(self, result) -> str:
+        return result.get("info_hash") or ""  # names the book and its format
+
+    def _resolve(self, result, cancel_event=None) -> str | None:
+        from torrent_finder import open_books
+        return open_books.download_url(result)
+
+    def _download(self, url, result, folder, cancel_event, progress_cb) -> str | None:
+        from torrent_finder import open_books
+        return open_books.download_file(url, folder, result.get("book_file") or "book",
+                                        cancel_event=cancel_event, progress_cb=progress_cb)
 
 
 class FDroidAcquisition:
@@ -957,6 +992,8 @@ _BY_SOURCE = {
     "Online-Fix": OnlineFixAcquisition(),
     "Madokami": MadokamiAcquisition(),
     "Libgen": LibgenAcquisition(),
+    "Project Gutenberg": OpenBookAcquisition("Project Gutenberg"),  # i18n: ignore — source identity (open_books.GUTENBERG)
+    "Internet Archive": OpenBookAcquisition("Internet Archive"),  # i18n: ignore — source identity (open_books.ARCHIVE)
     "F-Droid": FDroidAcquisition(),
     "Jackett/Prowlarr": TorznabAcquisition(),  # i18n: ignore — source identity (torznab.SOURCE)
 }

@@ -78,10 +78,11 @@ def _compiled(pattern: str) -> "re.Pattern | None":
 
 
 # Sources whose rows carry no swarm statistics: direct downloads (Madokami,
-# Libgen, F-Droid) and site listings whose torrent is resolved on a pick
+# Libgen, Project Gutenberg, Internet Archive, F-Droid) and site listings whose torrent is resolved on a pick
 # (FitGirl, Online-Fix). Their seeders read 0, so a seed minimum would drop
 # every one of them; it applies to every other source.
-NO_SWARM_SOURCES = frozenset({"Madokami", "Libgen", "F-Droid", "FitGirl", "Online-Fix"})  # i18n: ignore — service/engine identity
+NO_SWARM_SOURCES = frozenset({"Madokami", "Libgen", "Project Gutenberg", "Internet Archive",  # i18n: ignore — service/engine identity
+                              "F-Droid", "FitGirl", "Online-Fix"})  # i18n: ignore — service/engine identity
 
 
 def has_swarm(row) -> bool:

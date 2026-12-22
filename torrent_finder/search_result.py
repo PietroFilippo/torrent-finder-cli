@@ -23,6 +23,8 @@ HANDLE_KEYS = frozenset({
     "of_post_url",
     "mdk_path",
     "lg_md5",
+    "pg_book",
+    "ia_item",
     "fd_package",
     "tz_torrent_url",
 })

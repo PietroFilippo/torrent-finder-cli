@@ -32,7 +32,7 @@ _TERMINAL_VARIABLES = ("NO_COLOR", "FORCE_COLOR", "TERM", "COLORTERM", "TTY_COMP
 for _name in _TERMINAL_VARIABLES:
     os.environ.pop(_name, None)
 
-from torrent_finder import apibay_cache, constants, credentials, madokami, store
+from torrent_finder import apibay_cache, constants, credentials, madokami, open_books, store
 from torrent_finder.search_control import SharedResults
 
 _RUN_DIRECTORY = tempfile.mkdtemp(prefix="torrent-finder-tests-")
@@ -45,6 +45,7 @@ credentials._CRED_FILE = Path(_RUN_DIRECTORY) / "credentials.json"
 credentials._LEGACY_CRED_PATHS = []
 credentials._file_cache = None
 apibay_cache.CACHE_PATH = os.path.join(_RUN_DIRECTORY, "apibay_cache.json")
+open_books.CATALOG_PATH = os.path.join(_RUN_DIRECTORY, "gutenberg_catalog.csv.gz")
 constants.DOWNLOADS_DIR = os.path.join(_RUN_DIRECTORY, "downloads")
 
 # Books searches look up the requested work's author on Open Library, and Manga
@@ -55,6 +56,9 @@ from torrent_finder.providers.book_provider import BookProvider  # noqa: E402
 from torrent_finder.providers.madokami_provider import MadokamiProvider  # noqa: E402
 from torrent_finder.providers.manga_provider import MangaProvider  # noqa: E402
 BookProvider.looks_up_authors = False
+# Books' open libraries answer nothing unless a test stubs them (test_open_books
+# covers them directly), so no Books search downloads Gutenberg's catalog.
+BookProvider._search_gutenberg = BookProvider._search_archive = lambda self, query: []
 MangaProvider.looks_up_aliases = False
 AnimeProvider.looks_up_aliases = False
 MadokamiProvider.looks_up_aliases = False

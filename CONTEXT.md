@@ -163,7 +163,8 @@ to integers at construction.
 
 Source-specific acquisition identifiers live in `SearchResult.handle`:
 `rt_topic_id` (RuTracker), `fg_post_url` (FitGirl), `of_post_url` (Online-Fix),
-`mdk_path` (Madokami), `lg_md5` (Libgen), `fd_package` (F-Droid),
+`mdk_path` (Madokami), `lg_md5` (Libgen), `pg_book` (Project Gutenberg),
+`ia_item` (Internet Archive), `fd_package` (F-Droid),
 `tz_torrent_url` (Jackett/Prowlarr, stored with its API key emptied). During migration, `SearchResult` still behaves like a
 mapping, so legacy reads such as `result.get("rt_topic_id")` continue to work.
 
@@ -197,7 +198,8 @@ in `acquisition.py` behind one interface
 3. **torrent-file-handoff** — no public magnet; fetch the `.torrent` and open
    it in the system client (Online-Fix; file host is referer-gated).
 4. **direct-download** — no torrent at all; stream files straight to the
-   download folder (Madokami, login required; Libgen; F-Droid, whose APKs come
+   download folder (Madokami, login required; Libgen, Project Gutenberg and
+   Internet Archive, one `BookAcquisition` adapter; F-Droid, whose APKs come
    only from `https://f-droid.org/repo/`).
 
 Madokami saves two or more files from one library folder together in a folder
@@ -235,7 +237,7 @@ workers. `busy()` stays true until a stopped finisher returns as well.
 The current unpack may finish, but no further archives or stats run
 after cancellation. `ui/downloads.py` owns the status figure, Downloads screen,
 completion notices and quit prompt; `main.py` queues single and batch jobs.
-Direct downloads (Madokami, Libgen, F-Droid) run as direct jobs
+Direct downloads (Madokami, the book libraries, F-Droid) run as direct jobs
 (`enqueue_direct`: a `fetch` on two workers, the same finisher, no aria2c),
 from each adapter's `background_fetch`. The saved
 `settings.background_downloads` switch is on by default (`ui/downloads.DEFAULT_ENABLED`;
@@ -636,7 +638,7 @@ calls, and the Nyaa/Knaben paging hooks),
 `madokami_provider.py`, `book_provider.py` (YTS lives in the movie provider),
 and `combined_provider.py`. A provider may set
 `nyaa_category`, `creator_facets`, `prefer_title_matches` with `title_relevance`,
-and `_sort_results` for ties (Books: Libgen first; Madokami: a series folder
+and `_sort_results` for ties (Books: Gutenberg, Libgen, torrents, then scans; Madokami: a series folder
 before its contents). Search runs in `search_session.py`, `search_control.py`
 (deadlines, Retry-After pauses), `search_diagnostics.py` and `search_errors.py`;
 rows are `search_result.py`; `search_profiles.py` holds named profiles. Source
@@ -646,7 +648,9 @@ Jackett/Prowlarr, which the RuTracker provider searches through instead of
 the Cloudflare-blocked site, and which providers with `torznab_categories` add
 as an engine for their own Torznab categories; [ADR-0035](docs/adr/0035-rutracker-through-jackett-or-prowlarr.md)),
 `madokami.py`, `libgen.py`
-(mirror failover, keyed download link, chunked download), `fdroid.py`.
+(mirror failover, keyed download link, chunked download), `open_books.py`
+(Project Gutenberg's catalog file and the Internet Archive's library scans;
+[ADR-0036](docs/adr/0036-open-libraries-for-books.md)), `fdroid.py`.
 Filtering and ranking: `filters.py`, `language_tags.py`, `name_rules.py`,
 `result_view.py`, `result_details.py` (listing metadata, filename hints,
 `release_tags`).
