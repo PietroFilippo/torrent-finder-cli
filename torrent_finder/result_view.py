@@ -598,17 +598,21 @@ _LONG_VOWEL = {"a": "aa", "i": "ii", "u": "uu", "e": "ee", "o": "ou"}
 def _plain_word(word: str) -> str:
     """One word without accents. A macron is a romanized long vowel ("Hishōden"
     → "Hishouden"), as is a circumflex in a romanized word ("Shôjo" → "Shoujo");
-    other accents just go ("Pokémon" → "Pokemon", "Hôtel" → "Hotel")."""
+    other accents just go ("Pokémon" → "Pokemon", "Hôtel" → "Hotel"). Marks of
+    other scripts are part of their letters: "ガ" is not "カ", nor "й" "и"."""
     def spell(long_marks):
         out = []
+        latin = False
         for char in unicodedata.normalize("NFD", word):
-            if unicodedata.combining(char):
+            if not unicodedata.combining(char):
+                latin = unicodedata.name(char, "").startswith("LATIN")
+            elif latin:
                 if char in long_marks and out and out[-1].casefold() in _LONG_VOWEL:
                     added = _LONG_VOWEL[out[-1].casefold()][1:]
                     out[-1] += added.upper() if word.isupper() else added  # "ŌSAKA" → "OUSAKA"
                 continue
             out.append(char)
-        return "".join(out)
+        return unicodedata.normalize("NFC", "".join(out))
     long_form = spell("̄̂")
     return long_form if _ROMAJI_WORD.fullmatch(long_form.casefold()) else spell("̄")
 
