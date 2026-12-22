@@ -200,7 +200,9 @@ class Diagnostic:
 
     def describe(self):
         counts = t("{raw} returned, {kept} kept before deduplication", raw=self.raw, kept=self.kept)
-        removed = "; ".join(t("{name}: removed {count}", name=t(name), count=count) for name, count in self.removed)
+        from torrent_finder.providers.base import filter_reason_label
+        removed = "; ".join(t("{name}: removed {count}", name=filter_reason_label(name), count=count)
+                            for name, count in self.removed)
         page = t("page {number}", number=self.page) if self.page else t("initial search")
         # English retains its historical count wording; Portuguese has distinct plural forms.
         requests = tn("{n} requests", "{n} requests", self.requests) if self.requests is not None else t("request count unavailable")
