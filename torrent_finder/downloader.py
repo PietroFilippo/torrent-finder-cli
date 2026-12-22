@@ -21,7 +21,7 @@ from torrent_finder.constants import console, get_download_dir, prepare_download
 from torrent_finder.i18n import N_, t, tn
 from torrent_finder.ui import theme
 from torrent_finder.state import load_setting
-from torrent_finder.torrent_meta import compact_ranges
+from torrent_finder.torrent_meta import compact_ranges, unpicked_cleanup
 from torrent_finder.ui.streaming import (
     _clear_terminal,
     _print_stream_header,
@@ -716,7 +716,6 @@ def download_with_aria2(magnet_link: str, select_indexes: list[int] | None = Non
         "--seed-time=0",
         "--summary-interval=0",
         "--console-log-level=warn",
-        "--bt-remove-unselected-file=true",
     ]
     if select_indexes:
         # --file-allocation=none skips pre-allocating unselected files so
@@ -724,6 +723,7 @@ def download_with_aria2(magnet_link: str, select_indexes: list[int] | None = Non
         cmd.append(f"--select-file={compact_ranges(select_indexes)}")
         cmd.append("--file-allocation=none")
     cmd.append(magnet_link)
+    remove_unpicked = unpicked_cleanup(magnet_link, dl_dir, select_indexes)
 
     quiet = is_quiet_mode()
 
@@ -734,6 +734,7 @@ def download_with_aria2(magnet_link: str, select_indexes: list[int] | None = Non
             return False
         console.print()
         if rc == 0:
+            remove_unpicked()
             console.print(t("[success] Download complete![/success]"))
             console.print(t("[info]Files saved to:[/info] [highlight]{dl_dir}[/highlight]\n", dl_dir=escape(dl_dir)))
             return True

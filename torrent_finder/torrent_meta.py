@@ -23,6 +23,11 @@ class TorrentFile:
 class TorrentMetadata:
     name: str  # info.name — root folder (multi-file) or filename (single-file)
     files: list[TorrentFile]
+    piece_length: int = 0
+
+
+# File lists fetched this session, by info hash (see unpicked_cleanup).
+_known: dict[str, TorrentMetadata] = {}
 
 
 def has_aria2() -> bool:
@@ -114,7 +119,10 @@ def fetch_file_list(magnet: str, timeout: int = 120, cancel_event=None) -> Torre
         except Exception:
             return None
 
-    return _metadata_from_torrent_dict(data)
+    metadata = _metadata_from_torrent_dict(data)
+    if metadata is not None:
+        _known[info_hash] = metadata
+    return metadata
 
 
 def _extract_info_hash(magnet: str) -> str | None:
@@ -183,7 +191,73 @@ def _metadata_from_torrent_dict(data: dict) -> TorrentMetadata | None:
     else:
         length = info.get(b"length", 0)
         files.append(TorrentFile(index=1, name=torrent_name, size_bytes=int(length)))
-    return TorrentMetadata(name=torrent_name, files=files)
+    piece_length = info.get(b"piece length", 0)
+    return TorrentMetadata(name=torrent_name, files=files,
+                           piece_length=piece_length if isinstance(piece_length, int) else 0)
+
+
+def unpicked_cleanup(magnet: str, folder: str, select):
+    """Call before aria2c downloads only *select* (1-based) into *folder*; returns
+    a function to call once it has finished, which removes the unpicked files
+    that download created.
+
+    Pieces cross file borders, so aria2c also writes parts of the files next to
+    a picked one. Its own --bt-remove-unselected-file deletes every unpicked
+    file, including those an earlier pick from the same torrent downloaded, and
+    leaves their pieces marked as present, so picking one again gives an empty
+    or damaged file. Here a file that already existed is kept, and the pieces of
+    a removed one are cleared in aria2c's control file. Does nothing when the
+    file list was not fetched this session.
+    """
+    info_hash = _extract_info_hash(magnet)
+    metadata = _known.get(info_hash or "")
+    if metadata is None or not select or not metadata.piece_length:
+        return lambda: None
+    root = os.path.join(folder, metadata.name)
+    created, offset = [], 0
+    for item in metadata.files:
+        start, offset = offset, offset + item.size_bytes
+        parts = item.name.split("/")
+        path = os.path.join(root, *parts)
+        if item.index not in select and not {"", ".", ".."} & set(parts) and not os.path.lexists(path):
+            created.append((path, start, offset))
+
+    def cleanup() -> None:
+        written = [entry for entry in created if os.path.isfile(entry[0])]
+        if written and _forget_pieces(root + ".aria2", info_hash, metadata.piece_length,
+                                      [(start, end) for _path, start, end in written]):
+            for path, _start, _end in written:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass  # in use: it stays, and a later pick downloads its pieces again
+    return cleanup
+
+
+def _forget_pieces(control: str, info_hash: str, piece_length: int, spans) -> bool:
+    """Mark the pieces that cover the byte *spans* as missing in an aria2c control
+    file (https://aria2.github.io/manual/en/html/technical-notes.html). False
+    when it can't be done: then the files must stay as the control file says."""
+    try:
+        with open(control, "rb") as file:
+            data = bytearray(file.read())
+        hash_length = int.from_bytes(data[6:10], "big")
+        pos = 10 + hash_length
+        if (data[:2] != b"\0\1" or data[10:pos].hex() != info_hash
+                or int.from_bytes(data[pos:pos + 4], "big") != piece_length):
+            return False
+        bits = pos + 24  # after the piece, total and upload lengths and the bitfield's own
+        if len(data) < bits + int.from_bytes(data[bits - 4:bits], "big"):
+            return False
+        for start, end in spans:
+            for piece in range(start // piece_length, (end + piece_length - 1) // piece_length):
+                data[bits + piece // 8] &= ~(0x80 >> piece % 8) & 0xFF
+        with open(control + ".tmp", "wb") as file:
+            file.write(data)
+        os.replace(control + ".tmp", control)
+    except (OSError, IndexError):
+        return False
+    return True
 
 
 def extract_episode_number(filename: str) -> str | None:

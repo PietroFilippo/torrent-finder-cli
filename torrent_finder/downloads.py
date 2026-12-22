@@ -21,7 +21,7 @@ from typing import Callable
 from urllib.parse import parse_qs, urlparse
 import uuid
 
-from torrent_finder import stats, unpack
+from torrent_finder import stats, torrent_meta, unpack
 from torrent_finder.aria2_rpc import Aria2Engine
 from torrent_finder.constants import prepare_download_dir
 from torrent_finder.direct_download import Cancelled, _RETRY_DELAYS
@@ -140,6 +140,7 @@ class JobManager:
         self._group_states: dict[tuple[str, str], dict[str, str]] = {}
         self._identities: dict[str, tuple] = {}
         self._metadata: set[str] = set()
+        self._cleanups: dict[str, Callable[[], None]] = {}  # torrent_meta.unpicked_cleanup, by job
         self._finishing: set[str] = set()
         self._finish_queue: queue.Queue = queue.Queue()
         self._stop = threading.Event()
@@ -204,6 +205,7 @@ class JobManager:
                        for j in self._jobs.values() if j.state in ACTIVE_STATES):
                     raise DuplicateDownloadError(t("This torrent and file selection are already downloading to this folder."))
             # Start/add errors propagate to the caller; no phantom queued job.
+            cleanup = torrent_meta.unpicked_cleanup(magnet, folder, selection)
             gid = self._engine.add_uri(magnet, folder, selection)
             job = Job(uuid.uuid4().hex, title, source, provider_slug, method, folder, magnet,
                       select=selection, group=group, gid=gid, log_path=self._engine.log_path,
@@ -211,6 +213,7 @@ class JobManager:
             with self._lock:
                 self._jobs[job.id] = job
                 self._identities[job.id] = identity
+                self._cleanups[job.id] = cleanup
                 if magnet.startswith("magnet:"):
                     self._metadata.add(job.id)
                 if group is not None:
@@ -458,6 +461,7 @@ class JobManager:
                 raise ValueError(t("Stop the download before removing it."))
             del self._jobs[job_id]
             self._identities.pop(job_id, None)
+            self._cleanups.pop(job_id, None)
             self._metadata.discard(job_id)
             self._seen.discard(job_id)
             self._bump()
@@ -470,6 +474,7 @@ class JobManager:
             for job_id in ids:
                 del self._jobs[job_id]
                 self._identities.pop(job_id, None)
+                self._cleanups.pop(job_id, None)
                 self._metadata.discard(job_id)
                 self._seen.discard(job_id)
             if ids:
@@ -614,9 +619,15 @@ class JobManager:
         try:
             with self._lock:
                 job = self._jobs[job_id]
+                cleanup = self._cleanups.pop(job_id, None)
+                torrent = self._identities[job_id][:2]
+                shared = any(other.id != job_id and other.state in ACTIVE_STATES
+                             and self._identities[other.id][:2] == torrent for other in self._jobs.values())
                 if job.cancel_event.is_set():
                     return
                 paths = job.files
+            if cleanup is not None and not shared:  # another pick of this torrent uses its control file
+                cleanup()
             if unpack.enabled():
                 with self._lock:
                     if job.cancel_event.is_set():
