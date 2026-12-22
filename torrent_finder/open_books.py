@@ -26,6 +26,7 @@ import os
 import re
 import threading
 import time
+import zlib
 from typing import NamedTuple
 from urllib.parse import quote
 
@@ -68,6 +69,10 @@ _LANGUAGES = {code: name for codes, name in (
     ("eo epo", "Esperanto"), ("ca cat", "Catalan"), ("tl tgl", "Tagalog"), ("he heb", "Hebrew"),  # i18n: ignore — listing data
     ("ar ara", "Arabic"), ("tr tur", "Turkish"),  # i18n: ignore — listing data
 ) for code in codes.split()}
+
+
+# What a damaged catalog, or a page served in its place, raises.
+_UNREADABLE = (OSError, EOFError, ValueError, csv.Error, zlib.error)
 
 
 class _Book(NamedTuple):
@@ -127,7 +132,7 @@ def _row(source, key, title, author, language, extension, page_url, handle) -> S
 
 
 def _parse_catalog(data: bytes) -> "list[_Book]":
-    """The catalog's texts; raises ``ValueError`` or ``OSError`` when *data* isn't the catalog."""
+    """The catalog's texts; raises one of ``_UNREADABLE`` when *data* isn't the catalog."""
     books = []
     with gzip.open(io.BytesIO(data), "rt", encoding="utf-8", newline="") as file:
         rows = csv.reader(file)
@@ -155,7 +160,7 @@ def _load_saved() -> None:
         saved_at = os.path.getmtime(CATALOG_PATH)
         with open(CATALOG_PATH, "rb") as file:
             books = _parse_catalog(file.read())
-    except (OSError, EOFError, ValueError, csv.Error):
+    except _UNREADABLE:
         return
     _books, _loaded_at = books, saved_at
 
@@ -167,7 +172,7 @@ def _fetch_catalog() -> None:
         response = requests.get(_CATALOG_URL, headers=_UA, timeout=(10, 30))
         response.raise_for_status()
         books = _parse_catalog(response.content)
-    except (requests.RequestException, OSError, EOFError, ValueError, csv.Error):
+    except (requests.RequestException, *_UNREADABLE):
         return
     with _lock:
         _books, _loaded_at = books, time.time()
