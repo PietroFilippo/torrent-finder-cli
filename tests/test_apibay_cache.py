@@ -5,9 +5,11 @@ from unittest.mock import patch
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
 from torrent_finder import apibay_cache
+from torrent_finder.providers.book_provider import BookProvider
 from torrent_finder.providers.movie_provider import MovieProvider
 from torrent_finder.result_details import detail_lines
 from torrent_finder.search_result import SearchResult
+from torrent_finder.search_session import SearchSession
 from torrent_finder.ui.table import _source_label, _table_caption, _table_layout
 
 
@@ -74,6 +76,24 @@ class APIBayCacheTests(unittest.TestCase):
         live = SearchResult(name="Dune 2021", info_hash="a" * 40, seeders=3, source="Knaben")
         rows = MovieProvider()._filter_search_results([old, live], "Dune", None, None)
         self.assertEqual([(row.source, row.seeders) for row in rows], [("Knaben", 3)])
+
+    def test_a_live_row_from_another_title_or_provider_replaces_it_too(self):
+        def rows(cached_first):
+            for cached in (cached_first, not cached_first):
+                yield [SearchResult(name="Dune 2021", info_hash="a" * 40, seeders=900 if cached else 3, source="Apibay",
+                                    extra={"apibay_cached_at": 1.0} if cached else {})]
+        for providers, queries in (([MovieProvider()], ["Dune", "Dune 2021"]), ([BookProvider(), MovieProvider()], ["Dune"])):
+            for cached_first in (True, False):
+                session = SearchSession(providers, queries, combined=len(providers) > 1)
+                for task in session.tasks:
+                    task.rows = []
+                groups = sorted({task.group for task in session.tasks})
+                for group, found in zip(groups, rows(cached_first)):
+                    next(task for task in session.tasks if task.group == group).rows = found
+                with self.subTest(providers=len(providers), cached_first=cached_first):
+                    (row,) = session.snapshot()
+                    self.assertEqual((row.seeders, row.get("apibay_cached_at")), (3, None))
+                    self.assertEqual(len(row["matched_queries" if len(queries) > 1 else "matched_providers"]), 2)
 
     def test_a_damaged_cache_file_never_loses_a_live_answer(self):
         Path(apibay_cache.CACHE_PATH).write_bytes(b'{"version": 1, "entries": {"\xff\xfe')
