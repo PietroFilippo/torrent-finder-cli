@@ -9,6 +9,7 @@ Usage:
 # i18n: converted
 import argparse
 from dataclasses import dataclass
+import os
 import sys
 import threading
 import time
@@ -2086,9 +2087,15 @@ def _has_terminal() -> bool:
     """True when the app can draw its screens and read keys.
 
     On Windows keys come from the console whatever stdin is (see
-    ``ui/keyboard.py``), so only the output has to be a terminal there.
+    ``ui/keyboard.py``), so only the output has to be a terminal there. Its
+    null device ("> NUL") says it is one too, but has no size.
     """
-    return sys.stdout.isatty() and (sys.platform == "win32" or sys.stdin.isatty())
+    if sys.platform != "win32":
+        return sys.stdout.isatty() and sys.stdin.isatty()
+    try:
+        return sys.stdout.isatty() and bool(os.get_terminal_size(sys.stdout.fileno()))
+    except (OSError, ValueError):
+        return False
 
 
 def main() -> None:
