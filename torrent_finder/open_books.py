@@ -34,7 +34,7 @@ import requests
 from torrent_finder.constants import machine_state_path
 from torrent_finder.direct_download import Cancelled, save_response
 from torrent_finder.i18n import t
-from torrent_finder.result_view import _BOOK_FORMATS, words
+from torrent_finder.result_view import _APOSTROPHES, _BOOK_FORMATS, words
 from torrent_finder.search_control import search_request, search_stopped
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_result import SearchResult
@@ -101,14 +101,16 @@ def _language(code: str) -> str:
     return _LANGUAGES.get(code.casefold(), code)
 
 
-def _plain_words(text: str):
-    """``words``, quicker for the catalog's mostly plain-ASCII titles."""
-    return re.findall(r"[^\W_]+", text.casefold()) if text.isascii() else words(text)
+def _plain_words(text: str) -> tuple:
+    """``words``, ignoring apostrophes ("Alices" finds "Alice's") and quicker
+    for the catalog's mostly plain-ASCII titles."""
+    text = _APOSTROPHES.sub("", text)
+    return tuple(re.findall(r"[^\W_]+", text.casefold())) if text.isascii() else words(text)
 
 
-def _query_words(query: str) -> tuple:
+def _query_words(query: str, split=words) -> tuple:
     """The title and author words of *query*: "Dune epub" asks for "Dune"."""
-    found = words(query)
+    found = split(query)
     return tuple(word for word in found if word not in _BOOK_FORMATS) or found
 
 
@@ -207,7 +209,7 @@ def _catalog() -> "list[_Book]":
 
 def search_gutenberg(query: str) -> "list[SearchResult]":
     """Gutenberg texts whose title and author hold every word of *query*, closest titles first."""
-    wanted = _query_words(query)
+    wanted = _query_words(query, _plain_words)
     if not wanted:
         return []
     found = [book for book in _catalog() if all(f" {word} " in book.words for word in wanted)]
