@@ -544,6 +544,14 @@ def _split(line: Text) -> list[Text]:
     return [piece for piece in (strip_text(p) for p in pieces) if piece.plain]
 
 
+def _sentence(piece: str) -> bool:
+    """True for prose that opens with a one-letter word, not a key: "A profile …." or, in
+    Portuguese, "O catálogo ….", "A busca não foi removida: {error}". Key actions end without a
+    full stop and are short before a colon ("P provider: All")."""
+    head, colon, _rest = piece.partition(": ")
+    return piece.endswith(".") or bool(colon and len(head.split()) > 3)
+
+
 def parse_footer(footer: str | Text | None) -> Footer:
     """Turn a footer into context lines and key segments, in their original order.
 
@@ -559,7 +567,7 @@ def parse_footer(footer: str | Text | None) -> Footer:
         prose = []
         for piece in _split(line):
             match = _KEY_SEGMENT.match(piece.plain)
-            if match:
+            if match and not _sentence(piece.plain):
                 key = re.sub(r"\s*([/+])\s*", r"\1", match.group("key"))
                 parsed.keys.append(key_segment(key, match.group("action").strip()))
             else:

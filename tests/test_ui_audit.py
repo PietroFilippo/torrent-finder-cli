@@ -1,13 +1,38 @@
 """Bugs found by the December 2026 audit of the screens and the command line."""
 
 import io
+import re
 import unittest
 from unittest.mock import patch
 
 import isolation  # noqa: F401  # redirects saved settings before anything reads them
 from isolation import isolate_store
 
-from torrent_finder import main
+from readchar import key as K
+from rich.console import Console
+
+from torrent_finder import i18n, main
+from torrent_finder.providers import get_provider
+from torrent_finder.ui import selector, theme, titles
+from torrent_finder.ui.selector import SelectItem
+
+
+def frames_of(run, keys, width=80, height=24):
+    """The selector frames *run* draws while *keys* are pressed (then Esc), as plain text."""
+    drawn = []
+    # Truecolor, as Rich caches a style's codes for the first colour system that draws it.
+    screen = Console(file=io.StringIO(), width=width, height=height, color_system="truecolor")
+
+    def record(_banner, panel, **_kwargs):
+        out = Console(file=io.StringIO(), width=width, height=height, color_system="truecolor", force_terminal=True)
+        out.print(panel)
+        drawn.append(re.sub(r"\x1b\[[0-9;]*m", "", out.file.getvalue()))
+        return True
+    with patch.object(selector, "console", screen), patch.object(selector, "_render", record), \
+         patch("torrent_finder.ui.display.sys.stdout", io.StringIO()), \
+         patch.object(selector.readchar, "readkey", side_effect=[*keys, K.ESC]):
+        result = run()
+    return drawn, result
 
 
 class CommandLineTests(unittest.TestCase):
@@ -71,3 +96,22 @@ class CommandLineTests(unittest.TestCase):
 
     def test_creator_flags_that_work_start_the_lookup(self):
         self.assertEqual(self._start("-t", "anime", "--by", "director", "--name", "Hayao Miyazaki"), ("", None))
+
+
+class FooterTests(unittest.TestCase):
+    def test_a_sentence_opening_with_a_one_letter_word_is_no_key(self):
+        i18n.use("pt-BR")
+        for prose in ("A profile with that name already exists.",
+                      i18n.t("Catalog identifies works; release availability varies."),
+                      i18n.t("[error]The search was not removed:[/error] {error}", error="disk full")):
+            with self.subTest(prose=prose):
+                footer = theme.parse_footer(prose)
+                self.assertEqual((len(footer.context), footer.keys), (1, []))
+        keys = theme.parse_footer(i18n.t("Enter add/remove • Esc back • Catalog vocabulary varies")).keys
+        self.assertEqual([key.plain.split()[0] for key in keys], ["Enter", "Esc"])
+        self.assertEqual(len(theme.parse_footer("P provider: All  •  C run with current filters  •  A stop all").keys), 3)
+
+    def test_the_portuguese_alternate_title_screen_names_its_keys(self):
+        i18n.use("pt-BR")
+        frames, _ = frames_of(lambda: titles.title_search_flow(get_provider("movies"), None, None), [])
+        self.assertIn("Esc", frames[0])
