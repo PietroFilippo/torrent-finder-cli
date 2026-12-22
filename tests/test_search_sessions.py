@@ -187,7 +187,7 @@ class SearchSessionTests(unittest.TestCase):
         self.assertFalse(session.can_load_more)
         session.run("more")
         page.assert_not_called()
-        self.assertTrue(any("unavailable" in line for line in session.page_status()))
+        self.assertTrue(any(page.status == "unavailable" for page in session.page_states()))
 
     def test_multi_query_preferred_alias_and_all_origins_survive(self):
         p = self.provider(SearchEngine("On", "", lambda q: [row("Example 1080p" if q == "Alt" else "Example", 1)]))
@@ -326,7 +326,7 @@ class SearchSessionTests(unittest.TestCase):
             session.run("more")
         self.assertEqual(page.call_count, 10)
         self.assertFalse(session.can_load_more)
-        self.assertTrue(any("page limit reached" in line for line in session.page_status()))
+        self.assertTrue(any(page.status == "limit" for page in session.page_states()))
 
     def test_combined_identity_uses_registry_order_across_queries(self):
         first = self.provider(SearchEngine("First", "", lambda q: [row("First origin")] if q == "Alt" else []))
