@@ -1,6 +1,6 @@
 {
   "Cannot read saved bookmarks; existing data was preserved.": "Não foi possível ler os favoritos salvos; os dados existentes foram preservados.",
-  "Bookmarked. Open Bookmarks from the main menu or quick actions to review.": "Salvo nos favoritos. Abra Favoritos no menu principal ou nas ações rápidas para revisar.",
+  "Bookmarked. Open Bookmarks from the main menu or quick actions to review.": "Salvo nos favoritos. Abra Favoritos nas ações rápidas (Tab) para revisar.",
   "This bookmark's provider is unavailable.": "A categoria deste favorito está indisponível.",
   "Listing found": "Resultado encontrado",
   "Not returned by this search; saved listing retained": "Ausente nesta busca; resultado salvo mantido",
@@ -86,9 +86,9 @@
   "Active filters: {filters}": "Filtros ativos: {filters}",
   "{n} cached rows; fetched times belong to the saved listing.": {
     "one": "{n} resultado em cache; os horários de obtenção são do resultado salvo.",
-    "other": "{n} resultados em cache; os horários de obtenção são do resultado salvo."
+    "other": "{n} resultados em cache; os horários de obtenção são dos resultados salvos."
   },
-  "{provider}: not logged in. Add your username and password in Credentials on the provider screen.": "{provider}: sem login. Adicione seu usuário e senha em Credenciais na tela da categoria.",
+  "{provider}: not logged in. Add your username and password in Credentials on the provider screen.": "{provider}: sem login. Adicione seu usuário e senha em Credenciais na tela de categorias.",
   "On engines returned rows matching the title; Auto was not needed.": "Os mecanismos em Sempre retornaram resultados com o título; Auto foi dispensado.",
   "On engines returned rows before local filters; Auto was not needed.": "Os mecanismos em Sempre retornaram resultados antes dos filtros locais; Auto foi dispensado.",
   "{message} Received rows are retained; this search may be incomplete.": "{message} Os resultados recebidos são mantidos; esta busca pode estar incompleta.",

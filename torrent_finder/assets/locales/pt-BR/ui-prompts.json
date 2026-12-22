@@ -50,7 +50,7 @@
     "one": "{n} preferido",
     "other": "{n} preferidos"
   },
-  "[good]On[/good] searches every time · [warn]Auto[/warn] only when On finds nothing · [muted]Off[/muted] is skipped": "[good]Sempre[/good] busca toda vez · [warn]Auto[/warn] só quando Sempre não encontra nada · [muted]Nunca[/muted] não busca",
+  "[good]On[/good] searches every time · [warn]Auto[/warn] only when On finds nothing · [muted]Off[/muted] is skipped": "[good]Sempre[/good]: em toda busca · [warn]Auto[/warn]: só quando Sempre não encontra nada · [muted]Nunca[/muted]: fica de fora",
   "Filters › {label}": "Filtros › {label}",
   "↑/↓ nav • Space/Enter cycle • a all • i invert • c clear • v/V range • w save • Esc cancel": "↑/↓ navegar • Space/Enter alternar • a todos • i inverter • c limpar • v/V intervalo • w salvar • Esc cancelar",
   "Nyaa Anime category": "Categoria de anime no Nyaa",

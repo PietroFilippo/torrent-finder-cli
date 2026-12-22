@@ -111,7 +111,7 @@
   "Clear search/filter": "Limpar busca/filtro",
   "Reset the search text and category filter.": "Limpe o texto da busca e o filtro de categoria.",
   "Tips & shortcuts": "Dicas e atalhos",
-  "{count} shown": "{count} na tela",
+  "{count} shown": "{count} na lista",
   "Matches categories, tip text and tags; empty clears the search.": "Busca nas categorias, dicas e tags; vazio limpa a busca.",
   "{n} search notice": {
     "one": "{n} aviso da busca",

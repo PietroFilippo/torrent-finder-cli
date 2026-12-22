@@ -117,7 +117,7 @@
   "30 s search limit; Enter shows the results received so far.": "Limite de 30 s; Enter mostra os resultados recebidos até agora.",
   "Search could not be completed. Please try again.": "Não foi possível concluir a busca. Tente novamente.",
   "Contacting selected providers…": "Consultando categorias selecionadas…",
-  "Searching {provider}…": "Buscando {provider}…",
+  "Searching {provider}…": "Buscando em {provider}…",
   "[warning] Search cancelled — returning to the prompt.[/warning]\n": "[warning] Busca cancelada — voltando ao campo de busca.[/warning]\n",
   "No results found.": "Nenhum resultado encontrado.",
   " +{count} more": " +{count} mais",

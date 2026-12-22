@@ -100,7 +100,7 @@
   "Torrent info flags whether subtitles are embedded in the video: definitively via ffprobe once the file is downloaded, otherwise a release-name heuristic.": "Informações do torrent indica se o vídeo tem legendas embutidas: confirma com ffprobe após o download; antes disso, estima pelo nome da release.",
   "tip category::Streaming": "Streaming",
   "webtorrent is the default streaming backend; try peerflix if it stalls.": "O webtorrent é o mecanismo de streaming padrão; tente o peerflix se ele travar.",
-  "Stream to VLC expects VLC; without it, the stream opens in your default player.": "Assistir no VLC espera o VLC; sem ele, o stream abre no seu player padrão.",
+  "Stream to VLC expects VLC; without it, the stream opens in your default player.": "Assistir no VLC precisa do VLC; sem ele, o stream abre no seu player padrão.",
   "Press v while streaming to reopen VLC without losing torrent progress; it does nothing while that VLC window is still open.": "Pressione v durante o streaming para reabrir o VLC sem perder o progresso do torrent; não faz nada enquanto aquela janela do VLC estiver aberta.",
   "Multi-episode streams take n for the next episode and b for the previous one.": "Streams com vários episódios aceitam n para o próximo episódio e b para o anterior.",
   "Even without a picker selection, multi-episode torrents get n and b once aria2c has fetched the file list.": "Mesmo sem seleção no seletor, torrents com vários episódios ganham n e b assim que o aria2c busca a lista de arquivos.",
