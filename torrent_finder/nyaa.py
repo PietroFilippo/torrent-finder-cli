@@ -9,7 +9,7 @@ import requests
 
 from torrent_finder.i18n import t
 from torrent_finder.search_result import SearchResult
-from torrent_finder.search_control import search_request
+from torrent_finder.search_control import SearchInterrupted, search_request
 from torrent_finder.result_view import media_title, title_score, words
 
 
@@ -93,6 +93,8 @@ def popular(query: str, category: str) -> list[SearchResult]:
         parser = _Catalog()
         parser.feed(response.text)
         return parser.rows
+    except SearchInterrupted:  # recorded by search_request; the feed's rows still count
+        return []
     except (requests.RequestException, ValueError) as error:
         from torrent_finder.search_diagnostics import record_failure
         record_failure(error)
