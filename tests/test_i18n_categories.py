@@ -116,7 +116,9 @@ class CategoriesLanguageTests(unittest.TestCase):
         self.assertEqual(kept, [])
         self.assertEqual(removed, [("Require With Subtitles", 1)])
         self.assertEqual(filter_reason_label(removed[0][0]), "Exigir Com legendas")
-        self.assertIn("Exigir Com legendas", Diagnostic("Filmes", "YTS", "q", 0, "filtered", removed=removed).describe())
+        shown = Diagnostic("Movies & Series", "YTS", "q", 0, "filtered", removed=removed).describe()
+        self.assertIn("Exigir Com legendas", shown)
+        self.assertIn("Filmes e séries / YTS", shown)
         self.assertEqual(filter_reason_label("Provider defaults"), "Padrões da categoria")
         self.assertEqual(filter_reason_label("Custom reason"), "Custom reason")
 
