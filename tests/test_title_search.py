@@ -33,6 +33,10 @@ class TitleSearchTests(unittest.TestCase):
         self.assertTrue(more)
         self.assertEqual(request.call_args.args[1], {"search": "Saki", "type": "ANIME", "page": 2})
 
+    def test_names_keep_characters_sources_search_for(self):
+        self.assertEqual(titles.distinct_names(["Ranma ½", "Ranma 1⁄2", "ＡＫＩＲＡ　２", "Akira 2"]),
+                         ["Ranma ½", "AKIRA 2"])
+
     def test_empty_catalog_and_failed_catalog_are_distinct(self):
         with patch.object(titles.anilist, "_post", return_value=None):
             with self.assertRaisesRegex(SearchError, "unavailable"):
