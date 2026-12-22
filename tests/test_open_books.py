@@ -24,6 +24,7 @@ _BOOKS = [  # Text#, Type, Title, Language, Authors: shaped like the real catalo
     (37431, "Text", "Pride and Prejudice, a play", "en", "MacKaye, Steele, Mrs."),
     (26301, "Sound", "Pride and Prejudice", "en", "Austen, Jane, 1775-1817"),
     (55752, "Text", "Dom Casmurro", "pt", "Machado de Assis, 1839-1908"),
+    (11, "Text", "Alice's Adventures in Wonderland", "en", "Carroll, Lewis, 1832-1898"),
     (31100, "Text", "The Works of Jane Austen\nA Linked Index", "en", "Austen, Jane, 1775-1817"),
 ]
 
@@ -72,6 +73,8 @@ class GutenbergTests(unittest.TestCase):
                          ["Dom Casmurro — Machado de Assis [epub, Portuguese]"])
         self.assertEqual(open_books.search_gutenberg("works austen")[0].name,
                          "The Works of Jane Austen: A Linked Index — Austen, Jane [epub, English]")
+        for query in ("alices adventures", "Alice’s Adventures in Wonderland"):
+            self.assertEqual(len(open_books.search_gutenberg(query)), 1, query)
         self.assertEqual(open_books.search_gutenberg("Dune Herbert"), [])
 
     def test_the_first_search_downloads_the_catalog_and_keeps_it(self):
