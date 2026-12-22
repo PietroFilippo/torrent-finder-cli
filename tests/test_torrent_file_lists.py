@@ -42,5 +42,23 @@ class StreamAddressTests(unittest.TestCase):
         self.assertEqual(self.address(TorrentMetadata("Movie.mkv", files("Movie.mkv"))), base + "Movie.mkv")
 
 
+class SeasonTests(unittest.TestCase):
+    def names(self, found):
+        return [item.name for item in found]
+
+    def test_a_pack_with_several_seasons_plays_season_by_season(self):
+        listed = files("S02/Show.S02E01.mkv", "S01/Show.S01E02.mkv", "S00/Show.S00E01.mkv", "S01/Show.S01E01.mkv")
+        self.assertEqual(self.names(sort_episodes(listed)),
+                         ["S01/Show.S01E01.mkv", "S01/Show.S01E02.mkv", "S02/Show.S02E01.mkv", "S00/Show.S00E01.mkv"])
+        folders = files("Season 2/01.mkv", "Season 1/02.mkv", "Season 1/01.mkv")
+        self.assertEqual(self.names(sort_episodes(folders)), ["Season 1/01.mkv", "Season 1/02.mkv", "Season 2/01.mkv"])
+
+    def test_another_seasons_subtitle_is_not_attached(self):
+        listed = files("Show.S01E01.mkv", "Show.S01E01.srt", "Show.S02E01.mkv", "Show.S02E01.en.srt")
+        self.assertEqual(self.names(match_subtitles_for("Show.S01E01.mkv", listed)), ["Show.S01E01.srt"])
+        plain = files("[G] Show - 01.mkv", "Subs/01.ass")
+        self.assertEqual(self.names(match_subtitles_for("[G] Show - 01.mkv", plain)), ["Subs/01.ass"])
+
+
 if __name__ == "__main__":
     unittest.main()
