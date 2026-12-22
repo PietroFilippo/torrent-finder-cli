@@ -2,6 +2,7 @@
 
 import io
 import re
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -514,3 +515,25 @@ class AnnouncementTests(unittest.TestCase):
         self.assertEqual(chrome.take_message(), "")
         chrome.announce("The update waits")  # U again, from a screen that no longer shows it
         self.assertEqual(chrome.take_message(), "The update waits")
+
+
+class PromptTests(unittest.TestCase):
+    def test_a_confirmation_is_drawn_again_when_the_window_changes(self):
+        screen = Console(file=io.StringIO(), width=100, height=30, color_system="truecolor")
+        drawn, redrawn = [], threading.Event()
+
+        def record(_banner, _panel, width=None, **_kwargs):
+            drawn.append(width)
+            if len(drawn) > 1:
+                redrawn.set()
+            return True
+
+        def key():
+            screen.width = 50
+            redrawn.wait(2)
+            return "n"
+        with patch.object(prompts, "console", screen), patch.object(selector, "_render", record), \
+             patch("torrent_finder.ui.display.sys.stdout", io.StringIO()), \
+             patch.object(prompts.readchar, "readkey", side_effect=key):
+            self.assertFalse(prompts.confirm_prompt("Quit?"))
+        self.assertEqual(drawn, [100, 50])

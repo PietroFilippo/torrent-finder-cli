@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import re
 import sys
+import threading
+from contextlib import contextmanager
 
 from rich.cells import cell_len
 
@@ -53,6 +55,27 @@ def leave_screen(clear: bool = False) -> None:
     else:
         sys.stdout.write("\033[?25h\033[?1049l" + ("\033[2J\033[H" if clear else ""))
     sys.stdout.flush()
+
+
+@contextmanager
+def redrawn_on_resize(draw, size):
+    """Call *draw* whenever *size()* changes, for a view that only waits for one key."""
+    stop = threading.Event()
+
+    def watch() -> None:
+        seen = size()
+        while not stop.wait(0.05):
+            if size() != seen:
+                seen = size()
+                draw()
+
+    watcher = threading.Thread(target=watch, daemon=True)
+    watcher.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        watcher.join(timeout=1)
 
 
 def depth() -> int:
