@@ -48,7 +48,10 @@ def configured() -> bool:
 def feed_url(value: str) -> str:
     """The Torznab endpoint of a feed URL as Jackett or Prowlarr copies it
     ("…/torznab/" → "…/torznab/api"); "" unless it is an http(s) URL."""
-    parts = urlsplit((value or "").strip())
+    try:
+        parts = urlsplit((value or "").strip())
+    except ValueError:  # "http://[::1/api"
+        return ""
     if parts.scheme not in ("http", "https") or not parts.netloc:
         return ""
     path = parts.path.rstrip("/")
@@ -234,9 +237,14 @@ def resolve_info_hash(torrent_url: str) -> "str | None":
                              status="error")
     try:
         url, host = torrent_url, _host(torrent_url)
+        if not host:
+            raise unreadable
         if _needs_key(url):
             feed = feed_url(get_credential(URL_KEY) or "")
-            if not feed or _server(url) != _server(feed):
+            if not feed:
+                raise SearchError(t("Save a Jackett or Prowlarr feed URL and API key in Credentials."),
+                                  status="missing_login")
+            if _server(url) != _server(feed):
                 raise SearchError(t("This result's link is on {host}, not on the Jackett/Prowlarr saved in Credentials, "
                                     "so your API key isn't sent there. Search again for a fresh link.", host=host),
                                   status="error")
@@ -245,6 +253,7 @@ def resolve_info_hash(torrent_url: str) -> "str | None":
             link, saved = urlsplit(url), urlsplit(feed)
             url = with_key(urlunsplit((saved.scheme, saved.netloc, link.path, link.query, "")),
                            get_credential(API_KEY) or "")
+            host = _host(url)
     except ValueError:  # an address no request can be made from
         raise unreadable from None
     try:

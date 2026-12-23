@@ -118,7 +118,6 @@ class PickTests(unittest.TestCase):
         for link in ("http://old.example:9117/dl/x?jackett_apikey=", "http://127.0.0.1:9118/dl/x?apikey=",
                      "https://127.0.0.1:9117/dl/x?apikey=", "http://127.0.0.1.evil.example:9117/dl/x?APIKEY=",
                      "http://127.0.0.1:9117@evil.example/dl/x?apikey=",
-                     "http://127.0.0.1:0/dl/x?apikey=",
                      "http://[::1/dl/x?apikey=", "http://127.0.0.1:port/dl/x?apikey="):  # malformed: refused, no crash
             with self.subTest(link=link), saved(), patch.object(torznab.requests, "get") as get, \
                     self.assertRaises(SearchError) as refused:
@@ -131,11 +130,20 @@ class PickTests(unittest.TestCase):
             with self.subTest(link=link), saved(), patch.object(torznab.requests, "get", return_value=response(TORRENT)) as get:
                 self.assertEqual(torznab.resolve_info_hash(link), TORRENT_HASH)
             self.assertEqual(get.call_args.args[0], f"http://127.0.0.1:9117/dl/x?apikey={KEY}")
-        for link in ("http://127.0.0.1:9117/dl/x?apikey=", "/dl/x?apikey="):  # the feed was removed meanwhile
-            with self.subTest(link=link), saved(url=""), patch.object(torznab.requests, "get") as get, \
-                    self.assertRaises(SearchError):
+        for link, feed, words in (("http://127.0.0.1:9117/dl/x?apikey=", "", "Save a Jackett or Prowlarr feed"),
+                                  ("http://127.0.0.1:9117/dl/x?apikey=", "http://[::1/api", "Save a Jackett or Prowlarr feed"),
+                                  ("/dl/x?apikey=", JACKETT, "can't read"),
+                                  ("http://127.0.0.1:0/dl/x?apikey=", "http://127.0.0.1/api", "isn't sent there")):
+            with self.subTest(link=link, feed=feed), saved(url=feed), patch.object(torznab.requests, "get") as get, \
+                    self.assertRaises(SearchError) as refused:
                 torznab.resolve_info_hash(link)
             get.assert_not_called()
+            self.assertIn(words, str(refused.exception))
+        # A key refused by the saved server is a wrong key, whichever name of this computer the link uses.
+        with saved(), patch.object(torznab.requests, "get", return_value=response(status=401)), \
+                self.assertRaises(SearchError) as refused:
+            torznab.resolve_info_hash("http://localhost:9117/dl/x?apikey=&path=a%2Bb%2F")
+        self.assertEqual(refused.exception.status, "rejected_login")
         with saved(), patch.object(torznab.requests, "get", return_value=response(TORRENT)) as get:
             torznab.resolve_info_hash("https://tracker.example/dl/1.torrent")  # needs no key: gets none
         self.assertEqual(get.call_args.args[0], "https://tracker.example/dl/1.torrent")
