@@ -185,6 +185,7 @@ class Diagnostic:
     requests: int | None = 0
     filters: str = ""
     hint: str = ""  # the engine's advice for an empty result
+    browse_url: str = ""  # the same search on the site, when it refused the app (SearchError.browse_url)
 
     @property
     def retryable(self):

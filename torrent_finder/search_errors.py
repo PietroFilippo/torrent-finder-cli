@@ -7,12 +7,14 @@ class SearchError(Exception):
     """A failure to show instead of "no results".
 
     *status* names the diagnostic status (e.g. "blocked", "rejected_login")
-    when the message alone would be ambiguous.
+    when the message alone would be ambiguous. *browse_url* is the same search on
+    the site, for when a browser can do what the app can't: the results screen opens it.
     """
 
-    def __init__(self, message: str = "", status: str | None = None) -> None:
+    def __init__(self, message: str = "", status: str | None = None, browse_url: str = "") -> None:
         super().__init__(message)
         self.status = status
+        self.browse_url = browse_url
 
 
 def login_required(provider: str) -> SearchError:

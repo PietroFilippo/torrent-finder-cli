@@ -59,6 +59,8 @@ What changed and when; the sections below describe the result.
 - **2026-12-22: open libraries in Books**, Project Gutenberg and the Internet
   Archive's library scans. Titles match whatever their punctuation, presets match
   whole tags, and Knaben rows carry their upload date.
+- **2026-12-23: o opens a refused search in the browser**, for RuTracker, Libgen,
+  FitGirl, Online-Fix and Madokami.
 
 ## Overview
 
@@ -70,7 +72,7 @@ What changed and when; the sections below describe the result.
 | [FitGirl](#fitgirl) | 24/31 | Spelling fallbacks cover most missed titles. |
 | [Desktop Software](#desktop-software) | 26/31 | Knaben supplies much of the breadth. |
 | [Mobile / Android](#mobile--android) | 21/31 | Several gaps; F-Droid (Off) fills free and open-source ones. |
-| [RuTracker](#rutracker) | Unknown | Needs Jackett or Prowlarr: the site blocks programs. |
+| [RuTracker](#rutracker) | Unknown | Opens in the browser: the site blocks programs, Jackett and Prowlarr included. |
 | [Anime](#anime) | 31/31 | Nyaa leads; categories and paging reach further. |
 | [General Manga](#general-manga) | 28/31 | Language categories and alternate names help. |
 | [Madokami](#madokami) | 27/31 | Needs a login; results are often folders. |
@@ -288,12 +290,15 @@ only while none is. Neither has **Load more**.
   `viewtopic.php` returned 403 with Cloudflare's browser check, the mirror
   rutracker.net did the same, and the official API answered "Temporarily
   disabled". The app does not get around the check.
-- **Through Jackett or Prowlarr**, the tool keeps the RuTracker login (and may
-  need FlareSolverr)
-  ([ADR-0035](adr/0035-rutracker-through-jackett-or-prowlarr.md)).
-- **Directly**, a blocked search says so (not a password problem), ends with a
-  link to the same search on rutracker.org, and is not attempted again for five
-  minutes. A captcha waits five minutes too, since logging in once in a browser
+- **Through Jackett or Prowlarr**, the tool keeps the RuTracker login and needs
+  its own way past the check
+  ([ADR-0035](adr/0035-rutracker-through-jackett-or-prowlarr.md)). On 2026-12-23
+  Prowlarr 3.2.1 with FlareSolverr 3.5.2 was refused, its browser hidden or
+  visible. The app itself read that Prowlarr's answers and a rejected key right.
+- **Directly**, a search ends with a link to the same search on rutracker.org,
+  which **o** opens, with or without a login saved. Without one, nothing is sent.
+  With one, a blocked search says so (not a password problem) and is not
+  attempted again for five minutes. A captcha waits five minutes too, since logging in once in a browser
   clears it. A rejected login is not retried until the credentials change.
 
 Catalog coverage is **unknown**, not 0/31: the audit's five probes met the same

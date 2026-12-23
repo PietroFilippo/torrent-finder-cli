@@ -11,7 +11,7 @@ in the search results. So this module:
      actually picked (``resolve_info_hash``) — one request, not one per row.
 
 Credentials come from ``credentials.py`` (env var or gitignored file). With none
-configured, searches report that a login is required. This is
+configured, a search links the same search on rutracker.org. This is
 HTML scraping behind a login, so it's inherently fragile: a RuTracker layout
 change will need updates here.
 """
@@ -27,11 +27,11 @@ from urllib.parse import quote_plus
 import requests
 
 from torrent_finder.i18n import N_, t
-from torrent_finder.search_errors import SearchError, login_required
+from torrent_finder.search_errors import SearchError
 from torrent_finder.search_result import SearchResult
 from torrent_finder.search_control import search_request
 
-from torrent_finder.credentials import rutracker_config
+from torrent_finder.credentials import rutracker_config, storage_problem
 
 _BASE = "https://rutracker.org/forum"
 _UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}  # i18n: ignore — HTTP header
@@ -52,6 +52,9 @@ _LOGIN_ERRORS = {
                 "for a few minutes."), "blocked"),
     "captcha": (N_("RuTracker asks for a captcha after failed logins. Log in once at rutracker.org in your "
                 "browser; the app tries again in a few minutes."), "login_error"),
+    # No login saved: a login wouldn't get past the check either, so the app doesn't ask for one.
+    "no_login": (N_("RuTracker needs a login, and its Cloudflare browser check has blocked programs since about "
+                 "July 2026, even with one, so the app can't search it here."), "missing_login"),
     "rejected": (N_("RuTracker rejected the login. Check your saved credentials in Credentials."), "rejected_login"),
     "unreachable": (N_("RuTracker could not be reached. Try again later."), "error"),
     "unexpected": (N_("RuTracker returned an unexpected login page. Try again later."), "error"),
@@ -126,7 +129,8 @@ def _get_session() -> requests.Session:
         if _session is not None:
             return _session
         if not auth:
-            raise login_required("RuTracker")  # i18n: ignore — provider identity; shared helper owns the message
+            problem = storage_problem()  # a login may be saved, but unreadable
+            raise SearchError(problem, status="login_error") if problem else _login_error("no_login")
         if _failed_login:
             raise _login_error(_failed_login)
         session, reason = _login(*auth)
@@ -140,6 +144,10 @@ def _get_session() -> requests.Session:
         return _session
 
 
+# What a browser gets past. Not a wrong password: that is fixed in Credentials.
+_BROWSER_HELPS = ("blocked", "login_error", "missing_login")
+
+
 def browser_search_url(query: str) -> str:
     """The same search on rutracker.org, for a browser that passes its checks."""
     return f"{_BASE}/tracker.php?nm={quote_plus(query)}"
@@ -148,10 +156,11 @@ def browser_search_url(query: str) -> str:
 def _with_browser_link(error: SearchError, query: str) -> SearchError:
     """*error* with a link to the same search in the browser, when the browser
     can do what the app can't: pass Cloudflare's check, or a captcha, or log in."""
-    if error.status not in ("blocked", "login_error"):
+    if error.status not in _BROWSER_HELPS:
         return error
-    return SearchError(t("{reason} Search it in your browser: {url}", reason=str(error),
-                         url=browser_search_url(query)), status=error.status)
+    page = browser_search_url(query)
+    return SearchError(t("{reason} Search it in your browser: {url}", reason=str(error), url=page),
+                       status=error.status, browse_url=page)
 
 
 def search(query: str) -> list[SearchResult]:
@@ -226,7 +235,7 @@ def _session_ended() -> SearchError:
 
 def _topic_error(error: SearchError, topic_id: str) -> SearchError:
     """*error* with the topic's address, when a browser can do what the app can't."""
-    if error.status not in ("blocked", "login_error"):
+    if error.status not in _BROWSER_HELPS:
         return error
     return SearchError(t("{reason} Open the topic in your browser: {url}", reason=str(error),
                          url=f"{_BASE}/viewtopic.php?t={topic_id}"), status=error.status)

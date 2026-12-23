@@ -254,11 +254,11 @@ def _search_page(query: str) -> str | None:
             _last_search = time.monotonic()
         check = challenge(r)
         if check:  # retrying right away can't pass it: no "press r" advice
+            page = f"{_BASE}/index.php?do=search&subaction=search&story={quote_plus(query)}"
             raise SearchError(t("{site}'s {check} browser check blocked the app. The app can't pass that check; "
                                 "try again later, or search in your browser: {url}",
                                 site="Online-Fix",  # i18n: ignore — source identity
-                                check=check, url=f"{_BASE}/index.php?do=search&subaction=search&story="
-                                                 f"{quote_plus(query)}"), status="blocked")
+                                check=check, url=page), status="blocked", browse_url=page)
         if r.status_code != 200:
             raise SearchError(t("Online-Fix returned HTTP {status}. Press r to retry.", status=r.status_code))
         cooldown = _cooldown_seconds(r.text)

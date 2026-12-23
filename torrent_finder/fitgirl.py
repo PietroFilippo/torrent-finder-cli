@@ -195,10 +195,11 @@ def _check_search_page(r, query: str) -> None:
     (a page with posts is read whatever its markup)."""
     check = challenge(r)
     if check:
+        page = f"{_BASE}/?s={quote_plus(query)}"
         raise SearchError(t("{site}'s {check} browser check blocked the app. The app can't pass that check; "
                             "try again later, or search in your browser: {url}",
                             site="FitGirl",  # i18n: ignore — source identity
-                            check=check, url=f"{_BASE}/?s={quote_plus(query)}"), status="blocked")
+                            check=check, url=page), status="blocked", browse_url=page)
     r.raise_for_status()  # an error page is a failure, not "no posts"
     if not _SEARCH_BODY_RE.search(r.text) and not _ARTICLE_RE.search(r.text):
         raise SearchError(t("FitGirl answered with a page that isn't its search results; try again later."),

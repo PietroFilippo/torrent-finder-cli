@@ -18,7 +18,7 @@ from torrent_finder.constants import RESULTS_PER_PAGE, console
 from torrent_finder.i18n import N_, t, tn, current as current_language
 from torrent_finder.ui import chrome as frames, theme
 from torrent_finder.ui.layout import ellipsize_cells, marquee_cells, one_line
-from torrent_finder.utils import format_size, leech_style, seed_style
+from torrent_finder.utils import format_size, leech_style, open_in_browser, seed_style
 from torrent_finder.result_view import match_mode_label, sort_label, result_indices, timestamp
 from torrent_finder.ui.result_filters import refine_results
 from torrent_finder.result_details import detail_lines, release_tags, tag_label, tag_matches
@@ -314,6 +314,7 @@ RESULT_EXTRA_KEYS = (("←/→", N_("previous / next page")), ("0-9", N_("jump t
                      ("Home/End", N_("first / last result")), ("PgUp/PgDn", N_("move a page of rows")),
                      ("d", N_("download the picked results")), ("n", N_("search notices and diagnostics")),
                      ("r", N_("retry failed sources")), ("m", N_("load more results")),
+                     ("o", N_("open the search in your browser, when a site blocked the app")),
                      ("[/]", N_("scroll the details (with i)")), ("Esc", N_("back")), ("Ctrl+C", N_("back")))
 
 
@@ -636,11 +637,13 @@ class EmptySearch:
     "partial" when some failed and the rest found nothing, and "stopped" when
     the user ended the search before every source answered. *reasons* are the
     failures as search notices, each naming its source; *failed* counts the
-    sources that couldn't be searched.
+    sources that couldn't be searched; *links* are the same searches on the
+    sites that refused the app, which **o** opens.
     """
     kind: str = ""
     reasons: tuple = ()
     failed: int = 0
+    links: tuple = ()
 
 
 _ANSWERED = frozenset({"results", "empty", "filtered"})
@@ -661,7 +664,8 @@ def empty_search(results) -> EmptySearch:
         return EmptySearch("stopped")
     reasons = tuple(dict.fromkeys(d.notice() for d in failed if d.message))
     sources = len({(d.provider, d.engine) for d in failed})
-    return EmptySearch("partial" if any(d.status in _ANSWERED for d in ran) else "failed", reasons, sources)
+    return EmptySearch("partial" if any(d.status in _ANSWERED for d in ran) else "failed", reasons, sources,
+                       tuple(dict.fromkeys(d.browse_url for d in failed if d.browse_url)))
 
 
 def empty_reason_line(outcome: EmptySearch) -> str:
@@ -852,6 +856,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
     scroll_offset = min(workspace.scroll, max(0, total - visible_count))
     scroll_offset = min(current, max(scroll_offset, current - visible_count + 1))
     expanded, detail_offset, saved_scroll = False, 0, 0
+    opened = 0  # searches opened in the browser with o
     feedback, feedback_style = "", theme.WARN  # a one-line outcome; green when it worked
 
     # Marquee state shared with the ticker thread
@@ -907,7 +912,10 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
             failures = sum(d.retryable for d in session.diagnostics)
             retry_label = t("r retry ({count})", count=failures) if failures else t("r retry")
             controls = Text(theme.MARGIN, no_wrap=True, overflow="ellipsis")
-            for i, segment in enumerate(theme.parse_footer(t("n diagnostics • {retry} • m more", retry=retry_label)).keys):
+            keys = t("n diagnostics • {retry} • m more", retry=retry_label)
+            if empty.links:  # the one thing left to do comes first
+                keys = t("o open in your browser") + " • " + keys
+            for i, segment in enumerate(theme.parse_footer(keys).keys):
                 if i:
                     controls.append(theme.KEY_GAP)
                 controls.append_text(segment)
@@ -1165,6 +1173,17 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                     stop_event.clear()
                     ticker_thread = threading.Thread(target=ticker, daemon=True)
                     ticker_thread.start()
+                elif key in ("o", "O") and empty_search(results).links:
+                    links = empty_search(results).links
+                    link = links[opened % len(links)]  # several titles or sites: the next one each time
+                    opened += 1
+                    if open_in_browser(link):
+                        feedback = (t("Opened search {n} of {total} in your browser; o opens the next.",
+                                      n=(opened - 1) % len(links) + 1, total=len(links)) if len(links) > 1
+                                    else t("Opened in your browser."))
+                        feedback_style = theme.GOOD
+                    else:
+                        feedback, feedback_style = t("Could not open the browser; open the link below yourself."), theme.BAD
                 elif key == "?":
                     num_buffer = ""
                     stop_event.set()

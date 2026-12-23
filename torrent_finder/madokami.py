@@ -294,10 +294,11 @@ def _access_problem(r, query: str):
                            status="rejected_login")
     check = challenge(r)
     if check:
+        page = f"{_BASE}/search?q={quote_plus(query)}"
         return SearchError(t("{site}'s {check} browser check blocked the app. The app can't pass that check; "
                              "try again later, or search in your browser: {url}",
                              site="Madokami",  # i18n: ignore — source identity
-                             check=check, url=f"{_BASE}/search?q={quote_plus(query)}"), status="blocked")
+                             check=check, url=page), status="blocked", browse_url=page)
     if r.status_code in (401, 403):
         return SearchError(t("Madokami refused access (HTTP {code}).", code=r.status_code), status="error")
     return None
