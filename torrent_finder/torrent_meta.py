@@ -28,8 +28,13 @@ class TorrentMetadata:
 
 # File lists fetched this session, by info hash (see unpicked_cleanup).
 _known: dict[str, TorrentMetadata] = {}
-# File numbers picked this session, by info hash and folder; 0 is the whole torrent.
-_picked: dict[tuple[str, str], set[int]] = {}
+# What was picked this session: (torrent and folder, file number), 0 for the whole
+# torrent, and the real path of each picked file, whichever torrent it is from.
+_picked: set = set()
+
+
+def _real(path: str) -> str:
+    return os.path.normcase(os.path.realpath(path))
 
 
 def has_aria2() -> bool:
@@ -211,30 +216,39 @@ def unpicked_cleanup(magnet: str, folder: str, select):
     leaves their pieces marked as present, so picking one again gives an empty
     or damaged file. Here a file that already existed is kept, as is one that any
     other pick of the session chose (both may be queued before either exists),
-    and the pieces of a removed one are cleared in aria2c's control file. Does
-    nothing when the file list was not fetched this session.
+    and the pieces of a removed one are cleared in aria2c's control file. A link
+    in the torrent's folder is never followed. Does nothing when the file list
+    was not fetched this session.
     """
     info_hash = _extract_info_hash(magnet)
     folder = os.path.abspath(folder)
-    picked = _picked.setdefault((info_hash or magnet, os.path.normcase(os.path.realpath(folder))), set())
-    picked.update(select or (0,))
+    here = (info_hash or magnet, _real(folder))
+    _picked.update((here, index) for index in select or (0,))
     metadata = _known.get(info_hash or "")
-    if metadata is None or not select or not metadata.piece_length:
+    if metadata is None:
         return lambda: None
     root = os.path.normpath(os.path.join(folder, metadata.name))
     if os.path.dirname(root) != folder:
         return lambda: None  # a name that leads out of the download folder
+    real_root = os.path.join(here[1], os.path.normcase(os.path.basename(root)))
     created, offset = [], 0
     for item in metadata.files:
         start, offset = offset, offset + item.size_bytes
         # Names are the torrent's: "..\\" or "C:\\" in one may lead out of its folder.
         path = os.path.normpath(os.path.join(root, *item.name.split("/")))
-        if path.startswith(root + os.sep) and not os.path.lexists(path):
-            created.append((item.index, path, start, offset))
+        if not path.startswith(root + os.sep):
+            continue
+        plain = real_root + os.path.normcase(path[len(root):])  # its real path when no link is on the way
+        if not select or item.index in select:
+            _picked.add(plain)
+        elif not os.path.lexists(path):
+            created.append((item.index, path, plain, start, offset))
+    if not created or not metadata.piece_length:
+        return lambda: None
 
     def cleanup() -> None:
-        written = [] if 0 in picked else [(path, start, end) for index, path, start, end in created
-                                          if index not in picked and os.path.isfile(path)]
+        written = [(path, start, end) for index, path, plain, start, end in created
+                   if not {(here, index), (here, 0), plain} & _picked and os.path.isfile(path) and _real(path) == plain]
         if written and _forget_pieces(root + ".aria2", info_hash, metadata.piece_length,
                                       [(start, end) for _path, start, end in written]):
             for path, _start, _end in written:
@@ -333,7 +347,8 @@ def subtitle_files(files: list[TorrentFile]) -> list[TorrentFile]:
 def match_subtitles_for(video_path: str, files: list[TorrentFile]) -> list[TorrentFile]:
     """Find subtitle files inside a torrent that pair with *video_path*.
 
-    Match rules, in priority order:
+    A subtitle whose name or folder says another season never matches. Match
+    rules, in priority order:
     1. Same basename (stem) — e.g. ``Show.S01E01.mkv`` ↔ ``Show.S01E01.srt``.
     2. Same stem plus a language tag — e.g. ``Show.S01E01.en.srt``.
     3. Subs sitting in the same parent folder as the video, with an extractable
@@ -357,6 +372,9 @@ def match_subtitles_for(video_path: str, files: list[TorrentFile]) -> list[Torre
     episode: list[TorrentFile] = []
 
     for f in subtitle_files(files):
+        f_season = _season_number(f.name)
+        if v_season is not None and f_season is not None and f_season != v_season:
+            continue  # "Season 2/01.srt" is no match for "Season 1/01.mkv"
         f_base = os.path.basename(f.name)
         f_stem = os.path.splitext(f_base)[0]
         if f_stem == v_stem:
@@ -374,8 +392,7 @@ def match_subtitles_for(video_path: str, files: list[TorrentFile]) -> list[Torre
                 or f_dir.startswith(v_dir + "/")
                 or v_dir.startswith(f_dir + "/")
             )
-            same_season = None in (v_season, season := _season_number(f.name)) or season == v_season
-            if f_ep == v_ep and same_season and (same_branch or not v_dir):
+            if f_ep == v_ep and (same_branch or not v_dir):
                 episode.append(f)
 
     ordered = exact + tagged + episode
