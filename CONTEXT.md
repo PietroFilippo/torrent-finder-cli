@@ -116,8 +116,8 @@ Knaben is On by default for every public-tracker provider (Mobile's Auto
 engine is APIBay); where it used to be Auto, a saved Auto from before v0.10.1
 turns On once (`state._knaben_on_by_default`). Each provider
 maps to Knaben's normalized categories; the adapter makes one bounded v2 GET
-request (unsafe/XXX rows stay hidden by v2's defaults; zero-seed rows are kept
-with `dead`), accepts only valid 40-character info hashes, and
+request (unsafe/XXX rows stay hidden by v2's defaults, except in a RuTracker
+search, `tracker="rutracker"`; zero-seed rows are kept with `dead`), accepts only valid 40-character info hashes, and
 keeps the originating tracker as result provenance. `SearchEngine.page_fn` and
 `initial_page` opt into deeper retrieval. Nyaa's RSS covers catalog page 1;
 subsequent requests use chronological catalog pages. Knaben pages by 50 source
@@ -164,7 +164,7 @@ to integers at construction.
 Source-specific acquisition identifiers live in `SearchResult.handle`:
 `rt_topic_id` (RuTracker), `fg_post_url` (FitGirl), `of_post_url` (Online-Fix),
 `mdk_path` (Madokami), `lg_md5` (Libgen), `pg_book` (Project Gutenberg),
-`ia_item` (Internet Archive), `fd_package` (F-Droid),
+`ia_item` (Internet Archive, books and films), `fd_package` (F-Droid),
 `tz_torrent_url` (Jackett/Prowlarr, stored with its API key emptied). During migration, `SearchResult` still behaves like a
 mapping, so legacy reads such as `result.get("rt_topic_id")` continue to work.
 
@@ -654,14 +654,17 @@ before its contents). Search runs in `search_session.py`, `search_control.py`
 (deadlines, Retry-After pauses), `search_diagnostics.py` and `search_errors.py`;
 rows are `search_result.py`; `search_profiles.py` holds named profiles. Source
 clients: `knaben.py`, `apibay_cache.py`, `nyaa.py` (catalog supplement),
-`fitgirl.py`, `online_fix.py`, `rutracker.py`, `torznab.py` (the user's
-Jackett/Prowlarr, which the RuTracker provider searches through instead of
-the Cloudflare-blocked site, and which providers with `torznab_categories` add
-as an engine for their own Torznab categories; [ADR-0035](docs/adr/0035-rutracker-through-jackett-or-prowlarr.md)),
+`fitgirl.py`, `online_fix.py`, `rutracker.py` (the login and search of the
+Cloudflare-blocked site, hidden behind `SITE_BLOCKED`: the RuTracker provider and
+the `backs_up_with_rutracker` engines ask Knaben's listing;
+[ADR-0037](docs/adr/0037-rare-films-and-rutracker-through-knaben.md)), `torznab.py`
+(the user's Jackett/Prowlarr, an engine only while its feed is saved;
+[ADR-0035](docs/adr/0035-rutracker-through-jackett-or-prowlarr.md)),
 `madokami.py`, `libgen.py`
 (mirror failover, keyed download link, chunked download), `open_books.py`
 (Project Gutenberg's catalog file and the Internet Archive's library scans;
-[ADR-0036](docs/adr/0036-open-libraries-for-books.md)), `fdroid.py`.
+[ADR-0036](docs/adr/0036-open-libraries-for-books.md)), `open_films.py` (the
+Archive's free films), `fdroid.py`.
 Filtering and ranking: `filters.py`, `language_tags.py`, `name_rules.py`,
 `result_view.py`, `result_details.py` (listing metadata, filename hints,
 `release_tags`).

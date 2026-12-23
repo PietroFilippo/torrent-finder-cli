@@ -72,8 +72,7 @@ open the download menu.
 ### Searching
 
 - **Eleven providers**: Movies & Series, Anime, Books, RuTracker (a general
-  tracker, searched through your own Jackett or Prowlarr, which can also add it
-  to every category), and three groups: **Games** (General, Online-Fix,
+  tracker, no login needed), and three groups: **Games** (General, Online-Fix,
   FitGirl), **Software** (Desktop, Mobile for Android) and **Manga** (General,
   Madokami). See the
   [provider table](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/guide.md#providers-and-sources).
@@ -94,6 +93,9 @@ open the download menu.
 - **Other spellings**: when nothing matches, the title without a catalog's
   year or kind and in plain letters, digits for spelled-out numbers,
   short romanized vowels and AniList's names are searched too.
+- **Rare films**: when no source has a film, its original title and RuTracker
+  are searched too, and older public-domain films download straight from the
+  Internet Archive.
 
 ### Results
 
@@ -190,17 +192,13 @@ language per shell, and `NO_COLOR` is honoured.
 
 ## Credentials
 
-Everything works without accounts except Madokami, and searching RuTracker in
-the app (your own Jackett/Prowlarr); without one it opens in your browser. Set logins in
-the app under **Credentials** on the main menu, which verifies them where
-possible, or with environment variables, which take precedence over the saved
-file. [The guide](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/guide.md#credentials) explains each one and how to set
+Everything works without accounts except Madokami. Set logins in the app under
+**Credentials** on the main menu, which verifies them where possible, or with
+environment variables, which take precedence over the saved file. [The guide](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/guide.md#credentials) explains each one and how to set
 them.
 
 | Integration | Account | Environment variables |
 |---|---|---|
-| RuTracker | for searching rutracker.org directly, which its Cloudflare check currently blocks | `RUTRACKER_USERNAME`, `RUTRACKER_PASSWORD` |
-| Jackett / Prowlarr | optional, searches RuTracker (and any indexer you add) through your own Jackett or Prowlarr | `TORZNAB_URL` (the Torznab feed), `TORZNAB_APIKEY` |
 | Madokami | required for that provider | `MADOKAMI_USERNAME`, `MADOKAMI_PASSWORD` |
 | Online-Fix | optional | `ONLINE_FIX_USERNAME`, `ONLINE_FIX_PASSWORD` |
 | OpenSubtitles.com | optional, much better subtitles | `OPENSUBTITLES_USERNAME`, `OPENSUBTITLES_PASSWORD`, `OPENSUBTITLES_APIKEY` (optional) |
