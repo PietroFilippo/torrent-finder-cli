@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
 from torrent_finder import apibay_cache
+from torrent_finder.providers.anime_provider import AnimeProvider
 from torrent_finder.providers.book_provider import BookProvider
 from torrent_finder.providers.movie_provider import MovieProvider
 from torrent_finder.result_details import detail_lines
@@ -94,6 +95,20 @@ class APIBayCacheTests(unittest.TestCase):
                     (row,) = session.snapshot()
                     self.assertEqual((row.seeders, row.get("apibay_cached_at")), (3, None))
                     self.assertEqual(len(row["matched_queries" if len(queries) > 1 else "matched_providers"]), 2)
+
+    def test_a_saved_row_a_preferred_preset_ranks_higher_stays(self):
+        anime = AnimeProvider()
+        anime.preferred_presets = [next(p for p in anime.presets if p.name == "1080p")]
+        session = SearchSession([anime, MovieProvider()], ["Dune"], combined=True)
+        names = {"anime": ("Dune 1080p", {"apibay_cached_at": 1.0}), "movies": ("Dune", {})}
+        for task in session.tasks:
+            task.rows = []
+        for group, (provider, _query, *_rest) in enumerate(session.groups):
+            name, extra = names[provider.slug]
+            next(task for task in session.tasks if task.group == group).rows = [
+                SearchResult(name=name, info_hash="a" * 40, source="Apibay", extra=dict(extra))]
+        (row,) = session.snapshot()
+        self.assertEqual((row.name, row["preference_score"]), ("Dune 1080p", 1))
 
     def test_a_damaged_cache_file_never_loses_a_live_answer(self):
         Path(apibay_cache.CACHE_PATH).write_bytes(b'{"version": 1, "entries": {"\xff\xfe')
