@@ -140,13 +140,20 @@ class PickTests(unittest.TestCase):
             get.assert_not_called()
             self.assertIn(words, str(refused.exception))
         # A key refused by the saved server is a wrong key, whichever name of this computer the link uses.
-        with saved(), patch.object(torznab.requests, "get", return_value=response(status=401)), \
+        with saved(), patch.object(torznab.requests, "get", return_value=response(status=401)) as get, \
                 self.assertRaises(SearchError) as refused:
-            torznab.resolve_info_hash("http://localhost:9117/dl/x?apikey=&path=a%2Bb%2F")
+            torznab.resolve_info_hash("http://localhost:9117/jackett/dl/rutracker/?apikey=&path=a%2Bb%2F")
+        self.assertEqual(get.call_args.args[0], f"http://127.0.0.1:9117/jackett/dl/rutracker/?apikey={KEY}&path=a%2Bb%2F")
         self.assertEqual(refused.exception.status, "rejected_login")
         with saved(), patch.object(torznab.requests, "get", return_value=response(TORRENT)) as get:
             torznab.resolve_info_hash("https://tracker.example/dl/1.torrent")  # needs no key: gets none
         self.assertEqual(get.call_args.args[0], "https://tracker.example/dl/1.torrent")
+
+    def test_a_feed_address_that_cannot_be_read_counts_as_no_feed(self):
+        for feed in ("http://[::1/api", "http://localhost\uff1a9117/api"):  # an open bracket, a full-width colon
+            with self.subTest(feed=feed), saved(url=feed):
+                self.assertFalse(torznab.configured())  # it stopped every category's search screen
+                self.assertFalse(torznab.verify(feed, KEY)[0])
 
     def test_a_redirect_to_a_magnet_gives_its_hash(self):
         moved = response(status=302, headers={"location": "magnet:?xt=urn:btih:" + "C" * 40})
