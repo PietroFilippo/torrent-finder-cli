@@ -699,6 +699,11 @@ class MadokamiAcquisition:
         return BatchItemOutcome(ok=False, manual_url=result.get("page_url") or "")
 
 
+def _paths(saved) -> "list[str]":
+    """What a ``_download`` saved, as a list: one path, several, or nothing."""
+    return [saved] if isinstance(saved, str) else list(saved or ())
+
+
 class BookAcquisition:
     """A library's book file: no magnet, no login.
 
@@ -716,11 +721,13 @@ class BookAcquisition:
         raise NotImplementedError
 
     def _resolve(self, result, cancel_event=None) -> str | None:
-        """The file's address, or None when the site doesn't give one."""
+        """What ``_download`` needs, usually the file's address, or None when the
+        site doesn't give one."""
         raise NotImplementedError
 
-    def _download(self, url, result, folder, cancel_event, progress_cb) -> str | None:
-        """The saved path, or None with nothing saved."""
+    def _download(self, url, result, folder, cancel_event, progress_cb) -> "str | list[str] | None":
+        """The saved path, or paths, or nothing when nothing was saved. Raises
+        ``DirectDownloadError`` with a reason the user can act on."""
         raise NotImplementedError
 
     def magnet(self, result) -> str | None:
@@ -768,6 +775,8 @@ class BookAcquisition:
             console=console,
         )
         console.print(t("[info]Downloading from {site} — press Esc to stop.[/info]", site=self.source))
+        from torrent_finder.downloads import DirectDownloadError
+        dest, reason = None, ""
         try:
             with progress:
                 label = name if len(name) <= 46 else name[:45] + "…"
@@ -777,13 +786,18 @@ class BookAcquisition:
                     progress.update(task, completed=done, total=total)
 
                 dest = self._download(url, result, get_download_dir(), cancel_event, _on_progress)
+        except DirectDownloadError as error:
+            reason = str(error)
         finally:
             stop_listener.set()
 
         if dest:
-            body = (t("[success]✓ Saved to {value}[/success]\n[dim]{value2}[/dim]", value=escape(get_download_dir()), value2=escape(os.path.basename(dest))))
+            names = "\n".join(os.path.relpath(path, get_download_dir()) for path in _paths(dest))
+            body = (t("[success]✓ Saved to {value}[/success]\n[dim]{value2}[/dim]", value=escape(get_download_dir()), value2=escape(names)))
         elif cancel_event.is_set():
             body = t("[warning] Download cancelled.[/warning]")
+        elif reason:
+            body = f"[warning]{escape(reason)}[/warning]"
         else:
             body = (t("[warning]Download failed.[/warning]\n[muted]Grab it manually:[/muted]\n{page_url}", page_url=escape(page_url)))
         console.print(theme.report(self.source, f"[bold]{escape(name)}[/bold]\n\n{body}"))
@@ -805,7 +819,7 @@ class BookAcquisition:
                                             "changed, or no single file to pick). Grab it manually: {url}", url=page_url))
             dest = self._download(url, result, folder, cancel_event, progress)
             if dest or cancel_event.is_set():
-                return [dest] if dest else []
+                return _paths(dest)
             raise DirectDownloadError(t("Download failed. Grab it manually: {url}", url=page_url))
         return BackgroundFetch(result.get("name") or key, key, folder, fetch)
 
@@ -820,9 +834,14 @@ class BookAcquisition:
                     if total else f"{done / 1048576:.1f} MB")  # i18n: ignore — stable identity, source/tool data or public English value
             set_status(size)
 
-        if self._download(url, result, download_dir, cancel_event, _on_progress):
+        from torrent_finder.downloads import DirectDownloadError
+        try:
+            saved, reason = self._download(url, result, download_dir, cancel_event, _on_progress), ""
+        except DirectDownloadError as error:
+            saved, reason = None, str(error)
+        if saved:
             return BatchItemOutcome(ok=True, saved_direct=True)
-        return BatchItemOutcome(ok=False, manual_url=result.get("page_url") or "")
+        return BatchItemOutcome(ok=False, manual_url=result.get("page_url") or "", note=reason)
 
 
 class LibgenAcquisition(BookAcquisition):
@@ -865,18 +884,17 @@ class OpenBookAcquisition(BookAcquisition):
 class ArchiveAcquisition(OpenBookAcquisition):
     """Internet Archive files: books, and films (``open_films``)."""
 
-    def _resolve(self, result, cancel_event=None) -> str | None:
+    def _resolve(self, result, cancel_event=None):
         if not result.get("film_file"):
             return super()._resolve(result, cancel_event)
         from torrent_finder import open_films
-        return open_films.film_url(result.get("ia_item") or "")
+        return open_films.film_files(result.get("ia_item") or "")
 
-    def _download(self, url, result, folder, cancel_event, progress_cb) -> str | None:
+    def _download(self, url, result, folder, cancel_event, progress_cb):
         if not result.get("film_file"):
             return super()._download(url, result, folder, cancel_event, progress_cb)
-        from torrent_finder import open_books, open_films
-        return open_books.download_file(url, folder, open_films.file_name(result, url),
-                                        cancel_event=cancel_event, progress_cb=progress_cb)
+        from torrent_finder import open_films
+        return open_films.download(url, folder, result["film_file"], cancel_event, progress_cb)
 
     def background_fetch(self, result, folder: str) -> BackgroundFetch:
         fetch = super().background_fetch(result, folder)

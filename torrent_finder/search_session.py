@@ -614,7 +614,7 @@ class SearchSession:
         combined search, since they name the work, not a release. One round. At
         most three titles are looked up, once per catalog.
         """
-        wanted = []
+        wanted, archive_only = [], set()
         for group, (provider, query) in enumerate(list(self.groups)):
             if query in self.alias_of:
                 continue
@@ -624,9 +624,12 @@ class SearchSession:
             respelled = self._respelled(provider, query)
             base = respelled or query
             spellings = [s for s in dict.fromkeys((respelled, digit_spelling(base), short_vowel_spelling(base))) if s]
-            if any(self._names_work(provider, row, wanted_title, query)
-                   for wanted_title in (query, *spellings) for t in tasks for row in t.rows):
+            matches = [row for t in tasks for row in t.rows
+                       if any(self._names_work(provider, row, wanted_title, query) for wanted_title in (query, *spellings))]
+            if any(provider.ends_lookup(row) for row in matches):
                 continue  # found already, possibly under another spelling
+            if matches:
+                archive_only.add(query)
             wanted.append((provider, query, spellings))
         lookups = {}
         for provider, query, _spellings in wanted:
@@ -675,10 +678,17 @@ class SearchSession:
                 group = self._add_group(provider, name)
                 added += [t for t in self.tasks if t.group == group and t.diagnostic.status == "pending"]
             catalog_names = [alias for alias in aliases if alias in names and alias not in spellings]
-            notes = [(t("Nothing matched “{query}”, so “{spelling}” was searched too.", query=query, spelling=spelling), spelling in names)
-                     for spelling in spellings]
-            notes.append((t("Nothing matched “{query}”, so its catalog title was searched too: {aliases}.",
-                            query=query, aliases=", ".join(f"“{alias}”" for alias in catalog_names)), bool(catalog_names)))
+            listed = ", ".join(f"“{alias}”" for alias in catalog_names)
+            if query in archive_only:
+                notes = [(t("Only the Internet Archive has “{query}”, so “{spelling}” was searched too.",
+                            query=query, spelling=spelling), spelling in names) for spelling in spellings]
+                notes.append((t("Only the Internet Archive has “{query}”, so its original title was searched too: {aliases}.",
+                                query=query, aliases=listed), bool(catalog_names)))
+            else:
+                notes = [(t("Nothing matched “{query}”, so “{spelling}” was searched too.", query=query, spelling=spelling),
+                          spelling in names) for spelling in spellings]
+                notes.append((t("Nothing matched “{query}”, so its catalog title was searched too: {aliases}.",
+                                query=query, aliases=listed), bool(catalog_names)))
             for note, shown in notes:
                 if shown and note not in self.notes:
                     self.notes.append(note)

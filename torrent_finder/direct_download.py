@@ -23,6 +23,8 @@ import re
 import secrets
 import time
 
+import requests
+
 from torrent_finder.i18n import t
 
 
@@ -113,6 +115,79 @@ def _create_part(dest_dir: str, filename: str) -> "tuple[int, str]":
             return os.open(path, flags, 0o666), path
         except FileExistsError:
             continue
+
+
+# Seconds to wait before asking again, for each failure in a row (about four minutes).
+_RESUME_DELAYS = (1, 2, 5, 10, 20, 30, 60, 60, 60)
+
+
+class Resuming:
+    """A download of many gigabytes, for ``save_response``: when the connection
+    drops, or ends early, the rest is asked for from where it stopped. Every
+    byte received starts the count of failures over. Raises
+    ``requests.RequestException`` when the file is refused or can't be
+    resumed, and ``Cancelled`` when *cancel_event* fires while waiting."""
+
+    def __init__(self, url: str, headers: dict, cancel_event=None, timeout: int = 60) -> None:
+        self._url, self._cancel, self._timeout = url, cancel_event, timeout
+        self._headers = {**headers, "Accept-Encoding": "identity"}  # byte counts must be the file's
+        self._response = requests.get(url, headers=self._headers, timeout=timeout, stream=True)
+        try:
+            self._response.raise_for_status()
+        except requests.RequestException:
+            self._response.close()
+            raise
+        self.headers = self._response.headers
+
+    def __enter__(self) -> "Resuming":
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        self._response.close()
+
+    def _rest(self, done: int):
+        """The response that continues after *done* bytes."""
+        same_file = {"If-Range": self.headers["ETag"]} if self.headers.get("ETag") else {}
+        response = requests.get(self._url, headers={**self._headers, "Range": f"bytes={done}-", **same_file},
+                                timeout=self._timeout, stream=True)
+        if response.status_code == 206 and str(response.headers.get("Content-Range", "")).startswith(f"bytes {done}-"):
+            return response
+        response.close()
+        if response.status_code == 200:  # the whole file again: it changed, or the server can't resume
+            raise NotTheFile(_not_the_file())
+        raise requests.HTTPError(response=response)
+
+    def iter_content(self, chunk_size: int = 65536):
+        try:
+            total = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            total = None
+        done = failures = 0
+        while True:
+            problem = requests.ConnectionError("the connection closed early")  # i18n: ignore — caught by the callers
+            try:
+                for chunk in self._response.iter_content(chunk_size):
+                    done, failures = done + len(chunk), 0
+                    yield chunk
+                if total is None or done >= total:
+                    return
+            except requests.RequestException as error:
+                problem = error
+            self._response.close()
+            while True:
+                if not done or total is None or failures >= len(_RESUME_DELAYS):
+                    raise problem
+                wait = _RESUME_DELAYS[failures]
+                failures += 1
+                if self._cancel is not None and self._cancel.wait(wait):
+                    raise Cancelled()
+                if self._cancel is None:
+                    time.sleep(wait)
+                try:
+                    self._response = self._rest(done)
+                    break
+                except requests.RequestException as error:
+                    problem = error
 
 
 def save_response(resp, dest_dir: str, filename: str, cancel_event=None, progress_cb=None,
