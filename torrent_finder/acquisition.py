@@ -30,14 +30,13 @@ Interface:
 import os
 import threading
 
-import readchar
 from rich.markup import escape
 
 from torrent_finder import unpack
 from torrent_finder.constants import console
 from torrent_finder.i18n import N_, t, tn
 from torrent_finder.ui import theme
-from torrent_finder.utils import build_magnet
+from torrent_finder.utils import build_magnet, wait_key
 
 
 def _unpack_saved(paths) -> list[str]:
@@ -314,7 +313,7 @@ class MagnetLazyResolve(MagnetDirect):
         if not real_hash:
             console.print(f"[error] {escape(reason)}[/error]")
             console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-            readchar.readkey()
+            wait_key()
             return PickOutcome("back")
         # Persist the real hash so everything downstream of the pick (session,
         # info screen, re-picks) sees it instead of the placeholder. The
@@ -411,7 +410,7 @@ class OnlineFixAcquisition:
         if not path:
             console.print(theme.report("Online-Fix", t("[bold]{name}[/bold]\n\n[warning]Couldn't fetch the .torrent automatically[/warning] (post layout changed or host blocked).\n[muted]Open the page and grab it manually:[/muted]\n{page_url}", name=escape(name), page_url=escape(page_url)), tone=theme.WARN))
             console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-            readchar.readkey()
+            wait_key()
             return PickOutcome("back")
 
         opened = open_torrent_file(path)
@@ -419,7 +418,7 @@ class OnlineFixAcquisition:
                    else t("[warning]saved, but couldn't auto-open — add it to your client manually[/warning]"))
         console.print(theme.report("Online-Fix", t("[bold]{name}[/bold]\n\n[muted].torrent saved:[/muted]   {path}\n[muted]Handed to client:[/muted] {handoff}\n[muted]Archive password:[/muted] {ARCHIVE_PASSWORD}\n\n[dim]Your client downloads the game from online-fix's tracker; unpack the archives with the password above.[/dim]", name=escape(name), path=escape(path), handoff=handoff, ARCHIVE_PASSWORD=online_fix.ARCHIVE_PASSWORD)))
         console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-        readchar.readkey()
+        wait_key()
         return PickOutcome("next")
 
     def batch_item(self, result, *, download_dir, cancel_event, set_status) -> BatchItemOutcome:
@@ -463,7 +462,7 @@ class MadokamiAcquisition:
         if madokami_config() is None:
             console.print(theme.report("Madokami", t("[warning]Madokami needs a login[/warning] — add your account under Credentials on the provider screen (or set MADOKAMI_USERNAME / MADOKAMI_PASSWORD)."), tone=theme.WARN))  # i18n: ignore — stable identity, source/tool data or public English value
             console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-            readchar.readkey()
+            wait_key()
             return PickOutcome("back")
 
         if madokami.is_file_path(path):
@@ -558,7 +557,7 @@ class MadokamiAcquisition:
             lines.append(t("[warning] Nothing downloaded.[/warning]"))
         console.print(theme.report("Madokami", f"[bold]{escape(name)}[/bold]\n\n" + "\n".join(lines)))  # i18n: ignore — stable identity, source/tool data or public English value
         console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-        readchar.readkey()
+        wait_key()
         return PickOutcome("next" if saved else "back")
 
     @staticmethod
@@ -661,7 +660,7 @@ class MadokamiAcquisition:
 
         console.print(theme.report("Madokami", t("[bold]{here}[/bold]\n\n{message}\n[muted]Open it in your browser instead:[/muted]\n{value}", here=escape(here), message=message, value=escape(madokami._BASE + path)), tone=theme.WARN))  # i18n: ignore — stable identity, source/tool data or public English value
         console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-        readchar.readkey()
+        wait_key()
 
     def batch_item(self, result, *, download_dir, cancel_event, set_status) -> BatchItemOutcome:
         # Direct download, not a client handoff. Only file hits can be batched
@@ -750,7 +749,7 @@ class BookAcquisition:
         if not url:
             console.print(theme.report(self.source, t("[bold]{name}[/bold]\n\n[warning]Couldn't resolve the download link[/warning] (site unreachable or its pages changed).\n[muted]Open the page and grab it manually:[/muted]\n{page_url}", name=escape(name), page_url=escape(page_url)), tone=theme.WARN))
             console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-            readchar.readkey()
+            wait_key()
             return PickOutcome("back")
 
         cancel_event = threading.Event()
@@ -786,7 +785,7 @@ class BookAcquisition:
             body = (t("[warning]Download failed.[/warning]\n[muted]Grab it manually:[/muted]\n{page_url}", page_url=escape(page_url)))
         console.print(theme.report(self.source, f"[bold]{escape(name)}[/bold]\n\n{body}"))
         console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-        readchar.readkey()
+        wait_key()
         return PickOutcome("next" if dest else "back")
 
     def background_fetch(self, result, folder: str) -> BackgroundFetch:
@@ -901,7 +900,7 @@ class FDroidAcquisition:
         if not apk:
             console.print(theme.report("F-Droid", t("[bold]{name}[/bold]\n\n[warning]Couldn't find a version to download[/warning] (F-Droid unreachable or no suggested version).\n[muted]Open the package page instead:[/muted]\n{page_url}", name=escape(name), page_url=escape(page_url)), tone=theme.WARN))
             console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-            readchar.readkey()
+            wait_key()
             return PickOutcome("back")
         url, version, builds = apk
 
@@ -939,7 +938,7 @@ class FDroidAcquisition:
             body = (t("[warning]Download failed.[/warning]\n[muted]Get it from the package page:[/muted]\n{page_url}", page_url=escape(page_url)))
         console.print(theme.report("F-Droid", f"[bold]{escape(name)}[/bold]\n\n{body}"))
         console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
-        readchar.readkey()
+        wait_key()
         return PickOutcome("next" if dest else "back")
 
     def background_fetch(self, result, folder: str) -> BackgroundFetch:

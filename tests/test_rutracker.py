@@ -316,7 +316,7 @@ class TopicResolveTests(LoggedIn):
                            handle={"rt_topic_id": "111"})
         self.answer(CHALLENGE, 403, url=self.TOPIC)
         screen = Console(file=io.StringIO(), width=300)
-        with patch.object(acquisition, "console", screen), patch.object(acquisition.readchar, "readkey"), \
+        with patch.object(acquisition, "console", screen), patch.object(acquisition, "wait_key"), \
              patch("torrent_finder.utils.start_esc_listener", return_value=threading.Event()):
             self.assertEqual(acquisition.for_result(row).pick(row).action, "back")
         shown = " ".join(screen.file.getvalue().split())

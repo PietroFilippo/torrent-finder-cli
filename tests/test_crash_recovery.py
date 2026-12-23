@@ -101,7 +101,7 @@ class MarkupNameTests(unittest.TestCase):
             with self.subTest(name=name):
                 screen = Console(file=io.StringIO(), width=120, color_system=None)
                 with patch.object(acquisition, "console", screen), \
-                     patch.object(acquisition.readchar, "readkey"), \
+                     patch.object(acquisition, "wait_key"), \
                      patch("torrent_finder.libgen.resolve_download_url", return_value=None):
                     outcome = acquisition.LibgenAcquisition().pick(
                         {"name": name, "lg_md5": "abc", "page_url": "https://example.test/[/x]"})
