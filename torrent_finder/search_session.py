@@ -330,8 +330,8 @@ class SearchSession:
                 key = result_identity(row)
                 if key in merged:
                     existing = merged[key]
-                    own = provider.slug in existing.get("matched_providers", [provider.slug])
                     # The presets of the provider the listing is credited to decide, not another's.
+                    own = existing.get("provider_slug", provider.slug) == provider.slug
                     judge = provider if own else next(
                         (p for p in self.providers if p.slug == existing.get("provider_slug")), provider)
                     gain = judge.preference_score(row) - judge.preference_score(existing)

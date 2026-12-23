@@ -110,6 +110,19 @@ class APIBayCacheTests(unittest.TestCase):
         (row,) = session.snapshot()
         self.assertEqual((row.name, row["preference_score"]), ("Dune 1080p", 1))
 
+    def test_another_providers_presets_never_decide_for_the_credited_one(self):
+        anime, movies = AnimeProvider(), MovieProvider()
+        anime.preferred_presets = [next(p for p in anime.presets if p.name == "1080p")]
+        movies.preferred_presets = [next(p for p in movies.presets if p.name == "HDR")]
+        session = SearchSession([anime, movies], ["Dune", "Dune Part One"], combined=True)
+        for task in session.tasks:
+            task.rows = []
+        for group, (provider, _query, *_rest) in enumerate(session.groups):  # both titles find it in both providers
+            next(task for task in session.tasks if task.group == group).rows = [
+                SearchResult(name="Dune 1080p" if provider is anime else "Dune HDR", info_hash="a" * 40, source="Knaben")]
+        (row,) = session.snapshot()
+        self.assertEqual((row.name, row["provider_slug"], row["preference_score"]), ("Dune 1080p", "anime", 1))
+
     def test_a_damaged_cache_file_never_loses_a_live_answer(self):
         Path(apibay_cache.CACHE_PATH).write_bytes(b'{"version": 1, "entries": {"\xff\xfe')
         self.assertEqual(apibay_cache.load("movies", "dune"), [])
