@@ -1,5 +1,6 @@
 """Picking some files of a torrent never removes what an earlier pick downloaded."""
 import os
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -24,8 +25,8 @@ class PickedFilesTests(unittest.TestCase):
         self.addCleanup(root.cleanup)
         self.folder = root.name
         metadata = TorrentMetadata("Show", [TorrentFile(i, f"ep{i}.mkv", 10) for i in (1, 2, 3)], piece_length=8)
-        for registry, value in ((torrent_meta._known, {HASH: metadata}), (torrent_meta._picked, {})):
-            patcher = patch.dict(registry, value, clear=True)
+        for patcher in (patch.dict(torrent_meta._known, {HASH: metadata}, clear=True),
+                        patch.object(torrent_meta, "_picked", set())):
             patcher.start()
             self.addCleanup(patcher.stop)
         os.mkdir(os.path.join(self.folder, "Show"))
@@ -109,6 +110,36 @@ class PickedFilesTests(unittest.TestCase):
         with patch.object(torrent_meta, "_forget_pieces", return_value=True):
             cleanup()
         self.assertTrue(os.path.exists(outside))
+
+    def test_a_file_another_torrent_of_the_same_name_brought_is_kept(self):
+        other = "cd" * 20
+        torrent_meta._known[other] = TorrentMetadata("Show", [TorrentFile(1, "ep2.mkv", 10)], piece_length=8)
+        for select in ([1], None):  # that file, or all of the other torrent
+            with self.subTest(select=select), patch.object(torrent_meta, "_picked", set()), \
+                    patch.object(torrent_meta, "_forget_pieces", return_value=True):
+                cleanup = torrent_meta.unpicked_cleanup(MAGNET, self.folder, [1])
+                torrent_meta.unpicked_cleanup(f"magnet:?xt=urn:btih:{other}", self.folder, select)
+                self.write(2)
+                cleanup()
+                self.assertTrue(os.path.exists(self.path(2)))
+                os.remove(self.path(2))
+
+    def test_a_link_in_the_torrents_folder_is_not_followed(self):
+        elsewhere = os.path.join(self.folder, "Mine")
+        os.mkdir(elsewhere)
+        link = os.path.join(self.folder, "Show", "extra")
+        if os.name == "nt":  # a junction needs no special rights, unlike a symbolic link
+            subprocess.run(["cmd", "/c", "mklink", "/J", link, elsewhere], check=True, capture_output=True)
+        else:
+            os.symlink(elsewhere, link)
+        torrent_meta._known[HASH] = TorrentMetadata(
+            "Show", [TorrentFile(1, "ep1.mkv", 10), TorrentFile(2, "extra/notes.txt", 10)], piece_length=8)
+        cleanup = torrent_meta.unpicked_cleanup(MAGNET, self.folder, [1])
+        with open(os.path.join(elsewhere, "notes.txt"), "w") as file:
+            file.write("mine")
+        with patch.object(torrent_meta, "_forget_pieces", return_value=True):
+            cleanup()
+        self.assertTrue(os.path.exists(os.path.join(elsewhere, "notes.txt")))
 
     def test_nothing_is_removed_when_the_control_file_is_not_understood(self):
         cleanup = torrent_meta.unpicked_cleanup(MAGNET, self.folder, [3])

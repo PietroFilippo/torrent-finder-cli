@@ -56,6 +56,10 @@ class SeasonTests(unittest.TestCase):
     def test_another_seasons_subtitle_is_not_attached(self):
         listed = files("Show.S01E01.mkv", "Show.S01E01.srt", "Show.S02E01.mkv", "Show.S02E01.en.srt")
         self.assertEqual(self.names(match_subtitles_for("Show.S01E01.mkv", listed)), ["Show.S01E01.srt"])
+        folders = files("Season 1/01.mkv", "Season 1/01.srt", "Season 2/01.mkv", "Season 2/01.srt", "Season 2/01.en.srt")
+        self.assertEqual(self.names(match_subtitles_for("Season 1/01.mkv", folders)), ["Season 1/01.srt"])
+        self.assertEqual(self.names(match_subtitles_for("Season 2/01.mkv", folders)),
+                         ["Season 2/01.en.srt", "Season 2/01.srt"])
         plain = files("[G] Show - 01.mkv", "Subs/01.ass")
         self.assertEqual(self.names(match_subtitles_for("[G] Show - 01.mkv", plain)), ["Subs/01.ass"])
 
