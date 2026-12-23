@@ -331,7 +331,10 @@ class SearchSession:
                 if key in merged:
                     existing = merged[key]
                     own = provider.slug in existing.get("matched_providers", [provider.slug])
-                    gain = provider.preference_score(row) - provider.preference_score(existing) if own else 0
+                    # The presets of the provider the listing is credited to decide, not another's.
+                    judge = provider if own else next(
+                        (p for p in self.providers if p.slug == existing.get("provider_slug")), provider)
+                    gain = judge.preference_score(row) - judge.preference_score(existing)
                     # A saved APIBay row's seeders are as old as the cache: a live row wins.
                     stale = existing.get("apibay_cached_at") and not row.get("apibay_cached_at")
                     if own and gain > 0 or stale and gain >= 0:
@@ -339,8 +342,8 @@ class SearchSession:
                         existing.extra.pop("apibay_cached_at", None)  # the row brings its own, if saved
                         existing.update(dict(row))
                         existing.update(origins)
-                        if self.combined and own:
-                            existing["preference_score"] = provider.preference_score(row)
+                        if self.combined:
+                            existing["preference_score"] = judge.preference_score(row)
                     for field, value in (("matched_providers", provider.slug), ("matched_queries", origin)):
                         if field in existing and value not in existing[field]:
                             existing[field].append(value)
