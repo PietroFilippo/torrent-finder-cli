@@ -139,32 +139,31 @@ not independent catalogs.
 
 | Provider | `-t` | Engines: On / Auto / Off by default | Account |
 |---|---|---|---|
-| Movies & Series | `movie` | APIBay, Nyaa live-action, Knaben / – / YTS, SolidTorrents | none |
+| Movies & Series | `movie` | APIBay, Nyaa live-action, Knaben, Internet Archive / RuTracker / YTS, SolidTorrents | none |
 | Games › General | `game` | APIBay, Online-Fix, FitGirl, Knaben / – / SolidTorrents | none |
 | Games › Online-Fix | `online-fix` | Online-Fix | none |
 | Games › FitGirl | `fitgirl` | FitGirl | none |
 | Software › Desktop | `software` | APIBay, Knaben / – / SolidTorrents | none |
 | Software › Mobile | `mobile` | Knaben / APIBay / SolidTorrents, F-Droid | none |
-| Anime | `anime` | Nyaa, Knaben / – / APIBay, SolidTorrents | none |
-| Manga › General | `manga` | Nyaa (EN), APIBay Comics, Knaben, Madokami (with a saved login) / – / Nyaa (Raw), Nyaa (Non-English) | none (Madokami optional) |
+| Anime | `anime` | Nyaa, Knaben / RuTracker / APIBay, SolidTorrents | none |
+| Manga › General | `manga` | Nyaa (EN), APIBay Comics, Knaben, Madokami (with a saved login) / RuTracker / Nyaa (Raw), Nyaa (Non-English) | none (Madokami optional) |
 | Manga › Madokami | `madokami` | Madokami | required |
-| Books | `books` | Libgen, Project Gutenberg, Internet Archive, APIBay E-books and Audio books, Knaben / – / SolidTorrents | none |
-| RuTracker | `rutracker` | Jackett/Prowlarr when its feed is saved, otherwise RuTracker | a Jackett/Prowlarr feed; without one, **o** opens the search in your browser |
+| Books | `books` | Libgen, Project Gutenberg, Internet Archive, APIBay E-books and Audio books, Knaben / RuTracker / SolidTorrents | none |
+| RuTracker | `rutracker` | RuTracker, through Knaben's index | none |
 
 `movies`, `games` and `book` work for `-t` too, and `-t all` is
 [search across providers](#searching-across-providers).
 
-**RuTracker inside each category.** With a Jackett or Prowlarr feed saved
-([below](#providers-and-sources)), Movies & Series, Anime, Manga › General,
-Books, Games › General, Software › Desktop and Software › Mobile also search
-it, each for its own category (a **Jackett/Prowlarr** engine, On; set it Off in
-Filters & engines). Without a feed it doesn't run: Filters & engines marks it
-*not searched now*, its help says what it needs, and an empty search's advice
-mentions it. Any engine that can't run yet is marked the same way, such as
+**RuTracker as a backup.** Movies & Series, Anime, Manga › General and Books ask
+RuTracker's listings too, each for its own category, when their other engines
+don't have what you searched. Set it **On** in Filters & engines to ask it every
+time. An engine that can't run yet is marked *not searched now* there, such as
 General Manga's Madokami without a login.
 
 - **Movies & Series** covers films and TV. When a torrent holds several video
-  files, the [episode flow](#episodes) starts by itself.
+  files, the [episode flow](#episodes) starts by itself. For
+  [rare films](#rare-films) it also searches the original title, RuTracker and
+  the Internet Archive.
 - **General Games** covers PC, consoles, ROMs and repacks: The Pirate Bay's game
   categories plus the FitGirl and Online-Fix sites.
 - **Online-Fix** searches [online-fix.me](https://online-fix.me) for co-op and
@@ -188,35 +187,14 @@ General Manga's Madokami without a login.
   links the package page. Android checks the APK's signature on install;
   F-Droid's PGP signature is linked, not checked. F-Droid has no commercial apps.
 - **RuTracker** (its own row on the main menu): a general tracker for films,
-  series, music, books, software and games. RuTracker now shows
-  Cloudflare's browser check to programs on its login and search pages, and
-  its official API is disabled, so the app can't search rutracker.org itself;
-  it does not get around the check. Two ways remain:
-  - **In your browser**, which works today. Search as usual: the results screen
-    says why RuTracker can't be searched here, and **o** opens the same search
-    on rutracker.org. No login is needed in the app. With several titles, each
-    **o** opens the next one. Without a RuTracker login saved, nothing is sent
-    to the site; with one, the app tries it, and after a block waits five
-    minutes before trying again.
-  - **Through Jackett or Prowlarr**, when they get past the check. Run either
-    tool, add its RuTracker indexer with your RuTracker login, and save its
-    Torznab feed URL and API key under **Credentials → Jackett / Prowlarr**.
-    RuTracker is then searched through it, the direct login is not used, and
-    the categories search it too (above). Jackett's `all` feed searches every
-    indexer you added. Rows that come without an info hash are read from their
-    `.torrent` when picked. A stopped Jackett, a rejected key or the indexer's
-    own error is reported as a failure, with the indexer's reason.
-
-    The check stops these tools too, unless a helper such as FlareSolverr gets
-    past it. On 2026-12-23 FlareSolverr 3.5.2 with Prowlarr 3.2.1 did not;
-    others report that it did for them. If you try it, give the FlareSolverr
-    proxy and the RuTracker indexer the same tag, or Prowlarr doesn't use it. On
-    a computer that isn't in English, start FlareSolverr with `LANG=en_US`: it
-    knows the check only by its English title, and Prowlarr otherwise says
-    "Empty cookies returned by FlareSolverr".
-  Picking a RuTracker result says why a magnet couldn't be fetched (the
-  Cloudflare check, the five-minute pause, a removed topic), with a link to
-  the topic in your browser.
+  series, music, books, software and games. rutracker.org shows Cloudflare's
+  browser check to programs, and the app does not get around it. Its torrents
+  are searched through Knaben's index instead: no login, and new uploads show up
+  within hours. Many names are in Russian, usually with the original title beside
+  it. The few torrents Knaben lists without a hash can't be downloaded here: when
+  a search finds nothing else, the notices name one and **o** opens its page.
+  Otherwise **o** opens the search on rutracker.org; with several titles, each
+  **o** opens the next one.
 - **Anime** searches Nyaa's English-translated category by default
   ([other categories](#anime-and-manga-sources)).
 - **General Manga** searches Nyaa Literature and The Pirate Bay's Comics, and
@@ -243,9 +221,10 @@ Each engine is **On**, **Auto** or **Off**, saved per provider:
 
 - **On** engines are searched every time, in parallel; results are merged and
   duplicates (the same info hash) removed.
-- **Auto** engines run only when the On engines return no rows at all. Books
-  and Mobile also run them when no row is the requested book or app. Rows
-  your own filters remove later never trigger Auto.
+- **Auto** engines run only when the On engines return no rows at all. Movies &
+  Series, Anime, Books and Mobile also run them when no row is the requested
+  title, and Movies & Series when nobody shares it. Rows your own filters remove
+  later never trigger Auto.
 - **Off** engines are skipped, unless an active preset, or a preset word typed
   after the title, needs them for that search.
 
@@ -255,8 +234,9 @@ be down.
 
 **Knaben** is a meta-index with a [documented API](https://knaben.org/api/v2/),
 used through its cacheable v2 searches as Knaben asks. One request per search
-asks for the provider's categories, at most 50 rows. Unsafe and adult rows stay
-hidden, zero-seed rows stay listed, rows need a valid info hash, and the
+asks for the provider's categories, at most 50 rows. Adult rows and rows Knaben
+marks unsafe stay hidden (it marks all of RuTracker's, so only a RuTracker
+search shows those), zero-seed rows stay listed, rows need a valid info hash, and the
 focused row shows the tracker Knaben found it on. Every provider that searches
 public trackers runs it On; set it to **Auto** to ask it only when the On
 engines come back empty. In the October 2026 audit of Desktop, APIBay took
@@ -392,7 +372,32 @@ were left out and how to add them: General Manga's Nyaa (Raw) (type `raw`
 after the title) and Nyaa (Non-English) (type the language), its Madokami
 engine (off, or no login saved), and Mobile's F-Droid. Madokami, FitGirl,
 Online-Fix and RuTracker point to their category's General or Desktop
-search, unless that provider was part of the same search.
+search, unless that provider was part of the same search. For films and
+RuTracker, **o** opens the same search on archive.org or rutracker.org, which may
+have more than the app lists.
+
+### Rare films
+
+Older and less known films are often missing, or shared only under another name.
+For those, Movies & Series does more by itself:
+
+- **The original title.** When no source has the title you typed, its original
+  title is searched too: `Memories of Prison` finds `Memórias do Cárcere`. The
+  search notices (**n**) name what was searched. Type the year when several films
+  share a title (`The Deer 1974`): it picks the film, and releases from other
+  years don't count as found. A free [TMDB key](#credentials) knows more obscure
+  films than Wikidata, which is used without one.
+- **RuTracker**, when no other source has the film, or has it with nobody sharing
+  it.
+- **The Internet Archive**, for older films in the public domain and openly
+  licensed ones. A pick downloads the film straight to your download folder, no
+  torrent client involved. The size shown covers the film and its smaller copies.
+  An item with several films or parts opens as a page instead, since one file
+  would not be what you picked.
+
+Archive.org also holds many films people uploaded without saying what allows it.
+The app doesn't list those; **o** after an empty search opens archive.org's own
+search in your browser.
 
 **Language words after a title.** Typing a language after the title
 (`Berserk português`) applies that language preset to the search, also searches
@@ -1191,24 +1196,23 @@ What each one does (the variables are listed in the
   the ID would silently give anonymous results.
 - **Jimaku** (anime): a free API key (jimaku.cc → account settings) adds an anime
   subtitle lookup before subliminal; without it Anime uses subliminal alone.
-- **RuTracker**: a free account, for searching rutracker.org directly, which
-  its Cloudflare check currently blocks. You don't need it to open searches in
-  your browser (see [RuTracker](#providers-and-sources)).
-- **Jackett / Prowlarr**: the Torznab feed URL ("Copy Torznab Feed" in either
-  tool) and its API key. RuTracker searches through it, and so does each
-  category for its own part ([RuTracker inside each category](#providers-and-sources)). Saving
-  checks the feed by asking it for its capabilities.
+- **RuTracker** and **Jackett / Prowlarr** are listed only when you saved them
+  before. A RuTracker login isn't used now: the app searches its torrents without
+  one ([RuTracker](#providers-and-sources)). A saved Jackett or Prowlarr feed
+  keeps working, in the RuTracker row and in each category; both were hidden
+  because neither gets RuTracker past Cloudflare's check any more.
 - **Madokami**: an account is required; the whole site is behind a login.
 - **Online-Fix**: optional; search and download work without it.
 - **TMDB**: a free v3 API key (themoviedb.org → Settings → API) makes Movies &
-  Series by director or studio richer and enables its alternate titles and
-  topic discovery. Without it, creator search uses Wikidata.
+  Series by director or studio richer, finds the original title of more
+  [rare films](#rare-films), and enables alternate titles and topic discovery.
+  Without it, creator search and original titles use Wikidata.
 - **IGDB**: free Twitch credentials (dev.twitch.tv → register an application →
   Client ID and a new Client Secret, shown only once) do the same for Games.
 - **qBittorrent WebUI**: see [qBittorrent WebUI](#qbittorrent-webui).
 
-The credentials form shows these steps too. Madokami and RuTracker show a clear
-message when a login is missing or rejected.
+The credentials form shows these steps too. Madokami shows a clear message when
+a login is missing or rejected.
 
 ## Your data
 

@@ -61,6 +61,10 @@ What changed and when; the sections below describe the result.
   whole tags, and Knaben rows carry their upload date.
 - **2026-12-23: o opens a refused search in the browser**, for RuTracker, Libgen,
   FitGirl, Online-Fix and Madokami.
+- **2026-12-23 (after v0.13.1): RuTracker through Knaben, and rare films**
+  ([ADR-0037](adr/0037-rare-films-and-rutracker-through-knaben.md)): original
+  titles, the Internet Archive's free films, RuTracker as a backup engine.
+  Jackett/Prowlarr is hidden unless a feed is saved.
 
 ## Overview
 
@@ -72,7 +76,7 @@ What changed and when; the sections below describe the result.
 | [FitGirl](#fitgirl) | 24/31 | Spelling fallbacks cover most missed titles. |
 | [Desktop Software](#desktop-software) | 26/31 | Knaben supplies much of the breadth. |
 | [Mobile / Android](#mobile--android) | 21/31 | Several gaps; F-Droid (Off) fills free and open-source ones. |
-| [RuTracker](#rutracker) | Unknown | Opens in the browser: the site blocks programs, Jackett and Prowlarr included. |
+| [RuTracker](#rutracker) | Unknown | Searched through Knaben's index, without a login. |
 | [Anime](#anime) | 31/31 | Nyaa leads; categories and paging reach further. |
 | [General Manga](#general-manga) | 28/31 | Language categories and alternate names help. |
 | [Madokami](#madokami) | 27/31 | Needs a login; results are often folders. |
@@ -83,9 +87,10 @@ Enabling every engine added a candidate for only one extra query in the audit
 source cells were unknown, and further editions of a title already found do not
 raise the count.
 
-Every provider of public trackers also has a **Jackett/Prowlarr** engine: On,
-but searched only while a feed is saved in Credentials, and only for the
-provider's own Torznab categories. It was not part of the audit.
+Movies & Series, Anime, General Manga and Books also have an Auto **RuTracker**
+engine: its listings in Knaben, in the provider's own categories. A **Jackett/Prowlarr**
+engine appears only while a feed is saved in Credentials. Neither was part of the
+audit.
 
 ## In every provider
 
@@ -96,7 +101,8 @@ provider's own Torznab categories. It was not part of the audit.
   long vowels, other accents dropped, curly quotes straight, full-width as
   ASCII), in digits for spelled-out numbers, and with short vowels for romanized
   long ones (`ou`, `oo`, `uu`). Anime, General Manga and Madokami add AniList's
-  names, which serve every provider of a combined search. At most four names
+  names, and Movies & Series the original title from TMDB or Wikidata; they serve
+  every provider of a combined search. At most four names
   per title and three catalog lookups; release tags and a typed preset word
   stay on the search. A qualifier that still finds some matching releases
   (`Berserk (TV)`) is not retried.
@@ -282,26 +288,26 @@ Only Knaben has **Load more**.
 
 **Scope:** a general tracker with its own row on the main menu.
 
-**Engines:** both On, and exactly one runs. **Jackett/Prowlarr** is searched
-while a Torznab feed is saved in Credentials; the direct **RuTracker** engine
-only while none is. Neither has **Load more**.
+**Engine:** RuTracker, On, with **Load more**: Knaben's listing of RuTracker's
+torrents in every category, no login
+([ADR-0037](adr/0037-rare-films-and-rutracker-through-knaben.md)).
 
+- **Checked on 2026-12-23:** the newest rows were hours old, about nine in ten had
+  a hash, and searches answered in under a second (2,153 rows for `photoshop`, 284
+  for `berserk`). A row without a hash is only named, with its page, when nothing
+  else is found.
 - **The site blocks programs.** On 2026-12-09 `login.php`, `tracker.php` and
   `viewtopic.php` returned 403 with Cloudflare's browser check, the mirror
   rutracker.net did the same, and the official API answered "Temporarily
-  disabled". The app does not get around the check.
-- **Through Jackett or Prowlarr**, the tool keeps the RuTracker login and needs
-  its own way past the check
+  disabled". The app does not get around the check. An empty search opens on the
+  site with **o**.
+- **Hidden:** the app's own login and search (`rutracker.SITE_BLOCKED`), and
+  Jackett/Prowlarr unless a feed is saved
   ([ADR-0035](adr/0035-rutracker-through-jackett-or-prowlarr.md)). On 2026-12-23
   Prowlarr 3.2.1 with FlareSolverr 3.5.2 was refused, its browser hidden or
-  visible. The app itself read that Prowlarr's answers and a rejected key right.
-- **Directly**, a search ends with a link to the same search on rutracker.org,
-  which **o** opens, with or without a login saved. Without one, nothing is sent.
-  With one, a blocked search says so (not a password problem) and is not
-  attempted again for five minutes. A captcha waits five minutes too, since logging in once in a browser
-  clears it. A rejected login is not retried until the credentials change.
+  visible. A saved feed is searched beside the listing, here and in each category.
 
-Catalog coverage is **unknown**, not 0/31: the audit's five probes met the same
+Catalog coverage is **unknown**, not 0/31: the audit's five probes met the site's
 check and the other 27 cells were skipped.
 
 ## Anime
@@ -444,11 +450,16 @@ requested). An HTTP 429 pauses it for every provider for its `Retry-After`
 (60 s when absent, at most 15 minutes), and the search says when it will be asked
 again.
 
+APIBay ignores letters that are neither Latin nor Cyrillic and answers what is
+left: an all-Japanese title gave the day's 100 most popular torrents (2026-12-23).
+Such titles aren't sent.
+
 **Knaben** is a meta-index, asked through its v2 GET API as it requests, so its
 edge server can cache searches. The client sends `sf=title`, seeders descending,
 50 rows a page and the `dead` flag, which keeps zero-seed rows; v2's defaults
 hide unsafe and XXX rows. v1 and v2 matched on 12 query and page pairs in October
-2026.
+2026. It marks every RuTracker row unsafe, and most of LimeTorrents' and 1337x's;
+only a RuTracker search (`t=rutracker`) adds the `unsafe` flag.
 
 ## Still open
 

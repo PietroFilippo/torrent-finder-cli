@@ -3,6 +3,8 @@
 Status: accepted (2026-12-09). Amended 2026-12-23: Cloudflare's check now stops
 Jackett and Prowlarr too, unless a helper gets past it, so the browser link is
 the way that works today. It needs no login in the app, and **o** opens it.
+Replaced for RuTracker the same day by ADR-0037: its torrents are searched through
+Knaben, and Jackett/Prowlarr is hidden unless a feed is saved.
 
 ## Context
 
