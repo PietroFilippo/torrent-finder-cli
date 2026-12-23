@@ -131,7 +131,8 @@ def _row(source, key, title, author, language, extension, page_url, handle) -> S
     return SearchResult(name=f"{name} [{details}]", info_hash=key,  # placeholder; no torrent exists
                         source=source, page_url=page_url, handle=handle,
                         extra={"book_ext": extension, "book_author": author,
-                               "book_file": f"{name}.{extension}"})
+                               # A slash would cut the name: "v. 3/5: Marius" was saved as "5_ Marius".
+                               "book_file": re.sub(r"[/\\]", "-", name) + f".{extension}"})
 
 
 # ── Project Gutenberg ────────────────────────────────────────────────────
