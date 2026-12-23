@@ -38,6 +38,8 @@ class PunctuationTests(unittest.TestCase):
         self.assertTrue(matches_name("Command & Conquer: Remastered Collection", "Command and Conquer"))
         self.assertTrue(matches_name("Command and Conquer Remastered", "Command & Conquer"))
         self.assertFalse(matches_name("Red Alert", "and"))
+        self.assertTrue(matches_name("SPY × FAMILY S01", "SPY x FAMILY"))
+        self.assertTrue(matches_name("SPY x FAMILY S01", "SPY × FAMILY"))
 
 
 class TitleYearTests(unittest.TestCase):

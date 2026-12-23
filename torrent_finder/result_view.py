@@ -702,7 +702,7 @@ def matches_name(name: str, query: str, mode: str = "contains") -> bool:
     if mode == "filename":
         return name.strip().casefold() == query.strip().casefold()
     # "Baldurs" finds "Baldur’s", and "Baldur's" still finds "Baldur.s".
-    found = set(words(name)) | set(_compact_words(name))
+    found = set(words(name)) | set(_loose_words(name))
     return (all(word in found for word in _loose_words(query))  # "and" matches "&"
             or all(word in found for word in words(query)))
 

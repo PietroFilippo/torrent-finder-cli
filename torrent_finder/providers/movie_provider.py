@@ -104,7 +104,7 @@ class MovieProvider(BaseProvider):
         FilterPreset(N_("4K / 2160p"), FilterConfig(quality=["2160p", "4k"])),
         FilterPreset(N_("With Subtitles"), FilterConfig(
             include_regex=whole_words(r"[a-z]{0,6}subs", r"(?:e|m|multi|eng)?sub(?:bed|titles?|titled)?", "srt"))),
-        FilterPreset(N_("x265 / HEVC"), FilterConfig(include_keywords=["x265", "hevc"], include_regex=r"h[ .]?265")),
+        FilterPreset(N_("x265 / HEVC"), FilterConfig(include_keywords=["x265", "hevc"], include_regex=r"h[ ._-]?265")),
         FilterPreset(N_("HDR"), FilterConfig(
             include_regex=whole_words(r"hdr(?:10)?(?:\+|p|plus)?", r"dolby[ ._-]?vision", "dovi", "dv"))),  # i18n: ignore — release-name match data
         FilterPreset(N_("Remux"), FilterConfig(include_keywords=["remux"])),
