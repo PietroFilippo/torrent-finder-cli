@@ -117,16 +117,23 @@ class PickTests(unittest.TestCase):
         """A bookmark from an earlier Jackett, or an indexer's own link, must not collect today's key."""
         for link in ("http://old.example:9117/dl/x?jackett_apikey=", "http://127.0.0.1:9118/dl/x?apikey=",
                      "https://127.0.0.1:9117/dl/x?apikey=", "http://127.0.0.1.evil.example:9117/dl/x?APIKEY=",
-                     "http://127.0.0.1:9117@evil.example/dl/x?apikey="):
+                     "http://127.0.0.1:9117@evil.example/dl/x?apikey=",
+                     "http://127.0.0.1:0/dl/x?apikey=",
+                     "http://[::1/dl/x?apikey=", "http://127.0.0.1:port/dl/x?apikey="):  # malformed: refused, no crash
             with self.subTest(link=link), saved(), patch.object(torznab.requests, "get") as get, \
                     self.assertRaises(SearchError) as refused:
                 torznab.resolve_info_hash(link)
             get.assert_not_called()
             self.assertNotIn(KEY, str(refused.exception))
-        for link in ("http://localhost:9117/dl/x?apikey=", "HTTP://127.0.0.1:9117/dl/x?apikey="):  # the same server
+        for link in ("http://localhost:9117/dl/x?apikey=", "HTTP://127.0.0.1:9117/dl/x?apikey=",  # the same server
+                     # requests alone would send these two to evil.example
+                     "http://evil.example\\@127.0.0.1:9117/dl/x?apikey=", "http://evil.example&\\@localhost:9117/dl/x?apikey="):
             with self.subTest(link=link), saved(), patch.object(torznab.requests, "get", return_value=response(TORRENT)) as get:
                 self.assertEqual(torznab.resolve_info_hash(link), TORRENT_HASH)
-            self.assertIn(f"apikey={KEY}", get.call_args.args[0])
+            self.assertEqual(get.call_args.args[0], f"http://127.0.0.1:9117/dl/x?apikey={KEY}")
+        with saved(url=""), patch.object(torznab.requests, "get") as get, self.assertRaises(SearchError):
+            torznab.resolve_info_hash("http://127.0.0.1:9117/dl/x?apikey=")  # the feed was removed meanwhile
+        get.assert_not_called()
         with saved(), patch.object(torznab.requests, "get", return_value=response(TORRENT)) as get:
             torznab.resolve_info_hash("https://tracker.example/dl/1.torrent")  # needs no key: gets none
         self.assertEqual(get.call_args.args[0], "https://tracker.example/dl/1.torrent")
