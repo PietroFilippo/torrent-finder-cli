@@ -376,12 +376,18 @@ search, unless that provider was part of the same search. For films and
 RuTracker, **o** opens the same search on archive.org or rutracker.org, which may
 have more than the app lists.
 
+**Language words after a title.** Typing a language after the title
+(`Berserk português`) applies that language preset to the search, also searches
+the title alone, and says how many results carry the language. General Manga
+has Portuguese, Spanish, French, Italian and Raw presets, which rank or require
+tagged releases and search the matching Nyaa category even when it is Off.
+
 ### Rare films
 
 Older and less known films are often missing, or shared only under another name.
 For those, Movies & Series does more by itself:
 
-- **The original title.** When no source has the title you typed, its original
+- **The original title.** When no torrent has the title you typed, its original
   title is searched too: `Memories of Prison` finds `Memórias do Cárcere`. The
   search notices (**n**) name what was searched. Type the year when several films
   share a title (`The Deer 1974`): it picks the film, and releases from other
@@ -389,21 +395,22 @@ For those, Movies & Series does more by itself:
   films than Wikidata, which is used without one.
 - **RuTracker**, when no other source has the film, or has it with nobody sharing
   it.
-- **The Internet Archive**, for older films in the public domain and openly
-  licensed ones. A pick downloads the film straight to your download folder, no
-  torrent client involved. The size shown covers the film and its smaller copies.
-  An item with several films or parts opens as a page instead, since one file
-  would not be what you picked.
+- **The Internet Archive**, for films its users and collections hold. A pick
+  downloads the film straight to your download folder, no torrent client involved.
+  - Many are full-quality files of 15 GB and more. The row shows the size, which
+    also counts the smaller copies beside the film. A film your disk can't hold is
+    refused before it starts.
+  - If the connection drops, the download goes on from where it stopped. Stopping
+    it yourself starts over next time, except for finished parts.
+  - A film stored in parts is saved as all its parts, in a folder of its own.
+  - An item that holds several different films can't be picked: the app gives you
+    its page.
+  - Users upload these films and the Archive removes some, so one can disappear.
 
-Archive.org also holds many films people uploaded without saying what allows it.
-The app doesn't list those; **o** after an empty search opens archive.org's own
-search in your browser.
-
-**Language words after a title.** Typing a language after the title
-(`Berserk português`) applies that language preset to the search, also searches
-the title alone, and says how many results carry the language. General Manga
-has Portuguese, Spanish, French, Italian and Raw presets, which rank or require
-tagged releases and search the matching Nyaa category even when it is Off.
+The Archive holds home videos and clips too. Type the year with a short or common
+title (`Drive 2002`): without it, only uploads whose title starts with yours and
+that have at least 300 MB are listed. When a search finds nothing, **o** opens
+archive.org's own search in your browser.
 
 ### Search by creator
 

@@ -7,7 +7,7 @@ to VLC with subtitles. Most categories search several sources at once and put
 the title you asked for first. Torrent Finder is written in Python with
 [Rich](https://github.com/Textualize/rich).
 
-The latest release is **v0.13.1**: see its [release notes](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/releases/v0.13.1.md).
+The latest release is **v0.14.0**: see its [release notes](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/releases/v0.14.0.md).
 The [user guide](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/guide.md) explains every feature in detail.
 
 ## Install
@@ -93,9 +93,9 @@ open the download menu.
 - **Other spellings**: when nothing matches, the title without a catalog's
   year or kind and in plain letters, digits for spelled-out numbers,
   short romanized vowels and AniList's names are searched too.
-- **Rare films**: when no source has a film, its original title and RuTracker
-  are searched too, and older public-domain films download straight from the
-  Internet Archive.
+- **Rare films**: films on the Internet Archive are listed beside the torrents
+  and download directly, and when no torrent has a film, its original title and
+  RuTracker are searched too.
 
 ### Results
 

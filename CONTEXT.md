@@ -664,7 +664,7 @@ the `backs_up_with_rutracker` engines ask Knaben's listing;
 (mirror failover, keyed download link, chunked download), `open_books.py`
 (Project Gutenberg's catalog file and the Internet Archive's library scans;
 [ADR-0036](docs/adr/0036-open-libraries-for-books.md)), `open_films.py` (the
-Archive's free films), `fdroid.py`.
+Archive's films: search rules, parts, resumed downloads), `fdroid.py`.
 Filtering and ranking: `filters.py`, `language_tags.py`, `name_rules.py`,
 `result_view.py`, `result_details.py` (listing metadata, filename hints,
 `release_tags`).
