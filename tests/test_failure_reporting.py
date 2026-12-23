@@ -281,7 +281,7 @@ class BatchLinkTests(unittest.TestCase):
             with self.subTest(words=words), \
                  patch("torrent_finder.fitgirl.resolve_info_hash",
                        **({"side_effect": answer} if isinstance(answer, Exception) else {"return_value": answer})), \
-                 patch.object(acquisition, "console", screen), patch.object(acquisition.readchar, "readkey"), \
+                 patch.object(acquisition, "console", screen), patch.object(acquisition, "wait_key"), \
                  patch("torrent_finder.utils.start_esc_listener", return_value=threading.Event()):
                 self.assertEqual(acquisition.for_result(row).pick(row).action, "back")
             self.assertIn(words, screen.file.getvalue())

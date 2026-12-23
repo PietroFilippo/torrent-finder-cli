@@ -283,7 +283,7 @@ class MadokamiFolderTests(FolderTestCase):
              patch("torrent_finder.constants.get_download_dir", return_value=self.folder), \
              patch("torrent_finder.utils.start_esc_listener", return_value=threading.Event()), \
              patch.object(madokami, "download_file", side_effect=download), \
-             patch.object(acquisition.readchar, "readkey", return_value="x"):
+             patch.object(acquisition, "wait_key"):
             outcome = acquisition.MadokamiAcquisition().pick({"name": "Naki no Ryuu", "mdk_path": NAKI})
         self.assertEqual(outcome.action, "next")
         return saved_to

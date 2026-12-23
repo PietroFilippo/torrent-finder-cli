@@ -143,7 +143,7 @@ class FolderBrowsingTests(unittest.TestCase):
         with patch.object(madokami, "list_directory", listing), \
              patch("torrent_finder.ui.selector.arrow_select", arrow_select), \
              patch("torrent_finder.ui.prompts.episode_select_prompt", episode_select_prompt), \
-             patch("torrent_finder.acquisition.readchar.readkey"), \
+             patch("torrent_finder.acquisition.wait_key"), \
              patch("torrent_finder.acquisition.console"):
             chosen = MadokamiAcquisition()._choose_files(start)
         self.listed = [call.args[0] for call in listing.call_args_list]

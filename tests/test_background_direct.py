@@ -394,7 +394,7 @@ class AcquisitionTests(unittest.TestCase):
         screen = Console(file=io.StringIO(), width=200, color_system=None)
         with patch.object(downloads_ui, "enabled", return_value=False), \
              patch.object(acquisition, "console", screen), \
-             patch.object(acquisition.readchar, "readkey"), \
+             patch.object(acquisition, "wait_key"), \
              patch("torrent_finder.libgen.resolve_download_url", return_value=None):
             outcome = acquisition.LibgenAcquisition().pick({"name": "Dune", "lg_md5": "abc", "page_url": "u"})
         self.assertEqual(outcome.action, "back")
