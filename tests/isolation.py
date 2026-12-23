@@ -20,6 +20,7 @@ Credentials set as environment variables are cleared too.
 """
 
 import atexit
+import functools
 import json
 import os
 import shutil
@@ -41,6 +42,10 @@ import requests
 
 from torrent_finder import apibay_cache, constants, credentials, madokami, open_books, store, updates
 from torrent_finder.search_control import SharedResults
+
+# A virus scanner may still hold a file a test just wrote; Windows then keeps the
+# folder until the scan ends. That is no test failure: leave it to the system.
+tempfile.TemporaryDirectory = functools.partial(tempfile.TemporaryDirectory, ignore_cleanup_errors=True)
 
 _RUN_DIRECTORY = tempfile.mkdtemp(prefix="torrent-finder-tests-")
 atexit.register(shutil.rmtree, _RUN_DIRECTORY, ignore_errors=True)
