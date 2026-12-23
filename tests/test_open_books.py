@@ -175,6 +175,14 @@ class DownloadTests(unittest.TestCase):
         self.assertEqual(files, ["Dom Casmurro — Machado de Assis.epub"])
         self.assertEqual(url, "https://www.gutenberg.org/ebooks/55752.epub3.images")
 
+    def test_a_slash_in_the_title_does_not_cut_the_file_name(self):
+        row = open_books._row(open_books.GUTENBERG, "gutenberg:1", "Les Misérables, v. 3/5: Marius", "Hugo, Victor", "",
+                              "epub", "", {"pg_book": 1})
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.object(open_books.requests, "get", return_value=answer(b"PK\x03\x04book")):
+            for_result(row).batch_item(row, download_dir=folder, cancel_event=None, set_status=lambda _text: None)
+            self.assertEqual(os.listdir(folder), ["Les Misérables, v. 3-5_ Marius — Hugo, Victor.epub"])
+
     def test_an_answer_that_is_not_the_book_saves_nothing(self):
         outcome, files, _url = self.batch(b"Too many requests")
         self.assertEqual((outcome.ok, files, outcome.manual_url), (False, [], self.ROW.page_url))
