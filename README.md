@@ -7,7 +7,7 @@ to VLC with subtitles. Most categories search several sources at once and put
 the title you asked for first. Torrent Finder is written in Python with
 [Rich](https://github.com/Textualize/rich).
 
-The latest release is **v0.13.0**: see its [release notes](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/releases/v0.13.0.md).
+The latest release is **v0.13.1**: see its [release notes](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/releases/v0.13.1.md).
 The [user guide](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/guide.md) explains every feature in detail.
 
 ## Install
@@ -190,8 +190,8 @@ language per shell, and `NO_COLOR` is honoured.
 
 ## Credentials
 
-Everything works without accounts except RuTracker (a login, or your own
-Jackett/Prowlarr) and Madokami. Set logins in
+Everything works without accounts except Madokami, and searching RuTracker in
+the app (your own Jackett/Prowlarr); without one it opens in your browser. Set logins in
 the app under **Credentials** on the main menu, which verifies them where
 possible, or with environment variables, which take precedence over the saved
 file. [The guide](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/guide.md#credentials) explains each one and how to set
