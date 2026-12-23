@@ -805,6 +805,10 @@ class BaseProvider(ABC):
         names are searched too (see looks_up_aliases)."""
         return self.title_relevance(row, title) >= 1
 
+    def ends_lookup(self, row) -> bool:
+        """Whether a row that names the work makes its other names needless."""
+        return True
+
     def settles(self, row, query: str) -> bool:
         """Whether a title match is good enough to leave the Auto engines alone."""
         return True

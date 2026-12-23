@@ -7,7 +7,7 @@ from typing import Iterator
 import requests
 
 from torrent_finder import open_books, open_films
-from torrent_finder.filters import FilterConfig, FilterPreset, has_swarm, whole_words
+from torrent_finder.filters import FilterConfig, FilterPreset, whole_words
 from torrent_finder.i18n import N_, t
 from torrent_finder.language_tags import has_brazilian_audio, has_portuguese_subtitles
 from torrent_finder.providers.base import _MAX_QUERY_EXPANSIONS, BaseProvider, SearchEngine
@@ -180,8 +180,12 @@ class MovieProvider(BaseProvider):
         return score >= 1 and any(abs(a - b) <= 1 for a in typed for b in listed)
 
     def settles(self, row, query: str) -> bool:
-        """The right film, with someone sharing it."""
-        return self.names_work(row, query, query) and (row.seeders > 0 or not has_swarm(row))
+        """The right film, with someone sharing it. The Archive's copy doesn't
+        count: a torrent of it is worth asking RuTracker for."""
+        return self.names_work(row, query, query) and row.seeders > 0
+
+    def ends_lookup(self, row) -> bool:
+        return row.source != open_books.ARCHIVE  # likewise for a torrent under the original title
 
     def expand_queries(self, query: str) -> list[str]:
         """Also search the bare title when release tags were typed with it:
@@ -203,8 +207,8 @@ class MovieProvider(BaseProvider):
             SearchEngine("Nyaa", "🍙", self._search_nyaa, enabled=True),  # i18n: ignore — service/engine identity, including external category values
             SearchEngine(open_books.ARCHIVE, "🏺", self._search_archive, enabled=True,
                          browse_fn=open_films.browser_search_url,
-                         description=N_("Older films in the public domain and openly licensed ones, downloaded "
-                                        "directly. Uploads without such a mark are left out.")),
+                         description=N_("Films on archive.org, from its film collections and its users' uploads. "
+                                        "They download directly, often as large full-quality files.")),
             SearchEngine("YTS", "🎥", self._search_yts, enabled=False),
             SearchEngine(
                 "SolidTorrents", "🔗", self._search_solidtorrents,  # i18n: ignore — service/engine identity, including external category values

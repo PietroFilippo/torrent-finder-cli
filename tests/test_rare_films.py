@@ -1,6 +1,9 @@
 """Finding rare films: RuTracker through Knaben, original titles, the Internet
 Archive's free films, and titles The Pirate Bay can't read (2026-12-23, ADR-0037)."""
 
+import os
+import shutil
+import tempfile
 import threading
 import unittest
 from unittest.mock import Mock, patch
@@ -180,6 +183,15 @@ class OriginalTitleTests(unittest.TestCase):
         self.assertEqual(list(results), [])
         self.assertEqual({d.status for d in results.session.diagnostics if d.engine == "Knaben"}, {"empty"})
 
+    def test_the_archives_copy_does_not_stop_the_search_for_a_torrent(self):
+        copy = SearchResult(name="Memories of Prison (1984)", info_hash="archive:x", source="Internet Archive")
+        results, lookup = self.search("Memories of Prison 1984", {"Memories of Prison 1984": [copy],
+                                                                  "Memórias do Cárcere": [film("Memórias do Cárcere (1984)")]})
+        self.assertTrue(lookup.called)
+        self.assertEqual({row.source for row in results}, {"Internet Archive", "Knaben"})
+        self.assertTrue(any(notice.startswith("Only the Internet Archive has") for notice in results.notices), results.notices)
+        self.assertFalse(any("Nothing matched" in notice for notice in results.notices))
+
     def test_another_years_film_does_not_count_as_found(self):
         other = film("The.Deer.Hunter.1978.1080p")
         self.assertTrue(self.search("The Deer 1974", {"The Deer 1974": [other]}, ("Gavaznha",))[1].called)
@@ -298,20 +310,37 @@ class OpenFilmTests(unittest.TestCase):
             rows = open_films.search(query)
         return rows, dict(get.call_args.kwargs["params"])["q"] if get.called else ""
 
-    def test_only_films_marked_free_are_asked_for(self):
-        rows, asked = self.search("Water Rustlers 1938 1080p", {"identifier": "water_rustlers", "title": "Water Rustlers",
-                                                                "year": "1939", "item_size": 1_300_000_000})
-        self.assertTrue(asked.startswith('title:"water" AND title:"rustlers" AND mediatype:movies'))
-        self.assertIn("licenseurl:*publicdomain* AND NOT year:[1978 TO 2100]", asked)
-        row = rows[0]
-        self.assertEqual((row.name, row.size, row.source, row.page_url),
+    def item(self, title, year="", collection="opensource_movies", **fields):
+        return {"identifier": title.split()[0], "title": title, "year": year, "collection": [collection, "fav-someone"], **fields}
+
+    def test_curated_films_and_community_uploads_are_asked_for(self):
+        rows, asked = self.search("Water Rustlers 1080p", {"identifier": "water_rustlers", "title": "Water Rustlers",
+                                                           "year": "1939", "item_size": 1_300_000_000})
+        self.assertTrue(asked.startswith('title:"water" AND title:"rustlers" AND mediatype:movies'), asked)
+        self.assertIn("NOT access-restricted-item:true", asked)
+        self.assertIn("collection:(feature_films OR silent_films OR short_films)", asked)
+        self.assertIn("(collection:(opensource_movies OR opensource) AND year:* AND item_size:[300000000", asked)
+        self.assertEqual((rows[0].name, rows[0].size, rows[0].source, rows[0].page_url),
                          ("Water Rustlers (1939)", 1_300_000_000, "Internet Archive", "https://archive.org/details/water_rustlers"))
 
-    def test_the_titles_year_counts_and_another_years_film_is_left_out(self):
-        docs = [{"identifier": "a", "title": "Dracula (1931)", "year": "2019"}, {"identifier": "b", "title": "Dracula", "year": "1958"}]
-        self.assertEqual([row.name for row in self.search("Dracula 1931", *docs)[0]], ["Dracula (1931)"])
-        self.assertEqual([row.name for row in self.search("Dracula", *docs)[0]], ["Dracula (1931)", "Dracula (1958)"])
-        self.assertEqual(self.search("1080p")[1][:12], 'title:"1080p')
+    def test_the_typed_year_must_be_the_films(self):
+        docs = [self.item("Dracula (1931)", "2019"), self.item("Dracula", "1958"), self.item("Count Dracula", "1931")]
+        rows, asked = self.search("Dracula (1931)", *docs)
+        self.assertEqual([row.name for row in rows], ["Dracula (1931)", "Count Dracula (1931)"])
+        self.assertIn('(year:[1930 TO 1932] OR title:"1931")', asked)
+        self.assertNotIn("item_size", asked)  # a short film with its year is no clip
+
+    def test_without_a_year_an_uploads_title_must_start_with_the_searched_one(self):
+        docs = [self.item("The Drive (2002)"), self.item("Drive (2011)"), self.item("US Army Drive to Arrive PSA", "2004"),
+                self.item("Midnight Drive", "1950", "feature_films")]
+        self.assertEqual([row.name for row in self.search("Drive", *docs)[0]],
+                         ["The Drive (2002)", "Drive (2011)", "Midnight Drive (1950)"])
+
+    def test_apostrophes_and_symbols_are_asked_for_as_titles_write_them(self):
+        self.assertTrue(self.search("Eight Hours Don’t Make a Day")[1].startswith(
+            'title:"eight" AND title:"hours" AND (title:"don\'t" OR title:"don’t" OR title:"dont" OR title:"don") AND title:"make"'))
+        self.assertTrue(self.search("8½")[1].startswith('title:"8½" AND'))
+        self.assertTrue(self.search("Memórias")[1].startswith('title:"memorias" AND'))
         self.assertEqual(self.search("???"), ([], ""))
 
     def test_trouble_reported_with_http_200_is_a_failure(self):
@@ -321,32 +350,40 @@ class OpenFilmTests(unittest.TestCase):
             self.assertEqual(open_films.search("Detour"), [])
         self.assertTrue(trace.failures)
 
-    def url(self, *files):
-        with patch.object(open_films.requests, "get", return_value=answer({"result": list(files)})):
-            return open_films.film_url("item one")
+    def files(self, *listed):
+        with patch.object(open_films.requests, "get", return_value=answer({"result": list(listed)})):
+            return open_films.film_files("item one")
+
+    def video(self, name, size, length, source="original"):
+        return {"name": name, "size": str(size), "source": source, "length": str(length)}
 
     def test_the_largest_video_is_the_film(self):
-        film_file = {"name": "Detour (1945).mkv", "size": "900", "source": "original", "length": "1:08:00"}
-        self.assertEqual(self.url({"name": "Detour_512kb.mp4", "size": "200", "source": "derivative", "length": "4080"}, film_file,
-                                  {"name": "trailer.mp4", "size": "20", "source": "original", "length": "120"},
-                                  {"name": "Detour.srt", "size": "5000"}, {"name": "x.mp4", "size": "9999", "private": "true"}),
-                         "https://archive.org/download/item%20one/Detour%20%281945%29.mkv")
-        self.assertIsNone(self.url({"name": "cover.jpg", "size": "10"}))
+        found = self.files(self.video("Detour_512kb.mp4", 200, 4080, "derivative"), self.video("Detour (1945).mkv", 900, "1:08:00"),
+                           self.video("trailer.mp4", 20, 120), {"name": "Detour.srt", "size": "5000"},
+                           {"name": "x.mp4", "size": "9999", "private": "true"})
+        self.assertEqual(found, [("Detour (1945).mkv", "https://archive.org/download/item%20one/Detour%20%281945%29.mkv", 900)])
+        self.assertIsNone(self.files({"name": "cover.jpg", "size": "10"}))
+
+    def test_every_part_is_downloaded_in_order(self):
+        found = self.files(*(self.video(f"Satantango (1994) Bluray Part {n}.mkv", 900 + n, 3000 * n) for n in (10, 2, 1)),
+                           self.video("Satantango (1994) Bluray Part 1.mp4", 90, 3000, "derivative"))
+        self.assertEqual([file.name for file in found], [f"Satantango (1994) Bluray Part {n}.mkv" for n in (1, 2, 10)])
 
     def test_an_item_of_several_films_is_left_to_its_page(self):
-        self.assertIsNone(self.url({"name": "part1.mp4", "size": "900", "source": "original", "length": "3600"},
-                                   {"name": "part2.mp4", "size": "700", "source": "original", "length": "2900"}))
+        self.assertIsNone(self.files(self.video("1. Green Snake.mp4", 900, 5934), self.video("2. Dragon Inn.mp4", 700, 6173)))
 
     def test_a_pick_saves_the_film_under_its_listed_name(self):
-        row = self.search("Detour", {"identifier": "Detour", "title": "Detour 1/2", "year": "1945"})[0][0]
+        row = self.search("Detour", self.item("Detour 1/2", "1945"))[0][0]
         adapter = acquisition.for_result(row)
-        with patch.object(open_films, "film_url", return_value="https://archive.org/download/Detour/a.MPEG") as resolve, \
-             patch("torrent_finder.open_books.download_file", return_value="saved") as download:
+        found = [open_films.FilmFile("a.MKV", "https://archive.org/download/Detour/a.MKV", 3)]
+        with patch.object(open_films, "film_files", return_value=found) as resolve, \
+             patch.object(open_films, "download", return_value=["saved"]) as download:
             outcome = adapter.batch_item(row, download_dir="films", cancel_event=threading.Event(), set_status=print)
             job = adapter.background_fetch(row, "films")
+            self.assertEqual(job.fetch(threading.Event(), None, None), ["saved"])
         self.assertTrue(outcome.saved_direct)
-        resolve.assert_called_once_with("Detour")
-        self.assertEqual(download.call_args.args[1:], ("films", "Detour 1-2 (1945).mpeg"))
+        resolve.assert_called_with("Detour")
+        self.assertEqual(download.call_args.args[:3], (found, "films", "Detour 1-2 (1945)"))
         self.assertEqual(job.provider_slug, "movies")
         self.assertIsNone(adapter.magnet(row))
 
@@ -357,6 +394,88 @@ class OpenFilmTests(unittest.TestCase):
             self.assertEqual(acquisition.for_result(book)._resolve(book), "u")
         resolve.assert_called_once_with(book)
         self.assertEqual(acquisition.for_result(book).background_fetch(book, "x").provider_slug, "")
+
+
+class FilmServer:
+    """archive.org for one file: each connection ends after *drops* bytes."""
+
+    def __init__(self, body, drops=(), etag='"1"', refuse=()):
+        self.body, self.drops, self.etag, self.refuse, self.asked = body, list(drops), etag, list(refuse), []
+
+    def get(self, url, headers=None, timeout=None, stream=False):
+        start = int(headers["Range"][6:-1]) if "Range" in headers else 0
+        self.asked.append(start)
+        page = Mock(status_code=206 if "Range" in headers else 200, url=url)
+        if self.refuse and "Range" in headers:
+            page.status_code = self.refuse.pop(0)
+        rest = self.body[start:]
+        page.headers = {"Content-Length": str(len(rest)), "ETag": self.etag,
+                        "Content-Range": f"bytes {start}-{len(self.body) - 1}/{len(self.body)}"}
+        page.raise_for_status.side_effect = None
+        sent = rest[:self.drops.pop(0)] if self.drops else rest
+
+        def content(_size):
+            if sent:
+                yield sent
+            if len(sent) < len(rest) and len(self.asked) % 2:  # some drops raise, others just end
+                raise requests.exceptions.ChunkedEncodingError("dropped")
+        page.iter_content.side_effect = content
+        return page
+
+
+class FilmDownloadTests(unittest.TestCase):
+    BODY = bytes(range(256)) * 40
+
+    def download(self, server, names=("film.MKV",), cancel=None, free=10 ** 12):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        files = [open_films.FilmFile(name, f"https://archive.org/{name}", len(self.BODY)) for name in names]
+        self.progress = []
+        with patch("torrent_finder.direct_download.requests.get", side_effect=server.get), \
+             patch("torrent_finder.direct_download.time.sleep"), \
+             patch.object(open_films.shutil, "disk_usage", return_value=Mock(free=free)):
+            saved = open_films.download(files, folder, "Detour (1945)", cancel, lambda *seen: self.progress.append(seen))
+        left = sorted(os.path.relpath(os.path.join(root, name), folder).replace(os.sep, "/")
+                      for root, _dirs, found in os.walk(folder) for name in found)
+        return saved, left
+
+    def test_a_dropped_connection_goes_on_where_it_stopped(self):
+        server = FilmServer(self.BODY, drops=(1000, 500, 0))
+        saved, left = self.download(server)
+        self.assertEqual(server.asked, [0, 1000, 1500, 1500])
+        self.assertEqual(left, ["Detour (1945).mkv"])
+        with open(saved[0], "rb") as file:
+            self.assertEqual(file.read(), self.BODY)
+
+    def test_it_gives_up_after_enough_failures_and_leaves_nothing(self):
+        server = FilmServer(self.BODY, drops=(1000,), refuse=[503] * 50)
+        self.assertEqual(self.download(server), ([], []))
+        self.assertEqual(len(server.asked), 1 + 9)
+
+    def test_a_changed_file_is_not_glued_together(self):
+        server = FilmServer(self.BODY, drops=(1000,), refuse=[200])
+        self.assertEqual(self.download(server), ([], []))
+        self.assertEqual(len(server.asked), 2)
+
+    def test_cancelling_while_it_waits_stops_at_once(self):
+        cancel = threading.Event()
+        server = FilmServer(self.BODY, drops=(1000,))
+        with patch.object(cancel, "wait", side_effect=lambda _seconds: cancel.set() or True):
+            self.assertEqual(self.download(server, cancel=cancel), ([], []))
+        self.assertEqual(server.asked, [0])
+
+    def test_parts_share_a_folder_and_one_progress(self):
+        saved, left = self.download(FilmServer(self.BODY), names=("F Part 1.mkv", "F Part 2.mkv"))
+        self.assertEqual(left, ["Detour (1945)/F Part 1.mkv", "Detour (1945)/F Part 2.mkv"])
+        self.assertEqual(len(saved), 2)
+        self.assertEqual(self.progress[-1], (2 * len(self.BODY), 2 * len(self.BODY)))
+
+    def test_a_film_that_does_not_fit_says_so_before_it_starts(self):
+        from torrent_finder.downloads import DirectDownloadError
+        server = FilmServer(self.BODY)
+        with self.assertRaisesRegex(DirectDownloadError, "Not enough space"):
+            self.download(server, free=100)
+        self.assertEqual(server.asked, [])
 
 
 if __name__ == "__main__":
