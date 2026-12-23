@@ -20,8 +20,10 @@ searched on 2026-12-23, by title and by title with year:
   showed them. Their virus scores are like those of the rows it does show.
 - Five of the 17 films an early run missed were there under their original title
   (*Memories of Prison* is *Memórias do Cárcere*).
-- All of them are on archive.org, mostly uploaded by people who don't say what
-  allows it. One in 40 carries a licence.
+- All of them are on archive.org, mostly as uploads by its users without a
+  licence; one in 40 carries one. Two in five are among its community uploads,
+  beside home videos and trailers. Half of a sample of 200 take about 15 GB or
+  more, the largest 91.
 
 ## Decision
 
@@ -37,12 +39,19 @@ searched on 2026-12-23, by title and by title with year:
   it**, and a typed year must match, give or take one.
 - **A film no source lists is searched by its original title**: TMDB's when its
   key is saved, which knows more obscure films, otherwise Wikidata's.
-- **The Internet Archive is a film source, for films marked free**: its film
-  collections, in the public domain and not dated after 1977, or under a Creative
-  Commons licence. The mark is the uploader's word, and on newer films it is
-  usually wrong. Picks download directly. Everything else there stays out of the
-  app, as in Books (ADR-0036); a search that finds nothing opens on archive.org
-  with **o**.
+- **The Internet Archive is a film source**: its film collections and its
+  community uploads, whatever their licence. A first version listed only films
+  marked public domain or Creative Commons. The user decided against that limit:
+  the app already searches torrent sites, and the limit hid nearly every film of
+  the list. (Books keeps its limit to library scans, ADR-0036.) A community upload
+  counts when its title starts with the searched one and it has at least 300 MB,
+  or when the typed year matches.
+- **A pick downloads the item's largest video**, or every part of a film stored in
+  parts. An item of several different films is left to its page. A dropped
+  connection is resumed, and a film the disk can't hold is refused before it starts.
+- **The Archive's copy doesn't end the search**: RuTracker and the original title
+  are still asked, since a torrent may be smaller or have subtitles.
+- **An empty search opens on archive.org** with **o**.
 - **Hidden until they work again**: Jackett/Prowlarr (engines, Credentials row,
   hints) unless a feed is saved, and RuTracker's login and direct search
   (`rutracker.SITE_BLOCKED`). To be removed if that doesn't change.
@@ -56,11 +65,14 @@ searched on 2026-12-23, by title and by title with year:
   it. Knaben can lag, so the site's own search stays one key away. A listing
   without a hash can't be downloaded (Knaben refuses programs its own link), so an
   otherwise empty search names it and **o** opens its page.
-- The same 90 films, through the finished search: 76 found instead of 70. Four
-  of the new ones came by their original title and two from RuTracker; one more is
-  named with its RuTracker page.
+- The same 90 films: 76 found among the torrents instead of 70, four of the new
+  ones by their original title and two from RuTracker. With the Archive all 90 are,
+  as they should be: the list was made from it.
+- Users upload the Archive's films, and it removes what it is asked to: a listed
+  film can be gone later.
 - A film search that finds nothing sends up to two requests more for the title,
   then searches up to three names. A search that finds the film sends one more
   request than before, to archive.org.
 - `tests/test_rare_films.py` pins the tracker filter, what each provider asks,
-  the year rule, the title lookups and the limits put on the Archive search.
+  the year rule, the title lookups, the limits put on the Archive search, and that a
+  cut-off download resumes to the same bytes.

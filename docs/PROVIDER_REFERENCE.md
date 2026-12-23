@@ -61,9 +61,9 @@ What changed and when; the sections below describe the result.
   whole tags, and Knaben rows carry their upload date.
 - **2026-12-23: o opens a refused search in the browser**, for RuTracker, Libgen,
   FitGirl, Online-Fix and Madokami.
-- **2026-12-23 (after v0.13.1): RuTracker through Knaben, and rare films**
+- **v0.14.0 (2026-12-23): RuTracker through Knaben, and rare films**
   ([ADR-0037](adr/0037-rare-films-and-rutracker-through-knaben.md)): original
-  titles, the Internet Archive's free films, RuTracker as a backup engine.
+  titles, the Internet Archive's films, RuTracker as a backup engine.
   Jackett/Prowlarr is hidden unless a feed is saved.
 
 ## Overview
@@ -125,6 +125,7 @@ audit.
 | APIBay | On | 15 |
 | Knaben | On | 30 |
 | Nyaa, live action (`4_1`) | On | 9 |
+| Internet Archive | On, since 2026-12-23 | not in the audit |
 | YTS | Off | 22 |
 | SolidTorrents | Off | 2 observed; 30 cells skipped |
 
