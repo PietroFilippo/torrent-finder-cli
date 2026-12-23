@@ -131,9 +131,11 @@ class PickTests(unittest.TestCase):
             with self.subTest(link=link), saved(), patch.object(torznab.requests, "get", return_value=response(TORRENT)) as get:
                 self.assertEqual(torznab.resolve_info_hash(link), TORRENT_HASH)
             self.assertEqual(get.call_args.args[0], f"http://127.0.0.1:9117/dl/x?apikey={KEY}")
-        with saved(url=""), patch.object(torznab.requests, "get") as get, self.assertRaises(SearchError):
-            torznab.resolve_info_hash("http://127.0.0.1:9117/dl/x?apikey=")  # the feed was removed meanwhile
-        get.assert_not_called()
+        for link in ("http://127.0.0.1:9117/dl/x?apikey=", "/dl/x?apikey="):  # the feed was removed meanwhile
+            with self.subTest(link=link), saved(url=""), patch.object(torznab.requests, "get") as get, \
+                    self.assertRaises(SearchError):
+                torznab.resolve_info_hash(link)
+            get.assert_not_called()
         with saved(), patch.object(torznab.requests, "get", return_value=response(TORRENT)) as get:
             torznab.resolve_info_hash("https://tracker.example/dl/1.torrent")  # needs no key: gets none
         self.assertEqual(get.call_args.args[0], "https://tracker.example/dl/1.torrent")

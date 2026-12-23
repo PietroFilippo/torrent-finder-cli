@@ -236,7 +236,7 @@ def resolve_info_hash(torrent_url: str) -> "str | None":
         url, host = torrent_url, _host(torrent_url)
         if _needs_key(url):
             feed = feed_url(get_credential(URL_KEY) or "")
-            if _server(url) != _server(feed):
+            if not feed or _server(url) != _server(feed):
                 raise SearchError(t("This result's link is on {host}, not on the Jackett/Prowlarr saved in Credentials, "
                                     "so your API key isn't sent there. Search again for a fresh link.", host=host),
                                   status="error")
