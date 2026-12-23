@@ -100,12 +100,8 @@ def _server(url: str) -> tuple:
     computer's names are one host: Jackett may answer 127.0.0.1 for localhost."""
     parts = urlsplit(url)
     host = (parts.hostname or "").rstrip(".")
-    try:
-        port = parts.port
-    except ValueError:
-        port = -1
-    return (parts.scheme, "localhost" if host in ("127.0.0.1", "::1") else host,
-            port or {"http": 80, "https": 443}.get(parts.scheme))
+    port = {"http": 80, "https": 443}.get(parts.scheme) if parts.port is None else parts.port
+    return parts.scheme, "localhost" if host in ("127.0.0.1", "::1") else host, port
 
 
 def _needs_key(url: str) -> bool:
@@ -234,15 +230,23 @@ def resolve_info_hash(torrent_url: str) -> "str | None":
     if not torrent_url:
         return None
     from torrent_finder.qbittorrent import ClientError, torrent_payload
-    url, host = torrent_url, _host(torrent_url)
-    if _needs_key(url):
-        if _server(url) != _server(feed_url(get_credential(URL_KEY) or "")):
-            raise SearchError(t("This result's link is on {host}, not on the Jackett/Prowlarr saved in Credentials, "
-                                "so your API key isn't sent there. Search again for a fresh link.", host=host),
-                              status="error")
-        url = with_key(url, get_credential(API_KEY) or "")
     unreadable = SearchError(t("Jackett/Prowlarr sent a download the app can't read (not a torrent or magnet)."),
                              status="error")
+    try:
+        url, host = torrent_url, _host(torrent_url)
+        if _needs_key(url):
+            feed = feed_url(get_credential(URL_KEY) or "")
+            if _server(url) != _server(feed):
+                raise SearchError(t("This result's link is on {host}, not on the Jackett/Prowlarr saved in Credentials, "
+                                    "so your API key isn't sent there. Search again for a fresh link.", host=host),
+                                  status="error")
+            # Only the path is the link's; the server is always the saved one. Parsers disagree
+            # on odd links: requests would send "http://evil.example\\@127.0.0.1/" to evil.example.
+            link, saved = urlsplit(url), urlsplit(feed)
+            url = with_key(urlunsplit((saved.scheme, saved.netloc, link.path, link.query, "")),
+                           get_credential(API_KEY) or "")
+    except ValueError:  # an address no request can be made from
+        raise unreadable from None
     try:
         for _hop in range(6):
             response = requests.get(url, timeout=30, allow_redirects=False)
