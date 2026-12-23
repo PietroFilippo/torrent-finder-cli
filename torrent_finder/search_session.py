@@ -218,7 +218,7 @@ class SearchSession:
     def _execute(self, task, control, slots):
         provider, _query = self.groups[task.group]
         started = time.monotonic()
-        status, message, rows, more = "empty", "", [], True
+        status, message, browse_url, rows, more = "empty", "", "", [], True
         with RequestTrace() as trace:
             try:
                 # Retrying the initial request repeats that request, including
@@ -249,7 +249,7 @@ class SearchSession:
                 status = "interrupted" if control.stopped() else "timeout"
                 message = t("Stopped waiting; received results are retained.")
             except SearchError as error:
-                message = str(error)
+                message, browse_url = str(error), error.browse_url
                 low = message.casefold()
                 status = error.status or (
                     "missing_login" if "not logged in" in low else "rejected_login" if "rejected" in low
@@ -284,7 +284,7 @@ class SearchSession:
                              removed=tuple(removed), seconds=time.monotonic() - started, message=message,
                              cached=sum(bool(r.get("apibay_cached_at")) for r in rows),
                              requests=trace.requests, attempt=task.diagnostic.attempt + 1,
-                             filters="; ".join(descriptions), hint=hint)
+                             filters="; ".join(descriptions), hint=hint, browse_url=browse_url)
         return rows, more, diagnostic
 
     def _commit(self, task, outcome):

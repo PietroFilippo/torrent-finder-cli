@@ -176,7 +176,7 @@ def search(query: str) -> list[SearchResult]:
         raise SearchError(t("{site}'s {check} browser check blocked the app. The app can't pass that check; "
                             "try again later, or search in your browser: {url}",
                             site="Libgen",  # i18n: ignore — source identity
-                            check=blocked, url=_MIRRORS[0]), status="blocked")
+                            check=blocked, url=_MIRRORS[0]), status="blocked", browse_url=_MIRRORS[0])
     if unrecognized:
         record_failure(message=t("Libgen's mirrors returned pages that aren't search results."))
     return []

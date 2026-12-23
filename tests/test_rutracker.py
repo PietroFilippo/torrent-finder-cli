@@ -150,7 +150,8 @@ class EmptyBecauseBlockedTests(unittest.TestCase):
     def test_a_search_no_source_could_run_says_so(self):
         from torrent_finder.ui import table
         results, reason = self.search(RuTrackerProvider())
-        self.assertEqual(table.empty_search(results), table.EmptySearch("failed", (reason,), 1))
+        self.assertEqual(table.empty_search(results),
+                         table.EmptySearch("failed", (reason,), 1, (rutracker.browser_search_url("Mahjong"),)))
         self.assertEqual(table.results_status(0, 0, 0, 0, 1, frozenset(), failed=True), "search failed")
 
     def test_nothing_found_by_a_source_that_answered_is_still_no_results(self):
@@ -184,6 +185,63 @@ class EmptyBecauseBlockedTests(unittest.TestCase):
                 self.assertIn(" ".join(reason.split()[:8]), shown)  # the reason itself, wrapped or not
                 self.assertNotIn("No results came back", shown)
                 self.assertIn("Search failed", shown)
+
+
+class OpenInBrowserTests(unittest.TestCase):
+    """o on the empty results opens the search a site refused the app (2026-12-23)."""
+
+    def press(self, results, *keys, opens=True):
+        import io
+        import readchar
+        from rich.console import Console
+        from torrent_finder.ui import table
+        screen = Console(file=io.StringIO(), width=120, height=30, color_system=None, force_terminal=True)
+        with patch.object(table, "console", screen), \
+                patch.object(table, "open_in_browser", return_value=opens) as browser, \
+                patch.object(table.readchar, "readkey", side_effect=[*keys, readchar.key.ESC]):
+            table.interactive_select(results)
+        return [call.args[0] for call in browser.call_args_list], screen.file.getvalue()
+
+    def without_login(self, *queries, problem=""):
+        with patch.object(rutracker, "rutracker_config", return_value=None), \
+                patch.object(rutracker, "storage_problem", return_value=problem), \
+                patch.multiple(rutracker, _session=None, _session_credentials=None, _blocked_until=0.0, _failed_login=""), \
+                patch.object(rutracker, "_login") as login:
+            results = SearchSession([RuTrackerProvider()], list(queries)).run()
+        login.assert_not_called()
+        return results
+
+    def test_no_login_is_needed(self):
+        results = self.without_login("Saki")
+        self.assertNotIn("Add your username", " ".join(results.notices))  # a login wouldn't get past the check
+        opened, shown = self.press(results, "o")
+        self.assertEqual(opened, ["https://rutracker.org/forum/tracker.php?nm=Saki"])
+        self.assertIn("o open in your browser", shown)
+        self.assertIn("Opened in your browser.", shown)
+        self.assertIn("Could not open the browser", self.press(results, "o", opens=False)[1])
+
+    def test_unreadable_saved_logins_are_named_and_the_link_stays(self):
+        results = self.without_login("Saki", problem="Saved credentials can't be read.")
+        self.assertIn("Saved credentials can't be read.", " ".join(results.notices))
+        self.assertEqual(len(self.press(results, "o")[0]), 1)
+
+    def test_each_press_opens_the_next_title(self):
+        opened, shown = self.press(self.without_login("Saki", "Akagi"), "o", "o", "o")
+        self.assertEqual([url.rsplit("=", 1)[1] for url in opened], ["Saki", "Akagi", "Saki"])
+        self.assertIn("Opened search 2 of 2", shown)
+
+    def test_there_is_no_key_where_nothing_was_refused(self):
+        session = SearchSession([FixtureAnime()], ["Saki"])
+        opened, shown = self.press(session.run(), "o")
+        self.assertEqual(opened, [])
+        self.assertNotIn("open in your browser", shown)
+
+    def test_only_web_pages_are_opened(self):
+        from torrent_finder.utils import open_in_browser
+        with patch("webbrowser.open", return_value=True) as browser:
+            self.assertFalse(open_in_browser("file:///C:/Windows"))
+            browser.assert_not_called()
+            self.assertTrue(open_in_browser("https://rutracker.org/"))
 
 
 RESULTS_PAGE = ('<table class="forumline tablesorter" id="tor-tbl"><tbody>'

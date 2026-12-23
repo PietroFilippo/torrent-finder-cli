@@ -149,7 +149,7 @@ not independent catalogs.
 | Manga › General | `manga` | Nyaa (EN), APIBay Comics, Knaben, Madokami (with a saved login) / – / Nyaa (Raw), Nyaa (Non-English) | none (Madokami optional) |
 | Manga › Madokami | `madokami` | Madokami | required |
 | Books | `books` | Libgen, Project Gutenberg, Internet Archive, APIBay E-books and Audio books, Knaben / – / SolidTorrents | none |
-| RuTracker | `rutracker` | Jackett/Prowlarr when its feed is saved, otherwise RuTracker | a Jackett/Prowlarr feed (a RuTracker login alone only gets a browser link) |
+| RuTracker | `rutracker` | Jackett/Prowlarr when its feed is saved, otherwise RuTracker | a Jackett/Prowlarr feed; without one, **o** opens the search in your browser |
 
 `movies`, `games` and `book` work for `-t` too, and `-t all` is
 [search across providers](#searching-across-providers).
@@ -192,18 +192,28 @@ General Manga's Madokami without a login.
   Cloudflare's browser check to programs on its login and search pages, and
   its official API is disabled, so the app can't search rutracker.org itself;
   it does not get around the check. Two ways remain:
-  - **Through Jackett or Prowlarr** (recommended). Run either tool, add its
-    RuTracker indexer with your RuTracker login (it may need FlareSolverr for
-    the Cloudflare check), and save its Torznab feed URL and API key under
-    **Credentials → Jackett / Prowlarr**. RuTracker then searches through it,
-    the direct login is not used, and the categories search it too (above). Jackett's `all` feed searches
-    every indexer you added. Rows that come without an info hash are read from
-    their `.torrent` when picked. A stopped Jackett, a rejected key or the
-    indexer's own error is reported as a failure, with the indexer's reason.
-  - **In your browser.** Without a feed, a direct search reports **blocked**
-    (an access problem, not a wrong password), waits five minutes before
-    trying again, and ends with a link to the same search on rutracker.org:
-    Ctrl+click it in Windows Terminal.
+  - **In your browser**, which works today. Search as usual: the results screen
+    says why RuTracker can't be searched here, and **o** opens the same search
+    on rutracker.org. No login is needed in the app. With several titles, each
+    **o** opens the next one. Without a RuTracker login saved, nothing is sent
+    to the site; with one, the app tries it, and after a block waits five
+    minutes before trying again.
+  - **Through Jackett or Prowlarr**, when they get past the check. Run either
+    tool, add its RuTracker indexer with your RuTracker login, and save its
+    Torznab feed URL and API key under **Credentials → Jackett / Prowlarr**.
+    RuTracker is then searched through it, the direct login is not used, and
+    the categories search it too (above). Jackett's `all` feed searches every
+    indexer you added. Rows that come without an info hash are read from their
+    `.torrent` when picked. A stopped Jackett, a rejected key or the indexer's
+    own error is reported as a failure, with the indexer's reason.
+
+    The check stops these tools too, unless a helper such as FlareSolverr gets
+    past it. On 2026-12-23 FlareSolverr 3.5.2 with Prowlarr 3.2.1 did not;
+    others report that it did for them. If you try it, give the FlareSolverr
+    proxy and the RuTracker indexer the same tag, or Prowlarr doesn't use it. On
+    a computer that isn't in English, start FlareSolverr with `LANG=en_US`: it
+    knows the check only by its English title, and Prowlarr otherwise says
+    "Empty cookies returned by FlareSolverr".
   Picking a RuTracker result says why a magnet couldn't be fetched (the
   Cloudflare check, the five-minute pause, a removed topic), with a link to
   the topic in your browser.
@@ -619,6 +629,7 @@ resize it is refilled at the next key.
 | n | Notices and search diagnostics |
 | r | Retry failed sources |
 | m | Load more |
+| o | When a site blocked the app and nothing was found: open the search in your browser |
 | d | Download the ticked results |
 | Esc | Back |
 
@@ -1181,7 +1192,8 @@ What each one does (the variables are listed in the
 - **Jimaku** (anime): a free API key (jimaku.cc → account settings) adds an anime
   subtitle lookup before subliminal; without it Anime uses subliminal alone.
 - **RuTracker**: a free account, for searching rutracker.org directly, which
-  its Cloudflare check currently blocks (see [RuTracker](#providers-and-sources)).
+  its Cloudflare check currently blocks. You don't need it to open searches in
+  your browser (see [RuTracker](#providers-and-sources)).
 - **Jackett / Prowlarr**: the Torznab feed URL ("Copy Torznab Feed" in either
   tool) and its API key. RuTracker searches through it, and so does each
   category for its own part ([RuTracker inside each category](#providers-and-sources)). Saving

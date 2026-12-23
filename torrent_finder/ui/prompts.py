@@ -27,7 +27,7 @@ from torrent_finder.ui import chrome as frames, display, inspector, theme
 from torrent_finder.ui.layout import one_line
 from torrent_finder.ui.selector import SelectItem, arrow_select
 from torrent_finder.ui.selection import MultiSelection, SelectionPolicy
-from torrent_finder.utils import wait_key
+from torrent_finder.utils import open_in_browser, wait_key
 
 @dataclass
 class QuitGuard:
@@ -1992,12 +1992,7 @@ def download_method_prompt(
                 items[idx].hint = t("could not copy")
             return True  # Stay in menu
         if items[idx].value == "open_page" and page_url:
-            try:
-                import webbrowser
-                opened = webbrowser.open(page_url)
-            except Exception:
-                opened = False
-            if opened:
+            if open_in_browser(page_url):
                 items[idx].hint = t("✓ opened")
             else:
                 from torrent_finder.main import _copy_to_clipboard

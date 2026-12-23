@@ -3,8 +3,8 @@ or through the user's own Jackett/Prowlarr (Torznab).
 
 A general tracker (software, audio, ebooks, films, rare content). RuTracker
 shows Cloudflare's browser check to programs on its login and search pages,
-which the app does not get around, so a direct search reports "blocked" with
-a link to the same search in the browser. A Jackett or Prowlarr feed saved in
+which the app does not get around, so a direct search ends with a link to the
+same search, which **o** opens in the browser. A Jackett or Prowlarr feed saved in
 Credentials searches RuTracker through that tool instead (ADR-0035): the
 direct engine then steps aside. Direct results carry the topic id as a
 placeholder ``info_hash`` (see rutracker.resolve_info_hash); bridged rows
@@ -24,8 +24,8 @@ class RuTrackerProvider(BaseProvider):
     icon = "🧲"
     categories = []  # not Apibay-based; the engine talks to rutracker.org directly
     search_note = N_("A general tracker: films, series, music, books, software, games. rutracker.org blocks "
-                     "programs, so it is searched through your own Jackett or Prowlarr (Credentials → "
-                     "Jackett / Prowlarr); with only a RuTracker login, a search links it in your browser.")
+                     "programs: search here, then press o to open the same search in your browser. Your own Jackett or "
+                     "Prowlarr (Credentials) can search it in the app, when it gets past the block.")
     empty_advice = (("all", N_("Search across providers searches every category's public trackers, "
                                "no login needed.")),)
 

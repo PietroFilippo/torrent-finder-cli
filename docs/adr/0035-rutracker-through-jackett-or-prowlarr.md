@@ -1,6 +1,8 @@
 # ADR-0035: RuTracker through the user's Jackett or Prowlarr
 
-Status: accepted (2026-12-09).
+Status: accepted (2026-12-09). Amended 2026-12-23: Cloudflare's check now stops
+Jackett and Prowlarr too, unless a helper gets past it, so the browser link is
+the way that works today. It needs no login in the app, and **o** opens it.
 
 ## Context
 

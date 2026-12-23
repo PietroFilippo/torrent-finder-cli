@@ -68,6 +68,17 @@ def start_esc_listener(cancel_event: "threading.Event", *, finish_event=None) ->
     return stop
 
 
+def open_in_browser(url: str) -> bool:
+    """Open a web page in the default browser; False when that didn't work."""
+    if not url.startswith(("http://", "https://")):
+        return False
+    import webbrowser
+    try:
+        return webbrowser.open(url)
+    except Exception:  # no browser, or its launcher failed
+        return False
+
+
 def wait_key() -> None:
     """Wait at "Press any key"; Ctrl+C is a key like any other there, never a way out of the app."""
     try:
