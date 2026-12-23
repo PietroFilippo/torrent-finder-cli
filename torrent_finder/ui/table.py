@@ -835,9 +835,12 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
 
     def turn_to(position: int) -> None:
         """Move to the result at *position* in the view, on the page that holds it."""
-        nonlocal current_page, current, page_items, total, global_offset, visible_count
+        nonlocal current_page, current, page_items, total, global_offset, visible_count, scroll_offset
         with page_lock:
+            left = current_page
             current_page, current = divmod(position, per_page)
+            if current_page != left:
+                scroll_offset = 0
             page_items = page_results()
             total = len(page_items)
             global_offset = current_page * per_page
@@ -1053,18 +1056,14 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                         position += step if key == readchar.key.PAGE_DOWN else -step
                         position = max(0, min(max(0, total_all - 1), position))
                     turn_to(position)
-                    if current_page != prev_page:
-                        scroll_offset = 0
                     num_buffer = ""
                 elif key == readchar.key.LEFT:
                     if current_page > 0:
                         turn_to((current_page - 1) * per_page)
-                        scroll_offset = 0
                     num_buffer = ""
                 elif key == readchar.key.RIGHT:
                     if current_page < total_pages - 1:
                         turn_to((current_page + 1) * per_page)
-                        scroll_offset = 0
                     num_buffer = ""
                 elif key == " ":
                     if not total:
@@ -1234,8 +1233,6 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                         original = int(num_buffer)
                         if original in view_indexes:
                             turn_to(view_indexes.index(original))
-                            if current_page != prev_page:
-                                scroll_offset = 0
                     except ValueError:
                         num_buffer = ""
                 else:
