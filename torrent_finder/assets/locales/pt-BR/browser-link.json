@@ -1,8 +1,6 @@
 {
-  "A general tracker: films, series, music, books, software, games. rutracker.org blocks programs: search here, then press o to open the same search in your browser. Your own Jackett or Prowlarr (Credentials) can search it in the app, when it gets past the block.": "Um tracker geral: filmes, séries, música, livros, programas, jogos. O rutracker.org bloqueia programas: busque aqui e pressione o para abrir a mesma busca no seu navegador. Seu próprio Jackett ou Prowlarr (Credenciais) pode buscar nele pelo app, quando passa pelo bloqueio.",
   "RuTracker needs a login, and its Cloudflare browser check has blocked programs since about July 2026, even with one, so the app can't search it here.": "O RuTracker exige login, e a verificação de navegador do Cloudflare bloqueia programas desde cerca de julho de 2026, mesmo com login, então o app não consegue buscar nele aqui.",
   "o open in your browser": "o abrir o site",
-  "open the search in your browser, when a site blocked the app": "abrir a busca no navegador, quando um site bloqueou o app",
   "Opened in your browser.": "Aberto no seu navegador.",
   "Opened search {n} of {total} in your browser; o opens the next.": "Busca {n} de {total} aberta no seu navegador; o abre a próxima.",
   "Could not open the browser; open the link below yourself.": "Não foi possível abrir o navegador; abra você mesmo o link abaixo."

@@ -81,9 +81,10 @@ class RenderLanguageTests(unittest.TestCase):
         self.assertEqual(theme.any_key(), "[muted]Press [key]any key[/key] to continue…[/muted]")
 
     def test_inspector_credentials_draw_labels_but_compare_english_status(self):
-        specs = [SimpleNamespace(display_name=lambda: "Credencial muito longa", status=lambda: "not set",
+        specs = [SimpleNamespace(is_listed=lambda: True, display_name=lambda: "Credencial muito longa", status=lambda: "not set",
                                  status_label=lambda: "não definida"),
-                 SimpleNamespace(display_name=lambda: "Chave", status=lambda: "set", status_label=lambda: "definida")]
+                 SimpleNamespace(is_listed=lambda: True, display_name=lambda: "Chave", status=lambda: "set",
+                                 status_label=lambda: "definida")]
         with patch("torrent_finder.credential_registry.CREDENTIAL_REGISTRY", specs):
             lines = inspector.credentials()[1:]
         self.assertEqual(lines[0].plain.index("não definida"), lines[1].plain.index("definida"))

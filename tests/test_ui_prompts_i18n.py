@@ -165,7 +165,7 @@ class PromptLanguageTests(unittest.TestCase):
         self.assertEqual(choice, {"mode": "auto", "path": None})
 
     def test_credential_count_uses_identity_status(self):
-        specs = [SimpleNamespace(status=Mock(return_value=status), status_label=Mock(side_effect=AssertionError))
+        specs = [SimpleNamespace(is_listed=lambda: True, status=Mock(return_value=status), status_label=Mock(side_effect=AssertionError))
                  for status in ("not set", "saved", "set via environment")]
         i18n.use("pt-BR")
         with patch("torrent_finder.credential_registry.CREDENTIAL_REGISTRY", specs):

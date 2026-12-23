@@ -9,8 +9,10 @@ from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
+import re
 import threading
 import time
+from urllib.parse import urlsplit
 
 from torrent_finder.filters import apply_filters
 from torrent_finder.i18n import N_, t, tn
@@ -200,7 +202,9 @@ class SearchSession:
             if provider.prefer_title_matches and provider.auto_needs_relevant_rows:
                 authors = self.work_authors.get(self.alias_of.get(query, query), ())
                 answered = any(self._score(provider.title_relevance, row, query, authors)
-                               >= provider.relevant_title_score for t in primary for row in t.rows)
+                               >= provider.relevant_title_score
+                               and self._score(lambda row, query, _authors: provider.settles(row, query), row, query)
+                               for t in primary for row in t.rows)
                 reason = t("On engines returned rows matching the title; Auto was not needed.")
             else:
                 answered = any(t.rows for t in primary)
@@ -216,9 +220,9 @@ class SearchSession:
         return ready
 
     def _execute(self, task, control, slots):
-        provider, _query = self.groups[task.group]
+        provider, query = self.groups[task.group]
         started = time.monotonic()
-        status, message, browse_url, rows, more = "empty", "", "", [], True
+        status, message, browse_url, rows, more, pages = "empty", "", "", [], True, []
         with RequestTrace() as trace:
             try:
                 # Retrying the initial request repeats that request, including
@@ -230,7 +234,15 @@ class SearchSession:
                 raw = control.run_engine(operation, slots)
                 more = getattr(raw, "has_more", None)
                 listed = [SearchResult.from_mapping(dict(normalize_result(r))) for r in raw or []]
+                pages = [r for r in listed if r.get("page_only")]
+                listed = [r for r in listed if not r.get("page_only")]
                 rows = [r for r in listed if r.info_hash]
+                if query in self.alias_of and rows:
+                    # APIBay retries a title with its longest word. For a name the user didn't type that
+                    # only adds noise: "Record of a Wandering Mahjong Player" listed The Wandering Earth.
+                    rows = [r for r in rows if r.source != "Apibay"  # i18n: ignore — source identity
+                            or self._score(provider.title_relevance, r, query) >= 1]
+                    listed = rows
                 fetched = datetime.now(timezone.utc).isoformat()
                 for row in rows:
                     row.setdefault("fetched_at", row.get("apibay_cached_at") or fetched)
@@ -272,6 +284,17 @@ class SearchSession:
                 hint = task.engine.empty_hint(task.query) if task.engine.empty_hint else ""
             except Exception:
                 hint = ""  # advice is optional
+        typed = self.alias_of.get(query, query)
+        page = None if rows else next((p for p in pages if self._names_work(provider, p, query, typed)), None)
+        if page:  # listed, but without what a download needs
+            browse_url = page.page_url
+            hint = t("{site} lists “{name}”, but the app can't get its torrent. Open its page in your browser: {url}",
+                     site=urlsplit(browse_url).netloc, name=page.name, url=browse_url)
+        elif not rows and not browse_url and task.engine.browse_fn and status not in {"interrupted", "skipped"}:
+            # The typed title's search, once for all its spellings.
+            browse_url = task.engine.browse_fn(typed)
+            hint = hint or t("{site} may have more than the app lists. Search it in your browser: {url}",
+                             site=urlsplit(browse_url).netloc, url=browse_url)
         descriptions = [provider.filter_summary()]
         for label, config in ((N_("Defaults"), provider.default_filters), ("CLI", self.cli_filters)):
             if config:
@@ -284,7 +307,8 @@ class SearchSession:
                              removed=tuple(removed), seconds=time.monotonic() - started, message=message,
                              cached=sum(bool(r.get("apibay_cached_at")) for r in rows),
                              requests=trace.requests, attempt=task.diagnostic.attempt + 1,
-                             filters="; ".join(descriptions), hint=hint, browse_url=browse_url)
+                             filters="; ".join(descriptions), hint=hint, browse_url=browse_url,
+                             is_listing=page is not None)
         return rows, more, diagnostic
 
     def _commit(self, task, outcome):
@@ -543,6 +567,10 @@ class SearchSession:
             self._note(t("Some results could not be ranked (an internal error); they are listed last."))
             return 0
 
+    def _names_work(self, provider, row, title, query) -> bool:
+        """``provider.names_work``, with a bug in it counting as no match (see _score)."""
+        return bool(self._score(lambda row, title, _authors: provider.names_work(row, title, query), row, title))
+
     def _respelled(self, provider, query):
         """*query* with its title as releases spell it (see search_spelling),
         keeping a typed preset word ("Akira (1988) dublado" → "Akira dublado");
@@ -564,6 +592,13 @@ class SearchSession:
         """The title a catalog knows: without a catalog's year, macrons or
         release tags ("Mahjong Hishōden (1991) 1080p" → "Mahjong Hishouden")."""
         return split_release_tags(search_spelling(title) or title)[0]
+
+    def _lookup_title(self, provider, title):
+        """The title *provider*'s catalog is asked for: ``_catalog_title``, with
+        the typed year for films ("The Deer (1974)" → "The Deer 1974")."""
+        plain = self._catalog_title(title)
+        years = re.findall(r"\b(?:19|20)\d{2}\b", title) if provider.aliases_by_year else ()
+        return f"{plain} {years[-1]}" if years and years[-1] not in plain else plain
 
     def _other_spelling_tasks(self, control):
         """Searches for other spellings of titles that found nothing matching.
@@ -589,14 +624,14 @@ class SearchSession:
             respelled = self._respelled(provider, query)
             base = respelled or query
             spellings = [s for s in dict.fromkeys((respelled, digit_spelling(base), short_vowel_spelling(base))) if s]
-            if any(self._score(provider.title_relevance, row, wanted_title) >= 1
+            if any(self._names_work(provider, row, wanted_title, query)
                    for wanted_title in (query, *spellings) for t in tasks for row in t.rows):
                 continue  # found already, possibly under another spelling
             wanted.append((provider, query, spellings))
         lookups = {}
         for provider, query, _spellings in wanted:
             title = provider.typed_split(query)[0]  # "Berserk português": the catalog knows "Berserk"
-            title = self._catalog_title(title)
+            title = self._lookup_title(provider, title)
             if provider.looks_up_aliases and len(lookups) < 3:
                 lookups.setdefault((provider.alias_catalog or provider.slug, title), provider)
         found = {}
@@ -623,7 +658,7 @@ class SearchSession:
             return []
         by_title = {}  # typed title -> names from every catalog that knew the work
         for (_catalog, title), aliases in found.items():
-            known = by_title.setdefault(title, [])
+            known = by_title.setdefault(self._catalog_title(title), [])
             known += [alias for alias in aliases if alias not in known]
         added = []
         searched = {(p.slug, q) for p, q in self.groups}

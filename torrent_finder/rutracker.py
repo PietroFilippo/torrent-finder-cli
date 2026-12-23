@@ -144,6 +144,12 @@ def _get_session() -> requests.Session:
         return _session
 
 
+# rutracker.org shows Cloudflare's check to programs, so the app's own login and
+# search can't work: the direct engine and the login's row in Credentials stay
+# hidden, and RuTracker is searched through Knaben (ADR-0037). False brings them
+# back, should the site open up again.
+SITE_BLOCKED = True
+
 # What a browser gets past. Not a wrong password: that is fixed in Credentials.
 _BROWSER_HELPS = ("blocked", "login_error", "missing_login")
 

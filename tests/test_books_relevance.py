@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from torrent_finder.providers.book_provider import BookProvider
 from torrent_finder.providers.movie_provider import MovieProvider
+from torrent_finder.providers.software_provider import SoftwareProvider
 from torrent_finder.result_view import book_title_score
 from torrent_finder.search_result import SearchResult
 from torrent_finder.search_session import SearchSession
@@ -102,8 +103,8 @@ class BooksSearchTests(unittest.TestCase):
         self.assertEqual(results[0].name, "Pride and Prejudice by Jane Austen.epub")
 
     def test_other_providers_keep_the_raw_row_rule(self):
-        results = self.search(MovieProvider, "The Matrix",
-                              apibay=[row("Completely unrelated film 2020 1080p", "Apibay", 1, seeders=5)],
+        results = self.search(SoftwareProvider, "The Matrix",
+                              apibay=[row("Completely unrelated program 2020", "Apibay", 1, seeders=5)],
                               knaben=[row("The Matrix 1999 1080p", "Knaben", 2)])
         knaben = next(d for d in results.session.diagnostics if d.engine == "Knaben")
         self.assertEqual(knaben.status, "skipped")

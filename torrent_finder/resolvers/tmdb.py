@@ -11,6 +11,7 @@ Studio  = network-paged (TMDB discover is 20/page with a total_pages count).
 
 # i18n: converted
 import concurrent.futures
+import re
 
 import requests
 
@@ -73,6 +74,32 @@ def _credit_to_work(item: dict) -> Work:
 
     return Work(title=primary, alt_titles=tuple(alts), year=year,
                 subtitle=" · ".join(sub_bits), role=item.get("job") or "")
+
+
+# --- A film's or series' other names ------------------------------------------
+
+def film_names(title: str, year: "int | None" = None, limit: int = 3) -> "tuple[str, ...]":
+    """The original title of the film or series called *title* (released in
+    *year*, give or take one), and, when that isn't in Latin letters, the names
+    in them that TMDB lists. () when TMDB knows no such film."""
+    from torrent_finder.result_view import other_names, same_title
+    data = _fetch("/search/multi", {"query": title, "include_adult": "false"})
+    for item in data.get("results") or []:
+        if item.get("media_type") not in {"movie", "tv"}:
+            continue
+        work = _credit_to_work(item)
+        if not any(same_title(name, title) for name in (work.title, *work.alt_titles)):
+            continue
+        if year and work.year and abs(work.year - year) > 1:
+            continue
+        original = item.get("original_title") or item.get("original_name") or ""
+        names = [original, work.title]
+        if not re.search(r"[A-Za-z]", original):
+            more = _fetch(f"/{item['media_type']}/{item['id']}/alternative_titles")
+            names += [row.get("title") or "" for row in more.get("titles") or more.get("results") or []
+                      if re.search(r"[A-Za-z]", row.get("title") or "")]
+        return other_names(names, title, limit)
+    return ()
 
 
 # --- Director (person) ------------------------------------------------------

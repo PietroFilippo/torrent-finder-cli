@@ -145,13 +145,14 @@ def leech_style(leeches: int) -> str:
     return theme.leech_style(leeches)
 
 
-def build_magnet(info_hash: str, name: str) -> str:
-    """Build a magnet URI from an info hash.
+def build_magnet(info_hash: str, name: str, extra_trackers=()) -> str:
+    """Build a magnet URI from an info hash; *extra_trackers* are the ones the
+    listing itself names, asked first.
 
     The name is percent-encoded: a raw "&", "#" or "+" in a torrent name would
     otherwise end or alter the display-name parameter for every client.
     """
-    trackers = "&".join(f"tr={t}" for t in TRACKERS)
+    trackers = "&".join([*(f"tr={quote(url, safe='')}" for url in extra_trackers), *(f"tr={t}" for t in TRACKERS)])
     # The hash is encoded too: a malformed one from an index must not end the
     # parameter or reach a client's command line with quotes.
     return f"magnet:?xt=urn:btih:{quote(info_hash, safe='')}&dn={quote(name, safe='')}&{trackers}"

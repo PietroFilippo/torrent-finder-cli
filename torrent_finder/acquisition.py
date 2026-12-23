@@ -57,6 +57,7 @@ class BackgroundFetch:
 
     def __init__(self, title: str, key: str, folder: str, fetch, *, expect_pages: bool = False):
         self.title, self.key, self.folder, self.fetch, self.expect_pages = title, key, folder, fetch, expect_pages
+        self.provider_slug = ""  # the category, for a source more than one has
 
 
 _DEFAULT_SLUG = {"Madokami": "madokami", "Libgen": "books", "Project Gutenberg": "books",  # i18n: ignore — source identities
@@ -92,7 +93,8 @@ def queue_background(fetches: list, source: str, provider_slug: str = "") -> tup
             for item in fetches:
                 try:
                     manager.enqueue_direct(item.title, item.fetch, key=item.key, source=source,
-                                           provider_slug=provider_slug or _DEFAULT_SLUG.get(source, ""),
+                                           provider_slug=(provider_slug or item.provider_slug
+                                                          or _DEFAULT_SLUG.get(source, "")),
                                            folder=item.folder, group=group, expect_pages=item.expect_pages)
                     queued.append(item)
                 except downloads.DuplicateDownloadError as error:
@@ -189,7 +191,8 @@ class MagnetDirect:
 
     def magnet(self, result) -> str | None:
         info_hash = result.get("info_hash") or ""
-        return build_magnet(info_hash, result.get("name", "Unknown")) if info_hash else None
+        return (build_magnet(info_hash, result.get("name", "Unknown"), result.get("trackers") or ())
+                if info_hash else None)
 
     def magnet_or_reason(self, result) -> "tuple[str | None, str]":
         """``(magnet, "")``, or ``(None, why)`` when there is none."""
@@ -206,8 +209,8 @@ class MagnetDirect:
     def pick(self, result) -> PickOutcome:
         # Single pick builds the magnet unconditionally (even from an empty
         # hash) — the download-method menu is still useful for its info rows.
-        return PickOutcome("menu", build_magnet(result.get("info_hash", ""),
-                                                result.get("name", "Unknown")))
+        return PickOutcome("menu", build_magnet(result.get("info_hash", ""), result.get("name", "Unknown"),
+                                                result.get("trackers") or ()))
 
     def batch_item(self, result, *, download_dir, cancel_event, set_status) -> BatchItemOutcome:
         magnet, reason = self.magnet_or_reason(result)
@@ -747,7 +750,7 @@ class BookAcquisition:
         if cancelled:
             return PickOutcome("back")
         if not url:
-            console.print(theme.report(self.source, t("[bold]{name}[/bold]\n\n[warning]Couldn't resolve the download link[/warning] (site unreachable or its pages changed).\n[muted]Open the page and grab it manually:[/muted]\n{page_url}", name=escape(name), page_url=escape(page_url)), tone=theme.WARN))
+            console.print(theme.report(self.source, t("[bold]{name}[/bold]\n\n[warning]Couldn't resolve the download link[/warning] (site unreachable, its pages changed, or no single file to pick).\n[muted]Open the page and grab it manually:[/muted]\n{page_url}", name=escape(name), page_url=escape(page_url)), tone=theme.WARN))
             console.print("[muted]" + t("Press [key]any key[/key] to continue…") + "[/muted]")
             wait_key()
             return PickOutcome("back")
@@ -798,8 +801,8 @@ class BookAcquisition:
             if cancel_event.is_set():
                 return []
             if not url:
-                raise DirectDownloadError(t("Couldn't resolve the download link (site unreachable or its pages "
-                                            "changed). Grab it manually: {url}", url=page_url))
+                raise DirectDownloadError(t("Couldn't resolve the download link (site unreachable, its pages "
+                                            "changed, or no single file to pick). Grab it manually: {url}", url=page_url))
             dest = self._download(url, result, folder, cancel_event, progress)
             if dest or cancel_event.is_set():
                 return [dest] if dest else []
@@ -841,7 +844,7 @@ class LibgenAcquisition(BookAcquisition):
 
 
 class OpenBookAcquisition(BookAcquisition):
-    """Project Gutenberg and Internet Archive files (``open_books``)."""
+    """Project Gutenberg's and the Internet Archive's books (``open_books``)."""
 
     def __init__(self, source: str) -> None:
         self.source = source
@@ -857,6 +860,28 @@ class OpenBookAcquisition(BookAcquisition):
         from torrent_finder import open_books
         return open_books.download_file(url, folder, result.get("book_file") or "book",
                                         cancel_event=cancel_event, progress_cb=progress_cb)
+
+
+class ArchiveAcquisition(OpenBookAcquisition):
+    """Internet Archive files: books, and films (``open_films``)."""
+
+    def _resolve(self, result, cancel_event=None) -> str | None:
+        if not result.get("film_file"):
+            return super()._resolve(result, cancel_event)
+        from torrent_finder import open_films
+        return open_films.film_url(result.get("ia_item") or "")
+
+    def _download(self, url, result, folder, cancel_event, progress_cb) -> str | None:
+        if not result.get("film_file"):
+            return super()._download(url, result, folder, cancel_event, progress_cb)
+        from torrent_finder import open_books, open_films
+        return open_books.download_file(url, folder, open_films.file_name(result, url),
+                                        cancel_event=cancel_event, progress_cb=progress_cb)
+
+    def background_fetch(self, result, folder: str) -> BackgroundFetch:
+        fetch = super().background_fetch(result, folder)
+        fetch.provider_slug = "movies" if result.get("film_file") else ""
+        return fetch
 
 
 class FDroidAcquisition:
@@ -992,7 +1017,7 @@ _BY_SOURCE = {
     "Madokami": MadokamiAcquisition(),
     "Libgen": LibgenAcquisition(),
     "Project Gutenberg": OpenBookAcquisition("Project Gutenberg"),  # i18n: ignore — source identity (open_books.GUTENBERG)
-    "Internet Archive": OpenBookAcquisition("Internet Archive"),  # i18n: ignore — source identity (open_books.ARCHIVE)
+    "Internet Archive": ArchiveAcquisition("Internet Archive"),  # i18n: ignore — source identity (open_books.ARCHIVE)
     "F-Droid": FDroidAcquisition(),
     "Jackett/Prowlarr": TorznabAcquisition(),  # i18n: ignore — source identity (torznab.SOURCE)
 }

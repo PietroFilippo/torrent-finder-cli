@@ -5,6 +5,7 @@ from abc import ABC
 
 import re
 import xml.etree.ElementTree as ET
+import unicodedata
 from dataclasses import dataclass
 from html import unescape
 from typing import Callable, Iterator
@@ -19,7 +20,8 @@ from torrent_finder.i18n import N_, t
 from torrent_finder.search_result import SearchResult
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_control import Cooldown, SearchInterrupted, search_request
-from torrent_finder.search_diagnostics import ACCESS_STATUSES, failure_mark, forget_failures, record_failure
+from torrent_finder.search_diagnostics import (
+    ACCESS_STATUSES, failure_mark, forget_failures, mark_skipped, record_failure)
 from torrent_finder.result_view import _APOSTROPHES, plain_spelling, split_release_tags, title_score
 
 _APIBAY_NUMBER_WORDS = {
@@ -38,6 +40,9 @@ _APIBAY_NUMBER_WORDS = {
 # One search already costs engines x retries; query expansion multiplies that.
 # Keep both bounded so a preset stack stays polite to the indexers.
 _MAX_QUERY_EXPANSIONS = 4
+
+_RUTRACKER_BACKUP = N_("RuTracker's torrents in this category, from Knaben's index: no login. Auto asks for them only "
+                       "when nothing else matches. Many names are in Russian.")
 
 _FILTER_REASONS = {
     "Name rules": N_("Name rules"),
@@ -98,6 +103,15 @@ def _apibay_title_case(query: str) -> str:
     return " ".join(word.capitalize() for word in query.casefold().split())
 
 
+def _apibay_reads(query: str) -> bool:
+    """Whether APIBay can search *query*. It ignores letters outside the Latin
+    and Cyrillic alphabets and answers what is left: "七人の侍 1954" gave any 1954
+    film, and an all-Japanese title the day's 100 most popular torrents, which
+    looked like results (checked 2026-12-23)."""
+    letters = re.findall(r"[^\W\d_]", query)
+    return not letters or any(unicodedata.name(letter, "").startswith(("LATIN", "CYRILLIC")) for letter in letters)
+
+
 def _apibay_fallback_query(query: str) -> str | None:
     """Return one conservative retry for Apibay's brittle phrase search, or
     None for a title in another script, whose words these rules can't read."""
@@ -145,6 +159,9 @@ class SearchEngine:
     available: Callable[[], bool] | None = None
     # Shown in Filters & engines while this engine is highlighted.
     description: str = ""
+    # The same search on the source's own site, which **o** opens when this
+    # engine found nothing: the site may hold what the app doesn't list.
+    browse_fn: Callable[[str], str] | None = None
 
     @property
     def available_modes(self) -> tuple[str, ...]:
@@ -224,9 +241,12 @@ class BaseProvider(ABC):
     looks_up_authors: bool = False
     # When a search finds nothing matching the title, search the work's other
     # names from its catalog too (Manga, see lookup_aliases). alias_catalog is
-    # the AniList catalog ("manga"); providers sharing one share its lookups.
+    # the catalog: "anime" and "manga" on AniList, "movies" on TMDB or
+    # Wikidata; providers sharing one share its lookups.
     looks_up_aliases: bool = False
     alias_catalog: str = ""
+    # The lookup gets the year typed after the title: films share titles.
+    aliases_by_year: bool = False
     # Its categories also cover other providers' (Movies & Series sees anime
     # through Knaben's TV category). In a combined search, a release found by a
     # more specific provider too is credited to that one.
@@ -239,10 +259,14 @@ class BaseProvider(ABC):
     # that search ("Berserk português", "Photoshop mac"): preset name -> words,
     # lowercase and without accents. See typed_split.
     typed_presets: dict = {}
+    # Also search RuTracker's listings, as Knaben indexes them, in this
+    # provider's Knaben categories: an Auto engine for what the others lack
+    # (ADR-0037). Knaben marks these rows unverified, so the providers whose
+    # downloads are programs leave this off; the RuTracker row searches it all.
+    backs_up_with_rutracker: bool = False
     # Torznab categories (the standard newznab numbers) this provider asks the
-    # user's Jackett/Prowlarr feed for, as one more engine that runs only while
-    # a feed is saved: RuTracker's films, books, software… (torznab.py,
-    # ADR-0035). Empty: no such engine.
+    # user's Jackett/Prowlarr feed for, as one more engine that exists only while
+    # a feed is saved (torznab.py, ADR-0035). Empty: no such engine.
     torznab_categories: tuple[int, ...] = ()
 
     # Optional one-line caveat shown when this provider is selected/searched
@@ -260,14 +284,23 @@ class BaseProvider(ABC):
         self.preferred_presets: list[FilterPreset] = []
         self.result_sort = "relevance"
         self.engines: list[SearchEngine] = self._init_engines()
+        if self.backs_up_with_rutracker:
+            self.engines.append(SearchEngine(
+                "RuTracker", "🧲", self._search_rutracker_listing, enabled=False, emergency_fallback=True,  # i18n: ignore — service/engine identity
+                description=_RUTRACKER_BACKUP))
         if self.torznab_categories:
             from torrent_finder import torznab
-            self.engines.append(torznab.category_engine(self.torznab_categories))
+            if torznab.configured():  # hidden otherwise (ADR-0037)
+                self.engines.append(torznab.category_engine(self.torznab_categories))
         from functools import partial
         for engine in self.engines:
             method = getattr(engine.search_fn, "__name__", "")
             if method == "_search_knaben":
                 engine.page_fn = lambda query, page: knaben.search(query, self.knaben_categories, page=page)
+                engine.initial_page = 1
+            elif method == "_search_rutracker_listing":
+                engine.page_fn = lambda query, page: knaben.search(query, self.knaben_categories, page=page,
+                                                                   tracker=knaben.RUTRACKER)
                 engine.initial_page = 1
             elif method in {"_search_nyaa", "_search_nyaa_raw", "_search_nyaa_other"}:
                 # Read the category at call time: profiles can change it later.
@@ -335,6 +368,11 @@ class BaseProvider(ABC):
 
     def _search_apibay(self, query: str) -> list[SearchResult]:
         """Search APIBay live, then use its last successful rows on empties."""
+        if not _apibay_reads(query):
+            query = plain_spelling(query) or query  # full-width "ＡＫＩＲＡ" is "AKIRA"
+            if not _apibay_reads(query):
+                mark_skipped(t("Not searched: APIBay reads only Latin and Cyrillic letters. Try the title in those."))
+                return []
         try:
             results = self._search_apibay_live(query)
         except SearchInterrupted:  # a slow APIBay used up the time; the attempt still reads as timed out
@@ -553,6 +591,10 @@ class BaseProvider(ABC):
             record_failure(error)
         return results
 
+    def _search_rutracker_listing(self, query: str) -> list[SearchResult]:
+        """RuTracker's torrents in this provider's categories, from Knaben's index."""
+        return knaben.search(query, self.knaben_categories, tracker=knaben.RUTRACKER)
+
     def _search_knaben(self, query: str) -> list[SearchResult]:
         """Search Knaben using this provider's category mapping."""
         return knaben.search(query, self.knaben_categories)
@@ -756,6 +798,16 @@ class BaseProvider(ABC):
         Books also use the requested work's *authors* (up to 4). A typed preset
         word is not part of the title."""
         return title_score(row.name, split_release_tags(self.typed_split(query)[0])[0])
+
+    def names_work(self, row, title: str, query: str) -> bool:
+        """Whether *row* can be the work searched as *title*, a spelling of the
+        typed *query* or the query itself. While no row is, the work's other
+        names are searched too (see looks_up_aliases)."""
+        return self.title_relevance(row, title) >= 1
+
+    def settles(self, row, query: str) -> bool:
+        """Whether a title match is good enough to leave the Auto engines alone."""
+        return True
 
     def lookup_authors(self, query: str) -> tuple:
         """The requested work's authors for a plain search, or () (see looks_up_authors)."""

@@ -134,7 +134,6 @@ class BookProviderTests(unittest.TestCase):
 
     def test_default_engines_need_no_credentials(self):
         provider = BookProvider()
-        # Jackett/Prowlarr is On too, but runs only once a feed is saved.
         enabled = {e.name for e in provider.engines if e.enabled and (e.available is None or e.available())}
         self.assertEqual(enabled, {"Libgen", "Project Gutenberg", "Internet Archive", "Apibay", "Knaben"})
         emergency = {e.name for e in provider.engines if e.emergency_fallback}

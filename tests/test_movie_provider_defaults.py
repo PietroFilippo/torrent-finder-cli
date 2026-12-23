@@ -43,9 +43,8 @@ class MovieProviderDefaultsTests(unittest.TestCase):
     def test_apibay_nyaa_and_knaben_are_enabled_by_default(self):
         provider = MovieProvider()
 
-        # Jackett/Prowlarr is On too, but runs only once a feed is saved.
         enabled = {e.name for e in provider.engines if e.enabled and (e.available is None or e.available())}
-        self.assertEqual(enabled, {"Apibay", "Nyaa", "Knaben"})
+        self.assertEqual(enabled, {"Apibay", "Nyaa", "Knaben", "Internet Archive"})
         emergency = {
             engine.name for engine in provider.engines
             if engine.emergency_fallback

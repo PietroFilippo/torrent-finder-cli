@@ -187,7 +187,15 @@ class CredentialMenuTests(unittest.TestCase):
 
         items = select.call_args.args[0]
         rendered_specs = [item.value for item in items if isinstance(item.value, CredentialSpec)]
-        self.assertEqual(rendered_specs, list(CREDENTIAL_REGISTRY))
+        hidden = {"rutracker", "torznab"}  # nothing uses them now
+        self.assertEqual(rendered_specs, [spec for spec in CREDENTIAL_REGISTRY if spec.id not in hidden])
+
+    def test_an_unused_login_is_listed_while_something_is_saved(self):
+        from torrent_finder.credential_registry import listed_credentials
+        for key, listed in (("RUTRACKER_PASSWORD", "rutracker"), ("TORZNAB_URL", "torznab")):
+            with self.subTest(key=key), \
+                 patch.object(credentials, "get_credential", side_effect=lambda name: "saved" if name == key else None):
+                self.assertEqual({"rutracker", "torznab"} & {spec.id for spec in listed_credentials()}, {listed})
 
 
 if __name__ == "__main__":
