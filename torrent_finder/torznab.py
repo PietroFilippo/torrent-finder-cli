@@ -12,7 +12,9 @@ Prowlarr (``http://localhost:9696/5/api``); Jackett's ``all`` searches every
 indexer. A row carries its info hash when the indexer gives one (an infohash
 or magnet attribute); otherwise its .torrent is fetched when it is picked.
 The API key never stays in a row: download links keep the parameter empty and
-get the saved key back when used, so bookmarks and history don't hold it.
+get the saved key back when used, so bookmarks and history don't hold it. Only a
+link to the saved feed's own server gets it: a bookmark may name an earlier
+server, and an indexer's link any server at all.
 """
 
 # i18n: converted
@@ -91,6 +93,25 @@ def with_key(url: str, key: str) -> str:
     query = [(name, key if name.lower() in _KEY_PARAMS and not value else value)
              for name, value in parse_qsl(parts.query, keep_blank_values=True)]
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+
+
+def _server(url: str) -> tuple:
+    """What *url* connects to, for comparing two: scheme, host and port. This
+    computer's names are one host: Jackett may answer 127.0.0.1 for localhost."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").rstrip(".")
+    try:
+        port = parts.port
+    except ValueError:
+        port = -1
+    return (parts.scheme, "localhost" if host in ("127.0.0.1", "::1") else host,
+            port or {"http": 80, "https": 443}.get(parts.scheme))
+
+
+def _needs_key(url: str) -> bool:
+    """Whether *url* has an emptied API key parameter to fill."""
+    return any(name.lower() in _KEY_PARAMS and not value
+               for name, value in parse_qsl(urlsplit(url).query, keep_blank_values=True))
 
 
 def _host(url: str) -> str:
@@ -213,8 +234,13 @@ def resolve_info_hash(torrent_url: str) -> "str | None":
     if not torrent_url:
         return None
     from torrent_finder.qbittorrent import ClientError, torrent_payload
-    url = with_key(torrent_url, get_credential(API_KEY) or "")
-    host = _host(url)
+    url, host = torrent_url, _host(torrent_url)
+    if _needs_key(url):
+        if _server(url) != _server(feed_url(get_credential(URL_KEY) or "")):
+            raise SearchError(t("This result's link is on {host}, not on the Jackett/Prowlarr saved in Credentials, "
+                                "so your API key isn't sent there. Search again for a fresh link.", host=host),
+                              status="error")
+        url = with_key(url, get_credential(API_KEY) or "")
     unreadable = SearchError(t("Jackett/Prowlarr sent a download the app can't read (not a torrent or magnet)."),
                              status="error")
     try:
