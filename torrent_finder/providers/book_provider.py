@@ -35,6 +35,7 @@ class BookProvider(BaseProvider):
     # helps when Libgen answers with other books only ("Tomorrow and Tomorrow").
     prefer_title_matches = True
     auto_needs_relevant_rows = True
+    backs_up_with_rutracker = True
     # Knaben is skipped only when a row is the requested book itself, not one
     # merely containing its words ("1984" journal issues, another "Name of the Rose").
     relevant_title_score = 3

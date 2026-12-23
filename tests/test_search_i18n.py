@@ -147,7 +147,7 @@ class SearchLanguageTests(unittest.TestCase):
         self.assertEqual(trace.failures, [("error", "A fonte retornou HTTP 429.")])
 
     def test_credentials_status_is_translated_only_in_the_diagnostics_row(self):
-        spec = SimpleNamespace(id="rutracker", name="RuTracker", status=lambda: "not set")
+        spec = SimpleNamespace(id="rutracker", name="RuTracker", status=lambda: "not set", is_listed=lambda: True)
         session = SimpleNamespace(can_retry=True, can_load_more=False, queries=["Dune"],
                                   page_states=lambda: (), diagnostics=[Diagnostic("Movies", "RuTracker", "Dune", 0, "missing_login")])
         with patch("torrent_finder.credential_registry.CREDENTIAL_REGISTRY", [spec]), \

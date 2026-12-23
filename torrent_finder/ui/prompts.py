@@ -2318,9 +2318,10 @@ def _folder_hint(path: str, room: int = 28) -> str:
 
 
 def _credentials_hint() -> str:
-    from torrent_finder.credential_registry import CREDENTIAL_REGISTRY
-    ready = sum(spec.status() != "not set" for spec in CREDENTIAL_REGISTRY)
-    return tn('{n} of {total} set', '{n} of {total} set', ready, total=len(CREDENTIAL_REGISTRY))
+    from torrent_finder.credential_registry import listed_credentials
+    specs = listed_credentials()
+    ready = sum(spec.status() != "not set" for spec in specs)
+    return tn('{n} of {total} set', '{n} of {total} set', ready, total=len(specs))
 
 
 def _continue_item(entry: dict) -> "SelectItem | None":

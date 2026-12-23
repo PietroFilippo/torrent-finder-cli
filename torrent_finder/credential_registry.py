@@ -76,6 +76,13 @@ class CredentialSpec:
     limit: str = ""
     howto: tuple[str, ...] = ()
     tip: str = ""
+    # Nothing uses this login while its site refuses programs: it is listed only
+    # when something is saved, so that it can still be changed or removed.
+    listed_when_saved: bool = False
+
+    def is_listed(self) -> bool:
+        """Whether the Credentials screens show this integration now."""
+        return not self.listed_when_saved or any(field.value() for field in self.fields)
 
     @property
     def required_fields(self) -> tuple[CredentialField, ...]:
@@ -298,9 +305,10 @@ CREDENTIAL_REGISTRY: tuple[CredentialSpec, ...] = (
         ),
         verifier=_verify_rutracker,
         limit=N_(
-            "Needed to search rutracker.org directly, which its Cloudflare check currently blocks; "
-            "not used when Jackett/Prowlarr searches RuTracker for you."
+            "Not used now: rutracker.org blocks programs, and the app searches RuTracker's torrents "
+            "without a login. You can remove it."
         ),
+        listed_when_saved=True,
     ),
     CredentialSpec(
         id="torznab",
@@ -312,12 +320,11 @@ CREDENTIAL_REGISTRY: tuple[CredentialSpec, ...] = (
             CredentialField("TORZNAB_APIKEY", N_("API key"), secret=True),
         ),
         verifier=_verify_torznab,
-        howto=(N_("Run Jackett or Prowlarr, add the RuTracker indexer there with your RuTracker login, then copy "
-                  "its Torznab feed URL and the API key here."),
-               N_("RuTracker's Cloudflare check may need FlareSolverr in Jackett or Prowlarr; this app does not "
-                  "get around it. Jackett's \"all\" feed searches every indexer you added.")),
+        howto=(N_("Run Jackett or Prowlarr, add your indexers there, then copy a Torznab feed URL and the API key here."),
+               N_("Jackett's \"all\" feed searches every indexer you added.")),
         limit=N_("RuTracker searches through it, and so do Movies & Series, Anime, Manga, Books, Games and "
-                 "Software, each for its category; the direct RuTracker login is then not used."),
+                 "Software, each for its category."),
+        listed_when_saved=True,
     ),
     CredentialSpec(
         id="online_fix",
@@ -357,8 +364,8 @@ CREDENTIAL_REGISTRY: tuple[CredentialSpec, ...] = (
         fields=(CredentialField("TMDB_API_KEY", N_("API key (v3)"), secret=True),),
         verifier=_verify_tmdb,
         limit=N_(
-            "Optional — Movies & Series 'by director / studio' works keyless via "
-            "Wikidata; a free TMDB v3 API key upgrades it to richer results."
+            "Optional — Movies & Series 'by director / studio' and the search for a film's original "
+            "title work keyless via Wikidata; a free TMDB v3 API key knows more films."
         ),
         howto=(
             N_("Create a free account at themoviedb.org"),
@@ -390,6 +397,11 @@ CREDENTIAL_REGISTRY: tuple[CredentialSpec, ...] = (
         tip=N_("The Client Secret is shown only once — copy it before leaving the page"),
     ),
 )
+
+
+def listed_credentials() -> "tuple[CredentialSpec, ...]":
+    """The integrations the Credentials screens show, in registry order."""
+    return tuple(spec for spec in CREDENTIAL_REGISTRY if spec.is_listed())
 
 
 def _build_credential_index() -> dict[str, CredentialSpec]:

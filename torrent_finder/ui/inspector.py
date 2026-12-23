@@ -236,10 +236,11 @@ def _profile_rows(profile: object) -> list[tuple]:
 
 def credentials() -> list[Text]:
     """Every login and key, set or not."""
-    from torrent_finder.credential_registry import CREDENTIAL_REGISTRY
+    from torrent_finder.credential_registry import listed_credentials
+    specs = listed_credentials()
     lines = [heading(t("Logins and keys"))]
-    width = max((cell_len(spec.display_name()) for spec in CREDENTIAL_REGISTRY), default=0) + 2
-    for spec in CREDENTIAL_REGISTRY:
+    width = max((cell_len(spec.display_name()) for spec in specs), default=0) + 2
+    for spec in specs:
         status = spec.status()
         lines.append(pair(spec.display_name(), spec.status_label(),
                           theme.GOOD if status != "not set" else theme.MUTED, width))

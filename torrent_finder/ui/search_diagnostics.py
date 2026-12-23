@@ -141,7 +141,7 @@ def _notice_label(notice: str) -> str:
 def diagnostics_menu(session, notices=()):
     """The search's diagnostics, its *notices* first (failures, and when nothing was
     found, the sources it left out and how to add them)."""
-    from torrent_finder.credential_registry import CREDENTIAL_REGISTRY
+    from torrent_finder.credential_registry import listed_credentials
     notices = [line for line in notices if line.strip()]
     start = 0
     while True:
@@ -168,7 +168,7 @@ def diagnostics_menu(session, notices=()):
                            for notice in notices)]
         logins = [SelectItem(spec.name, passive=True, hint=t(_LOGIN_WORDS[login_status]) if login_status in _LOGIN_WORDS else login_status,
                              description=t("Configuration status only. Open Credentials to verify; search failures appear below."))
-                  for spec in CREDENTIAL_REGISTRY for login_status in (spec.status(),)
+                  for spec in listed_credentials() for login_status in (spec.status(),)
                   if spec.id in {"rutracker", "madokami", "online_fix"} and any(
                       spec.name.casefold().replace("-", "") in d.engine.casefold().replace("-", "")
                       for d in session.diagnostics)]

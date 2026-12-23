@@ -4,6 +4,7 @@ manager, since RuTracker shows Cloudflare's check to programs (user report,
 
 import hashlib
 import io
+import re
 import threading
 import unittest
 from unittest.mock import Mock, patch
@@ -12,7 +13,7 @@ import requests
 from rich.console import Console
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
-from torrent_finder import acquisition, credential_registry, rutracker, torznab
+from torrent_finder import acquisition, credential_registry, knaben, rutracker, torznab
 from torrent_finder.providers.rutracker_provider import RuTrackerProvider
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_session import SearchSession
@@ -217,25 +218,31 @@ class ProviderTests(unittest.TestCase):
         with patch.object(torznab, "configured", return_value=bridged):
             return [engine.name for engine in RuTrackerProvider().effective_engines]
 
-    def test_one_way_to_rutracker_runs(self):
+    def test_the_feed_is_an_engine_only_while_it_is_saved(self):
         self.assertEqual(self.engines(False), ["RuTracker"])
-        self.assertEqual(self.engines(True), ["Jackett/Prowlarr"])
+        self.assertEqual(self.engines(True), ["RuTracker", "Jackett/Prowlarr"])
 
-    def test_a_bridged_search_skips_the_blocked_site(self):
+    def test_a_search_never_asks_the_blocked_site(self):
         rows = [torznab.SearchResult(name="Mahjong Hourouki", info_hash="a" * 40, source="Jackett/Prowlarr")]
         with patch.object(torznab, "configured", return_value=True), \
              patch.object(torznab, "search", return_value=rows), \
+             patch.object(knaben, "search", return_value=[]), \
              patch.object(rutracker, "search", side_effect=AssertionError("the site is not asked")):
             results = SearchSession([RuTrackerProvider()], ["Mahjong Hourouki"]).run()
         self.assertEqual([r.name for r in results], ["Mahjong Hourouki"])
 
-    def test_a_blocked_search_points_at_jackett(self):
-        blocked = rutracker._login_error("blocked")
+    def test_without_a_feed_nothing_mentions_jackett(self):
+        """Hidden while neither gets RuTracker past Cloudflare (user request, 2026-12-23)."""
+        from torrent_finder.credential_registry import listed_credentials
+        from torrent_finder.ui import tips
         with patch.object(torznab, "configured", return_value=False), \
-             patch.object(rutracker, "_get_session", side_effect=blocked):
-            results = SearchSession([RuTrackerProvider()], ["Mahjong"]).run()
-        self.assertTrue(any("Jackett or Prowlarr" in notice for notice in results.notices), results.notices)
+             patch.object(knaben, "search", return_value=[]):
+            provider = RuTrackerProvider()
+            results = SearchSession([provider], ["Mahjong"]).run()
         self.assertTrue(any(rutracker.browser_search_url("Mahjong") in notice for notice in results.notices))
+        shown = [*results.notices, provider.search_note, *(e.description for e in provider.engines),
+                 *(tip.text for tip in tips.iter_tips()), *(spec.name for spec in listed_credentials())]
+        self.assertEqual([text for text in shown if re.search("jackett|prowlarr", text, re.I)], [])
 
     def test_only_the_problems_a_browser_solves_get_a_link(self):
         rejected = rutracker._login_error("rejected")
@@ -270,7 +277,9 @@ class CategoryEngineTests(unittest.TestCase):
 
     def test_each_category_asks_the_feed_for_its_own(self):
         from torrent_finder.providers import PROVIDERS
-        for provider in PROVIDERS:
+        with patch.object(torznab, "configured", return_value=True):
+            providers = [type(provider)() for provider in PROVIDERS if not getattr(provider, "is_combined", False)]
+        for provider in providers:
             with self.subTest(provider=provider.slug):
                 bridged = [e for e in provider.engines if e.name == "Jackett/Prowlarr"]
                 if provider.slug == "rutracker":
@@ -281,17 +290,13 @@ class CategoryEngineTests(unittest.TestCase):
                         bridged[0].search_fn("Mahjong Hourouki")
                     expected = ",".join(map(str, self.EXPECTED[provider.slug]))
                     self.assertEqual(get.call_args.kwargs["params"]["cat"], expected)
-                else:  # dedicated sites and the combined provider
+                else:  # dedicated sites
                     self.assertEqual(bridged, [])
 
-    def test_it_runs_only_with_a_feed_and_otherwise_says_what_it_needs(self):
+    def test_it_exists_only_with_a_feed(self):
         from torrent_finder.providers.movie_provider import MovieProvider
         with patch.object(torznab, "configured", return_value=False):
-            provider = MovieProvider()
-            self.assertNotIn("Jackett/Prowlarr", [e.name for e in provider.effective_engines])
-            engine = next(e for e in provider.engines if e.name == "Jackett/Prowlarr")
-            self.assertIn("Credentials → Jackett / Prowlarr", engine.off_hint())
-            self.assertIn("Credentials → Jackett / Prowlarr", engine.description)
+            self.assertNotIn("Jackett/Prowlarr", [e.name for e in MovieProvider().engines])
         rows = [torznab.SearchResult(name="Mahjong Horoki (1984) DVDRip", info_hash="e" * 40,
                                      source="Jackett/Prowlarr")]
         with patch.object(torznab, "configured", return_value=True), \
@@ -315,9 +320,11 @@ class CategoryEngineTests(unittest.TestCase):
         from torrent_finder.providers.movie_provider import MovieProvider
         from torrent_finder.ui import prompts
         seen = []
-        with patch.object(torznab, "configured", return_value=False), \
-             patch.object(prompts, "arrow_select", side_effect=lambda items, **kw: seen.extend(items)):
-            prompts.filter_menu(MovieProvider())
+        with patch.object(torznab, "configured", return_value=True):
+            provider = MovieProvider()
+        next(e for e in provider.engines if e.name == "Jackett/Prowlarr").available = lambda: False  # removed meanwhile
+        with patch.object(prompts, "arrow_select", side_effect=lambda items, **kw: seen.extend(items)):
+            prompts.filter_menu(provider)
         hints = {item.label: item.hint for item in seen if isinstance(item.value, tuple) and item.value[0] == "engine"}
         self.assertEqual(hints["Jackett/Prowlarr"], "not searched now")
         self.assertEqual(hints["Apibay"], "")

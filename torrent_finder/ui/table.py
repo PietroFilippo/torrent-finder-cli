@@ -6,6 +6,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 import readchar
 from rich.cells import cell_len
@@ -314,7 +315,7 @@ RESULT_EXTRA_KEYS = (("←/→", N_("previous / next page")), ("0-9", N_("jump t
                      ("Home/End", N_("first / last result")), ("PgUp/PgDn", N_("move a page of rows")),
                      ("d", N_("download the picked results")), ("n", N_("search notices and diagnostics")),
                      ("r", N_("retry failed sources")), ("m", N_("load more results")),
-                     ("o", N_("open the search in your browser, when a site blocked the app")),
+                     ("o", N_("open the same search in your browser, when nothing was found")),
                      ("[/]", N_("scroll the details (with i)")), ("Esc", N_("back")), ("Ctrl+C", N_("back")))
 
 
@@ -638,7 +639,7 @@ class EmptySearch:
     the user ended the search before every source answered. *reasons* are the
     failures as search notices, each naming its source; *failed* counts the
     sources that couldn't be searched; *links* are the same searches on the
-    sites that refused the app, which **o** opens.
+    sites that refused the app, or may have more than it lists, which **o** opens.
     """
     kind: str = ""
     reasons: tuple = ()
@@ -658,14 +659,16 @@ def empty_search(results) -> EmptySearch:
         return EmptySearch()
     ran = [d for d in session.diagnostics if d.status not in _NOT_RUN]
     failed = [d for d in ran if d.status not in _ANSWERED]
+    pages = sorted((d for d in [*failed, *ran] if d.browse_url), key=lambda d: not d.is_listing)  # the title itself first
+    links = tuple(dict.fromkeys(d.browse_url for d in pages))
     if not failed:
-        return EmptySearch()
+        return EmptySearch(links=links)
     if getattr(session, "stopped_by_user", False) and any(d.status == "interrupted" for d in failed):
         return EmptySearch("stopped")
     reasons = tuple(dict.fromkeys(d.notice() for d in failed if d.message))
     sources = len({(d.provider, d.engine) for d in failed})
     return EmptySearch("partial" if any(d.status in _ANSWERED for d in ran) else "failed", reasons, sources,
-                       tuple(dict.fromkeys(d.browse_url for d in failed if d.browse_url)))
+                       links)
 
 
 def empty_reason_line(outcome: EmptySearch) -> str:
@@ -682,6 +685,10 @@ def empty_reason_line(outcome: EmptySearch) -> str:
                   outcome.failed, reasons=shown)
     if outcome.kind == "stopped":
         return t("You stopped the search before every source answered, so nothing came back. r searches the rest.")
+    if outcome.links:
+        sites = dict.fromkeys(urlsplit(link).netloc for link in outcome.links)
+        return t("No results came back for this search. o opens it on {sites} in your browser; Esc goes back to edit it.",
+                 sites=" / ".join(sites))
     return ""
 
 

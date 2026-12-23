@@ -1,11 +1,13 @@
 """Movie torrent provider — searches video/movie categories."""
 
 # i18n: converted
+import re
 from typing import Iterator
 
 import requests
 
-from torrent_finder.filters import FilterConfig, FilterPreset, whole_words
+from torrent_finder import open_books, open_films
+from torrent_finder.filters import FilterConfig, FilterPreset, has_swarm, whole_words
 from torrent_finder.i18n import N_, t
 from torrent_finder.language_tags import has_brazilian_audio, has_portuguese_subtitles
 from torrent_finder.providers.base import _MAX_QUERY_EXPANSIONS, BaseProvider, SearchEngine
@@ -22,6 +24,9 @@ YTS_API_BASES = (
     "https://movies-api.accel.li/api/v2/",
     "https://yts.pw/api/v2/",
 )
+
+
+_YEARS = re.compile(r"\b(?:19|20)\d{2}\b")
 
 
 def yts_movies(payload) -> list[dict] | None:
@@ -93,6 +98,13 @@ class MovieProvider(BaseProvider):
     nyaa_category = "4_1"  # Live Action - English-translated (J-dramas, Asian films/TV)
     # Rank the requested film above sequels, remakes and franchise bundles.
     prefer_title_matches = True
+    # Rare films: ask RuTracker's listings when nothing alive has the title, and
+    # search the original title when nothing has the typed one.
+    backs_up_with_rutracker = True
+    auto_needs_relevant_rows = True
+    looks_up_aliases = True
+    alias_catalog = "movies"
+    aliases_by_year = True
     broad = True  # Knaben's TV category includes anime
 
     supports_subtitles = True
@@ -157,6 +169,20 @@ class MovieProvider(BaseProvider):
     def title_relevance(self, row, query: str, authors: tuple = ()) -> int:
         return movie_title_score(row.name, query)
 
+    def names_work(self, row, title: str, query: str) -> bool:
+        """A title match. With a year typed, the row's year must be that one, give
+        or take one, and a row without a year must be the exact title: neither the
+        1978 "The Deer Hunter" nor "The Deer Hunter 1080p" is "The Deer 1974"."""
+        score = self.title_relevance(row, title)
+        typed, listed = (set(map(int, _YEARS.findall(text))) for text in (query, row.name))
+        if not typed or not listed:
+            return score >= (3 if typed else 1)
+        return score >= 1 and any(abs(a - b) <= 1 for a in typed for b in listed)
+
+    def settles(self, row, query: str) -> bool:
+        """The right film, with someone sharing it."""
+        return self.names_work(row, query, query) and (row.seeders > 0 or not has_swarm(row))
+
     def expand_queries(self, query: str) -> list[str]:
         """Also search the bare title when release tags were typed with it:
         sources often find nothing for "Finding Nemo pt-br" or "... 1080p"."""
@@ -167,7 +193,7 @@ class MovieProvider(BaseProvider):
         return queries[:_MAX_QUERY_EXPANSIONS]
 
     def _init_engines(self) -> list[SearchEngine]:
-        """APIBay, Nyaa and Knaben on, noisier engines manually off."""
+        """APIBay, Nyaa, Knaben and the Internet Archive on, noisier engines manually off."""
         return [
             SearchEngine("Apibay", "🏴‍☠️", self._search_apibay, enabled=True),  # i18n: ignore — service/engine identity, including external category values
             SearchEngine(
@@ -175,12 +201,19 @@ class MovieProvider(BaseProvider):
                 enabled=True, emergency_fallback=True,
             ),
             SearchEngine("Nyaa", "🍙", self._search_nyaa, enabled=True),  # i18n: ignore — service/engine identity, including external category values
+            SearchEngine(open_books.ARCHIVE, "🏺", self._search_archive, enabled=True,
+                         browse_fn=open_films.browser_search_url,
+                         description=N_("Older films in the public domain and openly licensed ones, downloaded "
+                                        "directly. Uploads without such a mark are left out.")),
             SearchEngine("YTS", "🎥", self._search_yts, enabled=False),
             SearchEngine(
                 "SolidTorrents", "🔗", self._search_solidtorrents,  # i18n: ignore — service/engine identity, including external category values
                 enabled=False,
             ),
         ]
+
+    def _search_archive(self, query: str) -> list[SearchResult]:
+        return open_films.search(query)
 
     def _search_yts(self, query: str) -> list[SearchResult]:
         """Search the current YTS API, falling back to its prior API host."""

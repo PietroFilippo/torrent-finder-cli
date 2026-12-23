@@ -9,7 +9,7 @@ from rich.console import Group
 from rich.text import Text
 
 from torrent_finder.constants import console
-from torrent_finder.credential_registry import CREDENTIAL_REGISTRY, CredentialField, CredentialSpec
+from torrent_finder.credential_registry import CredentialField, CredentialSpec, listed_credentials
 from torrent_finder.i18n import current, t, tn
 from torrent_finder.ui import display, theme
 from torrent_finder.ui.layout import ellipsize_cells
@@ -353,7 +353,7 @@ def credentials_menu() -> None:
         problem = storage_problem()
         items = []
         last_category = None
-        for meta in CREDENTIAL_REGISTRY:
+        for meta in listed_credentials():
             if meta.category != last_category:
                 items.append(SelectItem(
                     label=f"─── {t(meta.category)} ───",

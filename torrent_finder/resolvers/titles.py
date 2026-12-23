@@ -9,7 +9,7 @@ import unicodedata
 
 from torrent_finder import credentials
 from torrent_finder.i18n import N_, t
-from torrent_finder.resolvers import anilist, tmdb, igdb, openlibrary
+from torrent_finder.resolvers import anilist, tmdb, igdb, movies, openlibrary
 from torrent_finder.resolvers.failures import UNREACHABLE, CatalogError
 from torrent_finder.resolvers.types import Work
 from torrent_finder.search_errors import SearchError
@@ -102,8 +102,14 @@ def find_aliases(key, query, limit=3):
     text says why: "AniList is rate limiting requests …"), or None when
     AniList answered every request made. The lookup stops at the first failed
     request: trying more spellings against a failing or rate-limited AniList
-    would only spend more of its 30 requests a minute.
+    would only spend more of its 30 requests a minute. Films and series
+    (*key* "movies") are looked up by ``movies.film_names`` instead.
     """
+    if key == "movies":
+        try:
+            return movies.film_names(query, limit), None
+        except CatalogError as failure:
+            return (), failure
     from torrent_finder.result_view import reduced_title, same_title, short_vowel_spelling, title_starts_with
     for search in dict.fromkeys(filter(None, (query, short_vowel_spelling(query), reduced_title(query)))):
         data = anilist._post(_MEDIA_SEARCH, {"search": search, "type": key.upper(), "page": 1})
@@ -126,14 +132,15 @@ def known_aliases(key, query, limit=3):
     """Other names of the work a query names, for a search that found nothing
     under the typed name: "Yokohama Shopping Log" → ("Yokohama Kaidashi Kikou",),
     "Mahjong Hishoden: Naki no Ryuu" → ("Mahjong Hishouden Naki no Ryuu",
-    "Naki no Ryuu"). AniList (anime/manga) only.
+    "Naki no Ryuu"). AniList for anime and manga; TMDB or Wikidata for films
+    and series.
 
-    Up to three requests: the query as typed, with long vowels written short,
+    On AniList, up to three requests: the query as typed, with long vowels written short,
     then without the words that may hide a long vowel (AniList matches its own
     spelling only: "Yusha" doesn't find "Yuusha"). A work counts when one of the
     first matches lists the query as a title or synonym (ignoring long vowels
     and hyphens), or when the top match's title starts with the query (at least
-    two words). () when nothing qualifies or AniList fails; a failure stops
+    two words). () when nothing qualifies or the catalog fails; a failure stops
     the lookup at once, and ``last_failure()`` then says why.
     """
     names, failure = find_aliases(key, query, limit)
@@ -143,7 +150,7 @@ def known_aliases(key, query, limit=3):
 
 def last_failure():
     """Why this thread's last ``known_aliases`` call found nothing because
-    AniList failed: the CatalogError, or None when AniList answered."""
+    the catalog failed: the CatalogError, or None when it answered."""
     return getattr(_alias_lookup, "failure", None)
 
 

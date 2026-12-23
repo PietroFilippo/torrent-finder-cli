@@ -207,7 +207,9 @@ class AdapterTranslationTests(unittest.TestCase):
                 self.assertEqual(error.status, status)
                 self.assertNotEqual(str(error), rutracker._LOGIN_ERRORS[reason][0])
                 with patch.object(rutracker, "_get_session", side_effect=error):
-                    results = SearchSession([RuTrackerProvider()], ["Saki"]).run()
+                    provider = RuTrackerProvider()
+                    provider.engines[0].search_fn = provider._search_rutracker  # the site itself (rutracker.SITE_BLOCKED)
+                    results = SearchSession([provider], ["Saki"]).run()
                 self.assertEqual(results.session.diagnostics[0].status, status)
 
     def test_madokami_saved_names_stay_english_with_separate_display_labels(self):

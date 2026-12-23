@@ -58,7 +58,8 @@ class CredentialsI18nTests(unittest.TestCase):
              patch.object(ui, "arrow_select", return_value=None) as select:
             ui.credentials_menu()
         rows = [row for row in select.call_args.args[0] if row.value in CREDENTIAL_REGISTRY]
-        self.assertEqual([row.value for row in rows], list(CREDENTIAL_REGISTRY))
+        self.assertEqual([row.value for row in rows],
+                         [spec for spec in CREDENTIAL_REGISTRY if not spec.listed_when_saved])
         self.assertTrue(all(row.hint == "não definido" for row in rows))
         self.assertEqual(select.call_args.kwargs["title"], "Credenciais")
 

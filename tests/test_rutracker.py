@@ -108,11 +108,18 @@ class FixtureAnime(AnimeProvider):
                                                                          source="Nyaa")])]
 
 
+class SiteProvider(RuTrackerProvider):
+    """Asks rutracker.org itself, as the hidden direct engine does (rutracker.SITE_BLOCKED)."""
+
+    def _init_engines(self):
+        return [SearchEngine("RuTracker", "", self._search_rutracker)]
+
+
 class BlockedInSearchTests(unittest.TestCase):
     def test_blocked_rutracker_is_explained_and_other_results_stay(self):
         blocked = rutracker._login_error("blocked")
         with patch.object(rutracker, "_get_session", side_effect=blocked):
-            results = SearchSession([RuTrackerProvider(), FixtureAnime()], ["Saki"], combined=True).run()
+            results = SearchSession([SiteProvider(), FixtureAnime()], ["Saki"], combined=True).run()
         self.assertEqual([r.name for r in results], ["Saki 01"])
         diagnostic = next(d for d in results.session.diagnostics if d.engine == "RuTracker")
         self.assertEqual(diagnostic.status, "blocked")
@@ -149,7 +156,7 @@ class EmptyBecauseBlockedTests(unittest.TestCase):
 
     def test_a_search_no_source_could_run_says_so(self):
         from torrent_finder.ui import table
-        results, reason = self.search(RuTrackerProvider())
+        results, reason = self.search(SiteProvider())
         self.assertEqual(table.empty_search(results),
                          table.EmptySearch("failed", (reason,), 1, (rutracker.browser_search_url("Mahjong"),)))
         self.assertEqual(table.results_status(0, 0, 0, 0, 1, frozenset(), failed=True), "search failed")
@@ -160,7 +167,7 @@ class EmptyBecauseBlockedTests(unittest.TestCase):
         class EmptyAnime(AnimeProvider):
             def _init_engines(self):
                 return [SearchEngine("Nyaa", "", lambda query: [])]
-        results, _reason = self.search(RuTrackerProvider(), EmptyAnime())
+        results, _reason = self.search(SiteProvider(), EmptyAnime())
         self.assertEqual(table.empty_search(results).kind, "partial")  # Nyaa answered: nothing is there
         self.assertEqual(table.empty_search([]), table.EmptySearch())  # no session, no diagnosis
 
@@ -171,7 +178,7 @@ class EmptyBecauseBlockedTests(unittest.TestCase):
         import readchar
         from rich.console import Console
         from torrent_finder.ui import table
-        results, reason = self.search(RuTrackerProvider())
+        results, reason = self.search(SiteProvider())
         for width, height in ((144, 36), (120, 26), (80, 24)):
             with self.subTest(size=(width, height)):
                 screen = Console(file=io.StringIO(), width=width, height=height, color_system=None,
@@ -207,7 +214,7 @@ class OpenInBrowserTests(unittest.TestCase):
                 patch.object(rutracker, "storage_problem", return_value=problem), \
                 patch.multiple(rutracker, _session=None, _session_credentials=None, _blocked_until=0.0, _failed_login=""), \
                 patch.object(rutracker, "_login") as login:
-            results = SearchSession([RuTrackerProvider()], list(queries)).run()
+            results = SearchSession([SiteProvider()], list(queries)).run()
         login.assert_not_called()
         return results
 

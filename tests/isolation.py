@@ -85,19 +85,27 @@ INSTALL_KIND = updates.install_kind  # the real one, for the test of it
 updates.install_kind = lambda: "unknown"
 
 # Books searches look up the requested work's author on Open Library, and Manga
-# searches that find nothing look up other titles on AniList; tests that cover
+# searches that find nothing look up other titles on AniList (films on TMDB or
+# Wikidata); tests that cover
 # them switch these back on with a stubbed lookup.
 from torrent_finder.providers.anime_provider import AnimeProvider  # noqa: E402
 from torrent_finder.providers.book_provider import BookProvider  # noqa: E402
 from torrent_finder.providers.madokami_provider import MadokamiProvider  # noqa: E402
 from torrent_finder.providers.manga_provider import MangaProvider  # noqa: E402
+from torrent_finder.providers.movie_provider import MovieProvider  # noqa: E402
 BookProvider.looks_up_authors = False
 # Books' open libraries answer nothing unless a test stubs them (test_open_books
-# covers them directly), so no Books search downloads Gutenberg's catalog.
+# covers them directly), so no Books search downloads Gutenberg's catalog. The
+# same goes for the Internet Archive's films (test_open_films).
 BookProvider._search_gutenberg = BookProvider._search_archive = lambda self, query: []
+MovieProvider._search_archive = lambda self, query: []
 MangaProvider.looks_up_aliases = False
 AnimeProvider.looks_up_aliases = False
 MadokamiProvider.looks_up_aliases = False
+MovieProvider.looks_up_aliases = False
+# Nor does a test expect the Auto engine that asks RuTracker's listings; its own tests turn it on.
+for _provider in (AnimeProvider, BookProvider, MangaProvider, MovieProvider):
+    _provider.backs_up_with_rutracker = False
 
 # Rich takes a console that writes to a file on Windows for the legacy console
 # and draws it one column narrower; terminals (Windows Terminal, and CI's

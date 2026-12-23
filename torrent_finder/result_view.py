@@ -666,6 +666,16 @@ def same_title(first: str, second: str) -> bool:
     return bool(words_first) and words_first == _name_words(second)
 
 
+def other_names(names, title: str, limit: int) -> "tuple[str, ...]":
+    """Up to *limit* of *names* that search for something else than *title* does.
+    Names in letters most releases don't use go last ("七人の侍")."""
+    kept: list[str] = []
+    for name in sorted(names, key=lambda name: not re.search(r"[A-Za-z]", name)):
+        if name and not any(same_spelling(name, other) for other in (title, *kept)):
+            kept.append(name)
+    return tuple(kept[:limit])
+
+
 def title_starts_with(title: str, query: str) -> bool:
     """*title* begins with the words of *query* (at least two) and goes on
     before any subtitle, compared like ``same_title``: "Mahjong Hishoden" starts

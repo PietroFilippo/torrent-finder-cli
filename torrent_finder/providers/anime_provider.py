@@ -21,6 +21,8 @@ class AnimeProvider(BaseProvider):
                        "1_4": N_("Raw"), "1_0": N_("All Anime (including music videos)")}
     prefer_title_matches = True
     nyaa_title_discovery = True
+    backs_up_with_rutracker = True
+    auto_needs_relevant_rows = True
     # A title that matches nothing is retried under AniList's names, like Manga.
     looks_up_aliases = True
     alias_catalog = "anime"
