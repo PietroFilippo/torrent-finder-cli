@@ -113,6 +113,24 @@ class PickTests(unittest.TestCase):
             self.assertEqual(torznab.resolve_info_hash(link), TORRENT_HASH)
         self.assertIn("jackett_apikey=k3y", get.call_args.args[0])
 
+    def test_the_key_goes_only_to_the_saved_server(self):
+        """A bookmark from an earlier Jackett, or an indexer's own link, must not collect today's key."""
+        for link in ("http://old.example:9117/dl/x?jackett_apikey=", "http://127.0.0.1:9118/dl/x?apikey=",
+                     "https://127.0.0.1:9117/dl/x?apikey=", "http://127.0.0.1.evil.example:9117/dl/x?APIKEY=",
+                     "http://127.0.0.1:9117@evil.example/dl/x?apikey="):
+            with self.subTest(link=link), saved(), patch.object(torznab.requests, "get") as get, \
+                    self.assertRaises(SearchError) as refused:
+                torznab.resolve_info_hash(link)
+            get.assert_not_called()
+            self.assertNotIn(KEY, str(refused.exception))
+        for link in ("http://localhost:9117/dl/x?apikey=", "HTTP://127.0.0.1:9117/dl/x?apikey="):  # the same server
+            with self.subTest(link=link), saved(), patch.object(torznab.requests, "get", return_value=response(TORRENT)) as get:
+                self.assertEqual(torznab.resolve_info_hash(link), TORRENT_HASH)
+            self.assertIn(f"apikey={KEY}", get.call_args.args[0])
+        with saved(), patch.object(torznab.requests, "get", return_value=response(TORRENT)) as get:
+            torznab.resolve_info_hash("https://tracker.example/dl/1.torrent")  # needs no key: gets none
+        self.assertEqual(get.call_args.args[0], "https://tracker.example/dl/1.torrent")
+
     def test_a_redirect_to_a_magnet_gives_its_hash(self):
         moved = response(status=302, headers={"location": "magnet:?xt=urn:btih:" + "C" * 40})
         with saved(), patch.object(torznab.requests, "get", return_value=moved):
@@ -152,7 +170,7 @@ class PickTests(unittest.TestCase):
                                    handle={"tz_torrent_url": "http://127.0.0.1:9117/dl/x?jackett_apikey="})
         screen = Console(file=io.StringIO(), width=200)
         with saved(), patch.object(torznab.requests, "get", side_effect=[response(status=404)]), \
-             patch.object(acquisition, "console", screen), patch.object(acquisition.readchar, "readkey"), \
+             patch.object(acquisition, "console", screen), patch.object(acquisition, "wait_key"), \
              patch("torrent_finder.utils.start_esc_listener", return_value=threading.Event()):
             outcome = acquisition.for_result(row).pick(row)
         self.assertEqual(outcome.action, "back")

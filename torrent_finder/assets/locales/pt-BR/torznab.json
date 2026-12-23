@@ -1,4 +1,5 @@
 {
+  "This result's link is on {host}, not on the Jackett/Prowlarr saved in Credentials, so your API key isn't sent there. Search again for a fresh link.": "O link deste resultado está em {host}, e não no Jackett/Prowlarr salvo em Credenciais, então sua chave de API não é enviada para lá. Busque de novo para obter um link atual.",
   "Couldn't reach Jackett/Prowlarr at that address. Is it running?": "Não foi possível acessar o Jackett/Prowlarr nesse endereço. Ele está rodando?",
   "Enter the feed's full http:// or https:// address.": "Digite o endereço completo do feed, com http:// ou https://.",
   "Feed answered": "O feed respondeu",
