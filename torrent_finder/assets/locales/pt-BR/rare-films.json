@@ -13,7 +13,6 @@
   "Looking for a rare film? Movies & Series searches its original title too when nothing matches the one you typed. Add the year when several films share a title.": "Procurando um filme raro? Filmes e séries busca também o título original quando nada corresponde ao que você digitou. Inclua o ano quando vários filmes tiverem o mesmo título.",
   "The Internet Archive's response did not contain a film list.": "A resposta do Internet Archive não continha uma lista de filmes.",
   "No results came back for this search. o opens it on {sites} in your browser; Esc goes back to edit it.": "Nenhum resultado para esta busca. o abre a busca em {sites} no seu navegador; Esc volta para editá-la.",
-  "open the same search in your browser, when nothing was found": "abrir a mesma busca no navegador, quando nada foi encontrado",
   "{site} may have more than the app lists. Search it in your browser: {url}": "{site} pode ter mais do que o app lista. Busque no seu navegador: {url}",
   "Not searched: APIBay reads only Latin and Cyrillic letters. Try the title in those.": "Não buscado: o APIBay só lê letras latinas e cirílicas. Tente o título nessas letras.",
   "Films on archive.org, from its film collections and its users' uploads. They download directly, often as large full-quality files.": "Filmes no archive.org, das coleções de filmes e dos envios dos usuários. São baixados diretamente, muitas vezes como arquivos grandes em qualidade máxima.",
@@ -21,5 +20,7 @@
   "Not enough space: this needs {size}, and the download folder has {free} free.": "Espaço insuficiente: são necessários {size}, e a pasta de downloads tem {free} livres.",
   "Only the Internet Archive has “{query}”, so “{spelling}” was searched too.": "Só o Internet Archive tem “{query}”, então “{spelling}” também foi buscado.",
   "Only the Internet Archive has “{query}”, so its original title was searched too: {aliases}.": "Só o Internet Archive tem “{query}”, então o título original também foi buscado: {aliases}.",
-  "This saved result needs a RuTracker login, which the app no longer has. Search the title again, or open its page: {url}": "Este resultado salvo precisa de um login do RuTracker, que o app não tem mais. Busque o título de novo ou abra a página dele: {url}"
+  "This saved result needs a RuTracker login, which the app no longer has. Search the title again, or open its page: {url}": "Este resultado salvo precisa de um login do RuTracker, que o app não tem mais. Busque o título de novo ou abra a página dele: {url}",
+  "open the same search in your browser: RuTracker's always, others when nothing was found": "abrir a mesma busca no navegador: a do RuTracker sempre, as outras quando nada foi encontrado",
+  "o more on {site}": "o mais em {site}"
 }

@@ -4,24 +4,18 @@ A general tracker (films, series, music, books, software, rare content).
 rutracker.org shows Cloudflare's browser check to programs, which the app does
 not get around. Knaben, a public meta-index with a documented API, lists
 RuTracker's torrents with their hashes, so they are searched there: no login,
-and a pick is a plain magnet (ADR-0037). A search that finds nothing offers the
-same search on rutracker.org, which **o** opens in the browser.
+and a pick is a plain magnet (ADR-0037). It has about six in ten of them, and
+nothing tells which are missing, so every search offers the same one on
+rutracker.org, which **o** opens in the browser.
 
 Jackett/Prowlarr is one more engine while a feed is saved (torznab.py, ADR-0035).
 """
 
 # i18n: converted
-from urllib.parse import quote_plus
-
 from torrent_finder import knaben, torznab
 from torrent_finder.i18n import N_, t
 from torrent_finder.providers.base import BaseProvider, SearchEngine
 from torrent_finder.search_result import SearchResult
-
-
-def browser_search_url(query: str) -> str:
-    """The same search on rutracker.org, for a browser, which passes its check."""
-    return f"https://rutracker.org/forum/tracker.php?nm={quote_plus(query)}"
 
 
 class RuTrackerProvider(BaseProvider):
@@ -41,7 +35,7 @@ class RuTrackerProvider(BaseProvider):
 
     def _init_engines(self) -> list[SearchEngine]:
         engines = [SearchEngine("RuTracker", "🧲", self._search_rutracker_listing, enabled=True,  # i18n: ignore — service/engine identity, including external category values
-                                browse_fn=browser_search_url,
+                                browse_fn=knaben.rutracker_search_url, partial=True,
                                 description=N_("RuTracker's torrents, from Knaben's index: no login. The few it lists "
                                                "without a hash can only be opened in your browser."))]
         if torznab.configured():

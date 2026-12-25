@@ -19,7 +19,7 @@ from torrent_finder.providers.game_provider import GameProvider
 from torrent_finder.providers.manga_provider import MangaProvider
 from torrent_finder.providers.mobile_provider import MobileProvider
 from torrent_finder.providers.movie_provider import MovieProvider
-from torrent_finder.providers.rutracker_provider import RuTrackerProvider, browser_search_url
+from torrent_finder.providers.rutracker_provider import RuTrackerProvider
 from torrent_finder.providers.software_provider import SoftwareProvider
 from torrent_finder.resolvers import movies, tmdb, wikidata
 from torrent_finder.resolvers.failures import CatalogError
@@ -81,11 +81,32 @@ class RuTrackerTests(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual((search.call_args.args[1:], search.call_args.kwargs), ((), {"tracker": "rutracker"}))
 
+    def test_results_offer_the_site_too_since_the_index_is_partial(self):
+        """Knaben had about six in ten of RuTracker's film torrents (2026-12-25), and can't say which are missing."""
+        import io
+        import readchar
+        from rich.console import Console
+        from torrent_finder.ui import table
+        with patch.object(knaben, "search", return_value=[film("Memórias do Cárcere")]):
+            results = SearchSession([RuTrackerProvider()], ["Memórias do Cárcere", "Akira"]).run()
+        links = tuple(knaben.rutracker_search_url(title) for title in ("Memórias do Cárcere", "Akira"))
+        self.assertEqual(table.site_links(results), links)
+        self.assertEqual(table.empty_search(results), table.EmptySearch())
+        for width, height in ((144, 36), (80, 24)):
+            with self.subTest(size=(width, height)):
+                screen = Console(file=io.StringIO(), width=width, height=height, color_system=None, force_terminal=True)
+                with patch.object(table, "console", screen), \
+                     patch.object(table, "open_in_browser", return_value=True) as browser, \
+                     patch.object(table.readchar, "readkey", side_effect=["o", "o", readchar.key.ESC]):
+                    table.interactive_select(results)
+                self.assertEqual([call.args[0] for call in browser.call_args_list], list(links))
+                self.assertIn("o more on rutracker.org", screen.file.getvalue())
+
     def test_nothing_found_offers_the_site(self):
         from torrent_finder.ui import table
         with patch.object(knaben, "search", return_value=[]):
             results = SearchSession([RuTrackerProvider()], ["Mahjong Horoki"]).run()
-        page = browser_search_url("Mahjong Horoki")
+        page = knaben.rutracker_search_url("Mahjong Horoki")
         self.assertEqual(table.empty_search(results), table.EmptySearch(links=(page,)))
         self.assertIn("o opens it on rutracker.org", table.empty_reason_line(table.empty_search(results)))
         self.assertTrue(any(page in notice for notice in results.notices))
@@ -111,7 +132,7 @@ class RuTrackerTests(unittest.TestCase):
         with patch.object(knaben.requests, "get", side_effect=requests.ConnectionError("down")):
             results = SearchSession([RuTrackerProvider()], ["Saki"]).run()
         empty = table.empty_search(results)
-        self.assertEqual((empty.kind, empty.links), ("failed", (browser_search_url("Saki"),)))
+        self.assertEqual((empty.kind, empty.links), ("failed", (knaben.rutracker_search_url("Saki"),)))
 
 
 class BackupEngineTests(unittest.TestCase):
@@ -141,8 +162,16 @@ class BackupEngineTests(unittest.TestCase):
                          (("Dune", (2_000_000, 3_000_000)), {"tracker": "rutracker"}))
 
     def test_a_shared_copy_of_the_film_is_enough(self):
-        _results, backup = self.search("The Deer 1974", on=[film("The.Deer.1974.DVDRip")])
+        from torrent_finder.ui import table
+        results, backup = self.search("The Deer 1974", on=[film("The.Deer.1974.DVDRip")])
         backup.assert_not_called()
+        self.assertEqual(table.site_links(results), ())  # RuTracker wasn't needed: no link either
+
+    def test_a_film_nobody_has_opens_on_both_sites(self):
+        from torrent_finder.ui import table
+        results, _backup = self.search("The Deer 1974")
+        self.assertEqual(table.site_links(results), (open_films.browser_search_url("The Deer 1974"),
+                                                     knaben.rutracker_search_url("The Deer 1974")))
 
     def test_it_is_asked_when_the_film_is_missing_or_nobody_shares_it(self):
         for on in ([], [film("The.Deer.Hunter.1978.1080p")], [film("The Deer Hunter (BDrip 1080p)")], [film("The.Deer.1974.DVDRip", seeders=0)]):

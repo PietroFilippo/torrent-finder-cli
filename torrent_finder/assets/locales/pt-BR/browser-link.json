@@ -2,5 +2,5 @@
   "o open in your browser": "o abrir o site",
   "Opened in your browser.": "Aberto no seu navegador.",
   "Opened search {n} of {total} in your browser; o opens the next.": "Busca {n} de {total} aberta no seu navegador; o abre a próxima.",
-  "Could not open the browser; open the link below yourself.": "Não foi possível abrir o navegador; abra você mesmo o link abaixo."
+  "Could not open the browser. Open it yourself: {url}": "Não foi possível abrir o navegador. Abra você mesmo: {url}"
 }

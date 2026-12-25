@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
 from torrent_finder.providers.anime_provider import AnimeProvider
 from torrent_finder.providers.base import SearchEngine
-from torrent_finder.providers.rutracker_provider import browser_search_url
+from torrent_finder.knaben import rutracker_search_url
 from torrent_finder.providers.rutracker_provider import RuTrackerProvider
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_result import SearchResult
@@ -22,8 +22,8 @@ class FixtureAnime(AnimeProvider):
 
 
 def refused(query):
-    raise SearchError(f"{BLOCKED} Search it in your browser: {browser_search_url(query)}", status="blocked",
-                      browse_url=browser_search_url(query))
+    raise SearchError(f"{BLOCKED} Search it in your browser: {rutracker_search_url(query)}", status="blocked",
+                      browse_url=rutracker_search_url(query))
 
 
 class SiteProvider(RuTrackerProvider):
@@ -40,10 +40,10 @@ class BlockedInSearchTests(unittest.TestCase):
         diagnostic = next(d for d in results.session.diagnostics if d.engine == "RuTracker")
         self.assertEqual(diagnostic.status, "blocked")
         self.assertFalse(diagnostic.retryable)  # r can't pass a browser check
-        self.assertIn(f"{BLOCKED} Search it in your browser: {browser_search_url('Saki')}", results.notices)
+        self.assertIn(f"{BLOCKED} Search it in your browser: {rutracker_search_url('Saki')}", results.notices)
 
     def test_the_link_holds_exactly_what_was_typed(self):
-        self.assertIn("nm=Mahjong+H%C5%8Dr%C5%8Dki", browser_search_url("Mahjong Hōrōki"))
+        self.assertIn("nm=Mahjong+H%C5%8Dr%C5%8Dki", rutracker_search_url("Mahjong Hōrōki"))
 
 
 class ChallengeTests(unittest.TestCase):
@@ -67,13 +67,13 @@ class EmptyBecauseBlockedTests(unittest.TestCase):
 
     def search(self, *providers):
         results = SearchSession(list(providers), ["Mahjong"], combined=len(providers) > 1).run()
-        return results, f"{BLOCKED} Search it in your browser: {browser_search_url('Mahjong')}"
+        return results, f"{BLOCKED} Search it in your browser: {rutracker_search_url('Mahjong')}"
 
     def test_a_search_no_source_could_run_says_so(self):
         from torrent_finder.ui import table
         results, reason = self.search(SiteProvider())
         self.assertEqual(table.empty_search(results),
-                         table.EmptySearch("failed", (reason,), 1, (browser_search_url("Mahjong"),)))
+                         table.EmptySearch("failed", (reason,), 1, (rutracker_search_url("Mahjong"),)))
         self.assertEqual(table.results_status(0, 0, 0, 0, 1, frozenset(), failed=True), "search failed")
 
     def test_nothing_found_by_a_source_that_answered_is_still_no_results(self):

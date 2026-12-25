@@ -187,6 +187,7 @@ class Diagnostic:
     hint: str = ""  # the engine's advice for an empty result
     browse_url: str = ""  # the same search on the site, when it refused the app or found nothing here
     is_listing: bool = False  # browse_url is the title's own page there, not a search
+    partial: bool = False  # the app gets only part of that site, so its link is offered beside results too
 
     @property
     def retryable(self):
