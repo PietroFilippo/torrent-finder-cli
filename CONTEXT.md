@@ -162,7 +162,7 @@ multi-title / creator searches. `seeders`, `leechers`, and `size` are normalized
 to integers at construction.
 
 Source-specific acquisition identifiers live in `SearchResult.handle`:
-`rt_topic_id` (RuTracker), `fg_post_url` (FitGirl), `of_post_url` (Online-Fix),
+`rt_topic_id` (RuTracker, only in results saved before v0.14.0), `fg_post_url` (FitGirl), `of_post_url` (Online-Fix),
 `mdk_path` (Madokami), `lg_md5` (Libgen), `pg_book` (Project Gutenberg),
 `ia_item` (Internet Archive, books and films), `fd_package` (F-Droid),
 `tz_torrent_url` (Jackett/Prowlarr, stored with its API key emptied). During migration, `SearchResult` still behaves like a
@@ -192,7 +192,7 @@ in `acquisition.py` behind one interface
    (Apibay, Knaben, SolidTorrents, Nyaa, YTS — and any unregistered source).
 2. **magnet-lazy-resolve** (a resolver that knows why it failed raises
    `SearchError`, and the pick prints that reason) — hash lives on the topic/post page, fetched on
-   demand (`rutracker.resolve_info_hash`, `fitgirl.resolve_info_hash`), or in
+   demand (`fitgirl.resolve_info_hash`), or in
    a Jackett/Prowlarr row's `.torrent` (`torznab.resolve_info_hash`; rows that
    list an infohash or magnet need no request).
 3. **torrent-file-handoff** — no public magnet; fetch the `.torrent` and open
@@ -559,7 +559,8 @@ copies migrate only when the destination is absent, per integration, with newest
 fields kept together. Read failures never become a writable empty store; writes
 use an atomic replacement, and the file is read again when another window has
 saved it. Existing stable files, including explicit clears,
-win over legacy copies. Madokami and RuTracker refresh sessions when credentials
+win over legacy copies. Logins no integration has any more (`RETIRED_CREDENTIALS`)
+leave the file at the next start. Madokami refreshes its session when credentials
 change. `SearchError` carries actionable login failures through search fan-out
 to the UI. See [ADR-0012](docs/adr/0012-stable-credentials-and-safe-updates.md).
 
@@ -654,9 +655,8 @@ before its contents). Search runs in `search_session.py`, `search_control.py`
 (deadlines, Retry-After pauses), `search_diagnostics.py` and `search_errors.py`;
 rows are `search_result.py`; `search_profiles.py` holds named profiles. Source
 clients: `knaben.py`, `apibay_cache.py`, `nyaa.py` (catalog supplement),
-`fitgirl.py`, `online_fix.py`, `rutracker.py` (the login and search of the
-Cloudflare-blocked site, hidden behind `SITE_BLOCKED`: the RuTracker provider and
-the `backs_up_with_rutracker` engines ask Knaben's listing;
+`fitgirl.py`, `online_fix.py` (RuTracker has no client: its provider and the
+`backs_up_with_rutracker` engines ask Knaben's listing;
 [ADR-0037](docs/adr/0037-rare-films-and-rutracker-through-knaben.md)), `torznab.py`
 (the user's Jackett/Prowlarr, an engine only while its feed is saved;
 [ADR-0035](docs/adr/0035-rutracker-through-jackett-or-prowlarr.md)),

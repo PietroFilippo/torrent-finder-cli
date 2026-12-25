@@ -190,7 +190,9 @@ General Manga's Madokami without a login.
   series, music, books, software and games. rutracker.org shows Cloudflare's
   browser check to programs, and the app does not get around it. Its torrents
   are searched through Knaben's index instead: no login, and new uploads show up
-  within hours. Many names are in Russian, usually with the original title beside
+  within hours. The index is not complete: in a check against RuTracker's own
+  lists it had about six in ten of the film and series torrents, more of the
+  recent ones than of the old. Many names are in Russian, usually with the original title beside
   it. The few torrents Knaben lists without a hash can't be downloaded here: when
   a search finds nothing else, the notices name one and **o** opens its page.
   Otherwise **o** opens the search on rutracker.org; with several titles, each
@@ -771,7 +773,7 @@ creator search) and press **Enter**:
 - **Open all in your client**: **Esc** stops partway.
 - **Send selection to qBittorrent WebUI**: magnets and Online-Fix torrent files.
 - **Download all with aria2c**: one parallel process, no client needed.
-- **Copy all magnet links**: RuTracker and FitGirl links are resolved on demand.
+- **Copy all magnet links**: FitGirl links are resolved on demand.
   Items whose magnet couldn't be fetched are listed under **Grab manually**
   with their page.
 
@@ -1203,11 +1205,11 @@ What each one does (the variables are listed in the
   the ID would silently give anonymous results.
 - **Jimaku** (anime): a free API key (jimaku.cc → account settings) adds an anime
   subtitle lookup before subliminal; without it Anime uses subliminal alone.
-- **RuTracker** and **Jackett / Prowlarr** are listed only when you saved them
-  before. A RuTracker login isn't used now: the app searches its torrents without
-  one ([RuTracker](#providers-and-sources)). A saved Jackett or Prowlarr feed
-  keeps working, in the RuTracker row and in each category; both were hidden
-  because neither gets RuTracker past Cloudflare's check any more.
+- **Jackett / Prowlarr** is listed only when you saved a feed before. It keeps
+  working, in the RuTracker row and in each category; it was hidden because it no
+  longer gets RuTracker past Cloudflare's check.
+- **RuTracker** needs no login ([RuTracker](#providers-and-sources)). One saved by
+  an older version is deleted from the credentials file, since nothing uses it.
 - **Madokami**: an account is required; the whole site is behind a login.
 - **Online-Fix**: optional; search and download work without it.
 - **TMDB**: a free v3 API key (themoviedb.org → Settings → API) makes Movies &

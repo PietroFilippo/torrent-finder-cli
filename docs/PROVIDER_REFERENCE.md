@@ -293,17 +293,20 @@ Only Knaben has **Load more**.
 torrents in every category, no login
 ([ADR-0037](adr/0037-rare-films-and-rutracker-through-knaben.md)).
 
-- **Checked on 2026-12-23:** the newest rows were hours old, about nine in ten had
-  a hash, and searches answered in under a second (2,153 rows for `photoshop`, 284
-  for `berserk`). A row without a hash is only named, with its page, when nothing
+- **Coverage, checked on 2026-12-25** against RuTracker's own lists
+  (`api.rutracker.cc/v1/static/pvc`), by hash: 156 of 233 random film, series and
+  documentary torrents (88% of 2026's, 80% of 2024-2025's, 55 to 65% of older
+  ones), and 69 of 120 in other sections. A post reaches Knaben within about three
+  hours. Of ten freely licensed results, eight connected and two of those were
+  downloaded whole; two found no peer. A row without a hash is only named, with its page, when nothing
   else is found.
 - **The site blocks programs.** On 2026-12-09 `login.php`, `tracker.php` and
   `viewtopic.php` returned 403 with Cloudflare's browser check, the mirror
   rutracker.net did the same, and the official API answered "Temporarily
   disabled". The app does not get around the check. An empty search opens on the
   site with **o**.
-- **Hidden:** the app's own login and search (`rutracker.SITE_BLOCKED`), and
-  Jackett/Prowlarr unless a feed is saved
+- **Removed after v0.14.0:** the app's own login and search of the site.
+  Jackett/Prowlarr is hidden unless a feed is saved
   ([ADR-0035](adr/0035-rutracker-through-jackett-or-prowlarr.md)). On 2026-12-23
   Prowlarr 3.2.1 with FlareSolverr 3.5.2 was refused, its browser hidden or
   visible. A saved feed is searched beside the listing, here and in each category.
