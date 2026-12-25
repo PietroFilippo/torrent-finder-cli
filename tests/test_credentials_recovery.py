@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
-from torrent_finder import credentials, madokami, rutracker
+from torrent_finder import credentials, madokami
 from torrent_finder.providers.madokami_provider import MadokamiProvider
 from torrent_finder.search_errors import SearchError
 from isolation import isolate_store
@@ -102,29 +102,39 @@ class CredentialRecoveryTests(unittest.TestCase):
             self.assertEqual(old.read_text(), '{broken')
 
     def test_sessions_refresh_after_credentials_change_and_clear(self):
-        for module in (madokami, rutracker):
-            with self.subTest(provider=module.__name__):
-                config = module.__name__.split('.')[-1] + "_config"
-                first, second = Mock(), Mock()
-                first.auth = ("fixture", "first")
-                second.auth = ("fixture", "second")
-                with patch.object(module, "_session", None), \
-                     patch.object(module, config, side_effect=[
-                         {"username": "fixture", "password": "first"},
-                         {"username": "fixture", "password": "second"}, None]), \
-                     patch.object(module.requests, "Session", side_effect=[first, second]), \
-                     patch.object(rutracker, "_session_credentials", None), \
-                     patch.object(rutracker, "_blocked_until", 0.0), patch.object(rutracker, "_failed_login", ""), \
-                     patch.object(rutracker, "_login", side_effect=[(first, "ok"), (second, "ok")]):
-                    self.assertIs(module._get_session(), first)
-                    self.assertIs(module._get_session(), second)
-                    if module is rutracker:  # RuTracker explains a missing login instead of returning None
-                        with self.assertRaises(SearchError):
-                            module._get_session()
-                    else:
-                        self.assertIsNone(module._get_session())
-                first.close.assert_called_once()
-                second.close.assert_called_once()
+        first, second = Mock(), Mock()
+        first.auth = ("fixture", "first")
+        second.auth = ("fixture", "second")
+        with patch.object(madokami, "_session", None), \
+             patch.object(madokami, "madokami_config", side_effect=[
+                 {"username": "fixture", "password": "first"},
+                 {"username": "fixture", "password": "second"}, None]), \
+             patch.object(madokami.requests, "Session", side_effect=[first, second]):
+            self.assertIs(madokami._get_session(), first)
+            self.assertIs(madokami._get_session(), second)
+            self.assertIsNone(madokami._get_session())
+        first.close.assert_called_once()
+        second.close.assert_called_once()
+
+    def test_a_login_nothing_uses_any_more_leaves_the_file(self):
+        saved = {"madokami_username": "fixture", "rutracker_username": "old", "rutracker_password": "old-secret"}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "stable.json"
+            path.write_text(json.dumps(saved))
+            with patch.object(credentials, "_CRED_FILE", path), patch.object(credentials, "_file_cache", None), \
+                 patch.object(credentials, "_LEGACY_CRED_PATHS", []):
+                self.assertEqual(credentials.get_credential("MADOKAMI_USERNAME"), "fixture")
+                self.assertEqual(json.loads(path.read_text()), {"madokami_username": "fixture"})
+                before = path.stat().st_mtime_ns
+                with patch.object(credentials, "_file_cache", None):
+                    credentials.get_credential("MADOKAMI_USERNAME")
+                self.assertEqual(path.stat().st_mtime_ns, before)  # written once, not at every start
+            path.write_text(json.dumps(saved))
+            with patch.object(credentials, "_CRED_FILE", path), patch.object(credentials, "_file_cache", None), \
+                 patch.object(credentials, "_LEGACY_CRED_PATHS", []), \
+                 patch.object(credentials, "_write_file", side_effect=OSError("read-only")):
+                self.assertEqual(credentials.get_credential("MADOKAMI_USERNAME"), "fixture")
+                self.assertEqual(credentials.storage_problem(), "")
 
     def test_missing_login_is_carried_into_empty_search_diagnostics(self):
         from torrent_finder import main as app

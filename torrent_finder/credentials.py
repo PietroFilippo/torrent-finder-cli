@@ -18,7 +18,7 @@ import threading
 from contextlib import contextmanager
 from pathlib import Path
 
-from torrent_finder.credential_registry import credential_file_keys
+from torrent_finder.credential_registry import RETIRED_CREDENTIALS, credential_file_keys
 from torrent_finder.constants import legacy_data_paths, machine_state_path
 from torrent_finder.i18n import t
 
@@ -37,6 +37,7 @@ def _transaction():
 
 # Maps public env-var names to JSON keys, derived from the credential registry.
 _FILE_KEYS = credential_file_keys()
+_RETIRED_KEYS = {key.lower() for key in RETIRED_CREDENTIALS}
 
 _file_cache: dict | None = None
 _file_version = None  # identity of the file version _file_cache was read from
@@ -114,7 +115,15 @@ def _load_file() -> dict:
                 with _transaction():
                     _migrate_legacy_file()
                     _file_version = store._file_signature(str(_CRED_FILE))
-                    _file_cache = _read_credentials(_CRED_FILE) if _CRED_FILE.exists() else {}
+                    data = _read_credentials(_CRED_FILE) if _CRED_FILE.exists() else {}
+                    if _RETIRED_KEYS & data.keys():  # logins nothing uses any more leave the file
+                        data = {key: value for key, value in data.items() if key not in _RETIRED_KEYS}
+                        try:
+                            _write_file(data)
+                            _file_version = store._file_signature(str(_CRED_FILE))
+                        except OSError:
+                            pass  # a read-only file still works; the next start tries again
+                    _file_cache = data
                 _file_problem = ""
             except (OSError, ValueError):
                 # Do not cache a transient read error as an empty credential store.
@@ -231,9 +240,17 @@ def export_file_values() -> dict:
         return {env: data[key] for env, key in _FILE_KEYS.items() if isinstance(data.get(key), str)}
 
 
+def without_retired(values):
+    """A backup's values without the logins this version no longer has."""
+    if not isinstance(values, dict):
+        return values  # the caller says what is wrong with it
+    return {key: value for key, value in values.items() if key not in RETIRED_CREDENTIALS}
+
+
 def import_file_values(values: dict, *, replace=False) -> None:
     """One atomic credential-file transaction; environment overrides still win."""
     global _file_cache, _file_problem
+    values = without_retired(values)
     if (not isinstance(values, dict) or set(values) - set(_FILE_KEYS)
             or any(not isinstance(value, str) for value in values.values())):
         raise ValueError(t("Invalid credential backup"))
@@ -262,15 +279,6 @@ def addic7ed_config() -> dict | None:
 def jimaku_api_key() -> str | None:
     """Jimaku API key for anime subtitle lookups, or None if unset."""
     return get_credential("JIMAKU_API_KEY")
-
-
-def rutracker_config() -> dict | None:
-    """Username/password for the RuTracker provider, or None when unset."""
-    username = get_credential("RUTRACKER_USERNAME")
-    password = get_credential("RUTRACKER_PASSWORD")
-    if not username or not password:
-        return None
-    return {"username": username, "password": password}
 
 
 def madokami_config() -> dict | None:

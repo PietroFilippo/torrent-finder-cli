@@ -47,7 +47,7 @@ class CredentialsI18nTests(unittest.TestCase):
                 self.assertEqual(field.file_key, "opensubtitles_username")
                 self.assertEqual(field.display_label(), i18n.t("Username"))
                 self.assertEqual(spec.display_name(), i18n.t(spec.name))
-                for credential_id in ("qbittorrent", "opensubtitles", "rutracker", "online_fix"):
+                for credential_id in ("qbittorrent", "opensubtitles", "online_fix"):
                     proper = get_credential_spec(credential_id)
                     self.assertEqual(proper.display_name(), proper.name)
 

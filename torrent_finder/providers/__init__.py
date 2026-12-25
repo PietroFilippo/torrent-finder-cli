@@ -121,8 +121,8 @@ GAMES_GROUP = ProviderGroup(
     children=[_game, _online_fix, _fitgirl],
 )
 
-# The "Software" umbrella collects the three app sources so they don't crowd the
-# top-level list. Picking it drills into Desktop / Mobile / RuTracker.
+# The "Software" umbrella collects the app sources so they don't crowd the
+# top-level list. Picking it drills into Desktop / Mobile.
 SOFTWARE_GROUP = ProviderGroup(
     name=N_("Software"),
     icon="💿",

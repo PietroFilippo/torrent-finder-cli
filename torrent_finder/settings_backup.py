@@ -207,7 +207,8 @@ def read_backup(path, *, credentials=False):
         raise ValueError(t("Wrong backup type or unsupported version"))
     data = document.get("data")
     if credentials:
-        from torrent_finder.credentials import _FILE_KEYS
+        from torrent_finder.credentials import _FILE_KEYS, without_retired
+        data = without_retired(data)
         _object(data, _FILE_KEYS)
         if any(not isinstance(v, str) for v in data.values()):
             raise ValueError(t("Invalid credential values"))

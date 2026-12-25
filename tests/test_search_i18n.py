@@ -147,14 +147,14 @@ class SearchLanguageTests(unittest.TestCase):
         self.assertEqual(trace.failures, [("error", "A fonte retornou HTTP 429.")])
 
     def test_credentials_status_is_translated_only_in_the_diagnostics_row(self):
-        spec = SimpleNamespace(id="rutracker", name="RuTracker", status=lambda: "not set", is_listed=lambda: True)
+        spec = SimpleNamespace(id="madokami", name="Madokami", status=lambda: "not set", is_listed=lambda: True)
         session = SimpleNamespace(can_retry=True, can_load_more=False, queries=["Dune"],
-                                  page_states=lambda: (), diagnostics=[Diagnostic("Movies", "RuTracker", "Dune", 0, "missing_login")])
+                                  page_states=lambda: (), diagnostics=[Diagnostic("Manga", "Madokami", "Dune", 0, "missing_login")])
         with patch("torrent_finder.credential_registry.CREDENTIAL_REGISTRY", [spec]), \
                 patch.object(screen, "arrow_select", return_value=None) as select:
             screen.diagnostics_menu(session)
         self.assertEqual(spec.status(), "not set")
-        self.assertEqual(next(item for item in select.call_args.args[0] if item.label == "RuTracker").hint,
+        self.assertEqual(next(item for item in select.call_args.args[0] if item.label == "Madokami").hint,
                          "não configurado")
 
     def test_bookmark_storage_keeps_names_profiles_and_refresh_status_in_english(self):

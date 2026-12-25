@@ -215,8 +215,8 @@ class MagnetDirect:
     def batch_item(self, result, *, download_dir, cancel_event, set_status) -> BatchItemOutcome:
         magnet, reason = self.magnet_or_reason(result)
         if not magnet:
-            # The listing's page still has it (a FitGirl post, a RuTracker topic); the
-            # reason (a removed post, RuTracker's check) goes into the summary.
+            # The listing's page still has it (a FitGirl post); the reason (a removed
+            # post, a refused Jackett key) goes into the summary.
             return BatchItemOutcome(ok=False, manual_url=result.get("page_url") or "", note=reason)
         from torrent_finder.downloader import open_magnet
         try:
@@ -280,8 +280,8 @@ class MagnetLazyResolve(MagnetDirect):
     Subclasses supply ``_resolve`` (a network call returning the hash or
     None), plus the status/error copy for the interactive pick. A resolver
     that knows why it failed raises ``SearchError`` with the reason, which is
-    shown instead of the generic ``error_text`` (RuTracker's Cloudflare check,
-    a refused Jackett key); one that returns None gets ``error_text``.
+    shown instead of the generic ``error_text`` (a removed post, a refused
+    Jackett key); one that returns None gets ``error_text``.
     """
 
     style = "magnet-lazy-resolve"
@@ -327,14 +327,22 @@ class MagnetLazyResolve(MagnetDirect):
         return PickOutcome("menu", build_magnet(real_hash, result.get("name", "Unknown")))
 
 
-class RuTrackerAcquisition(MagnetLazyResolve):
+class OldRuTrackerAcquisition(MagnetLazyResolve):
+    """Rows saved by versions that searched rutracker.org with a login (bookmarks,
+    history): a topic number, not a hash, unless one was fetched back then. The
+    login is gone, so the topic's page is all there is. RuTracker's torrents now
+    come from Knaben as ordinary magnets."""
+
     label = "RuTracker"  # i18n: ignore — stable identity, source/tool data or public English value
-    # rutracker.resolve_info_hash says why it failed; this is for a row without a topic.
-    error_text = N_("Couldn't get the magnet from RuTracker: the result names no topic.")
 
     def _resolve(self, result) -> str | None:
-        from torrent_finder import rutracker
-        return rutracker.resolve_info_hash(result.get("rt_topic_id") or result.get("info_hash"))
+        import re
+        from torrent_finder.search_errors import SearchError
+        info_hash = str(result.get("info_hash") or "")
+        if re.fullmatch(r"[0-9a-fA-F]{40}", info_hash):
+            return info_hash
+        raise SearchError(t("This saved result needs a RuTracker login, which the app no longer has. Search the title "
+                            "again, or open its page: {url}", url=result.get("page_url") or "https://rutracker.org"))
 
 
 class FitGirlAcquisition(MagnetLazyResolve):
@@ -1029,7 +1037,7 @@ class FDroidAcquisition:
 # magnet-direct (Apibay, Knaben, SolidTorrents, Nyaa, YTS, …).
 _DEFAULT = MagnetDirect()
 _BY_SOURCE = {
-    "RuTracker": RuTrackerAcquisition(),
+    "RuTracker": OldRuTrackerAcquisition(),
     "FitGirl": FitGirlAcquisition(),
     "Online-Fix": OnlineFixAcquisition(),
     "Madokami": MadokamiAcquisition(),

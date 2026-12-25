@@ -12,7 +12,6 @@
   "Save a Jackett or Prowlarr feed URL and API key in Credentials.": "Salve em Credenciais a URL de um feed do Jackett ou do Prowlarr e a chave de API.",
   "That address answered, but not as a Torznab feed. Copy the feed from Jackett or Prowlarr.": "Esse endereço respondeu, mas não como um feed Torznab. Copie o feed do Jackett ou do Prowlarr.",
   "Torznab feed URL (Copy Torznab Feed in Jackett or Prowlarr)": "URL do feed Torznab (Copy Torznab Feed no Jackett ou no Prowlarr)",
-  "{reason} Search it in your browser: {url}": "{reason} Busque no seu navegador: {url}",
   "Apps & programs — Desktop or Mobile (Android).": "Aplicativos e programas — Computador ou Celular (Android).",
   "Jackett/Prowlarr is off here: turn it on in Filters & engines to search your feed (such as RuTracker) in this category too.": "Jackett/Prowlarr está em Nunca aqui: ative-o em Filtros e mecanismos para buscar no seu feed (como o RuTracker) nesta categoria também.",
   "RuTracker can be searched here too, through your own Jackett or Prowlarr: save its Torznab feed in Credentials → Jackett / Prowlarr.": "O RuTracker também pode ser buscado aqui, pelo seu próprio Jackett ou Prowlarr: salve o feed Torznab dele em Credenciais → Jackett / Prowlarr.",
