@@ -11,7 +11,8 @@ from unittest.mock import Mock, patch
 from rich.console import Console
 
 import isolation  # noqa: F401 — redirects persistence before app modules load
-from torrent_finder import fdroid, i18n, knaben, madokami, nyaa, online_fix, rutracker, state, updates
+from torrent_finder import fdroid, i18n, knaben, madokami, nyaa, online_fix, state, updates
+from torrent_finder.search_diagnostics import challenge
 from torrent_finder.providers.madokami_provider import MadokamiProvider
 from torrent_finder.providers.rutracker_provider import RuTrackerProvider
 from torrent_finder.search_diagnostics import RequestTrace
@@ -198,20 +199,6 @@ class AdapterTranslationTests(unittest.TestCase):
                 self.assertEqual(diagnostic.status, status)
                 self.assertIn(words, diagnostic.message)
 
-    def test_rutracker_error_statuses_are_independent_of_language(self):
-        for reason, status in (("blocked", "blocked"), ("captcha", "login_error"),
-                               ("rejected", "rejected_login"), ("unreachable", "error"),
-                               ("unexpected", "error")):
-            with self.subTest(reason=reason):
-                error = rutracker._login_error(reason)
-                self.assertEqual(error.status, status)
-                self.assertNotEqual(str(error), rutracker._LOGIN_ERRORS[reason][0])
-                with patch.object(rutracker, "_get_session", side_effect=error):
-                    provider = RuTrackerProvider()
-                    provider.engines[0].search_fn = provider._search_rutracker  # the site itself (rutracker.SITE_BLOCKED)
-                    results = SearchSession([provider], ["Saki"]).run()
-                self.assertEqual(results.session.diagnostics[0].status, status)
-
     def test_madokami_saved_names_stay_english_with_separate_display_labels(self):
         base = "/Manga/O/ON/ONE_/One%20Piece"
         for path, english, portuguese in (
@@ -247,13 +234,10 @@ class AdapterTranslationTests(unittest.TestCase):
                 ok, message = madokami.test_credentials("user", "password")
             self.assertIs(ok, expected)
             self.assertNotIn("successful", message)
-        with patch.object(rutracker, "_login", return_value=(None, "blocked")):
-            self.assertEqual(rutracker.test_credentials("user", "password"),
-                             (None, "A verificação da Cloudflare no RuTracker bloqueou o app — credenciais não testadas"))
 
     def test_site_english_markers_still_parse_in_portuguese(self):
         self.assertEqual(online_fix._cooldown_seconds("Try search in 10 seconds"), 10)
-        self.assertTrue(rutracker._is_challenge(Mock(headers={}, status_code=403, text="Just a moment")))
+        self.assertEqual(challenge(Mock(headers={}, status_code=403, text="Just a moment")), "Cloudflare")
         response = Mock(text="No results found", status_code=200)
         with patch.object(nyaa, "search_request", return_value=response):
             self.assertEqual(nyaa.search_page("query", "1_2", 2), [])

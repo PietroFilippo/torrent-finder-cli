@@ -29,7 +29,6 @@ class CredentialRegistryTests(unittest.TestCase):
                 "opensubtitles",
                 "addic7ed",
                 "jimaku",
-                "rutracker",
                 "torznab",
                 "online_fix",
                 "madokami",
@@ -114,11 +113,6 @@ class CredentialVerifierTests(unittest.TestCase):
                 ("ADDIC7ED_USERNAME", "ADDIC7ED_PASSWORD"),
             ),
             ("jimaku", "torrent_finder.jimaku.validate_key", ("JIMAKU_API_KEY",)),
-            (
-                "rutracker",
-                "torrent_finder.rutracker.test_credentials",
-                ("RUTRACKER_USERNAME", "RUTRACKER_PASSWORD"),
-            ),
             ("torznab", "torrent_finder.torznab.verify", ("TORZNAB_URL", "TORZNAB_APIKEY")),
             (
                 "online_fix",
@@ -187,15 +181,14 @@ class CredentialMenuTests(unittest.TestCase):
 
         items = select.call_args.args[0]
         rendered_specs = [item.value for item in items if isinstance(item.value, CredentialSpec)]
-        hidden = {"rutracker", "torznab"}  # nothing uses them now
-        self.assertEqual(rendered_specs, [spec for spec in CREDENTIAL_REGISTRY if spec.id not in hidden])
+        self.assertEqual(rendered_specs, [spec for spec in CREDENTIAL_REGISTRY if spec.id != "torznab"])
 
-    def test_an_unused_login_is_listed_while_something_is_saved(self):
+    def test_a_feed_is_listed_while_something_is_saved(self):
         from torrent_finder.credential_registry import listed_credentials
-        for key, listed in (("RUTRACKER_PASSWORD", "rutracker"), ("TORZNAB_URL", "torznab")):
-            with self.subTest(key=key), \
-                 patch.object(credentials, "get_credential", side_effect=lambda name: "saved" if name == key else None):
-                self.assertEqual({"rutracker", "torznab"} & {spec.id for spec in listed_credentials()}, {listed})
+        for saved in ("", "TORZNAB_URL"):
+            with self.subTest(saved=saved), \
+                 patch.object(credentials, "get_credential", side_effect=lambda name: "x" if name == saved else None):
+                self.assertEqual("torznab" in {spec.id for spec in listed_credentials()}, bool(saved))
 
 
 if __name__ == "__main__":

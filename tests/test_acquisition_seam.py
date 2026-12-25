@@ -115,9 +115,9 @@ class PickTests(unittest.TestCase):
         self.assertIn("e" * 40, out.magnet)
 
     def test_lazy_pick_persists_resolved_hash_on_result(self):
-        r = SearchResult(name="Ru", info_hash="123", source="RuTracker",
-                         handle={"rt_topic_id": "9"})
-        with patch("torrent_finder.rutracker.resolve_info_hash", return_value="d" * 40):
+        r = SearchResult(name="Game", info_hash="fg:9", source="FitGirl",
+                         handle={"fg_post_url": "https://example.test/game"})
+        with patch("torrent_finder.fitgirl.resolve_info_hash", return_value="d" * 40):
             out = acquisition.for_result(r).pick(r)
         self.assertEqual(out.action, "menu")
         self.assertIn("d" * 40, out.magnet)

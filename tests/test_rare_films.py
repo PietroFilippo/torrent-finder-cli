@@ -12,14 +12,14 @@ from urllib.parse import parse_qs, urlsplit
 import requests
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
-from torrent_finder import acquisition, credentials, knaben, open_films, rutracker
+from torrent_finder import acquisition, credentials, knaben, open_films
 from torrent_finder.providers.anime_provider import AnimeProvider
 from torrent_finder.providers.book_provider import BookProvider
 from torrent_finder.providers.game_provider import GameProvider
 from torrent_finder.providers.manga_provider import MangaProvider
 from torrent_finder.providers.mobile_provider import MobileProvider
 from torrent_finder.providers.movie_provider import MovieProvider
-from torrent_finder.providers.rutracker_provider import RuTrackerProvider
+from torrent_finder.providers.rutracker_provider import RuTrackerProvider, browser_search_url
 from torrent_finder.providers.software_provider import SoftwareProvider
 from torrent_finder.resolvers import movies, tmdb, wikidata
 from torrent_finder.resolvers.failures import CatalogError
@@ -76,8 +76,7 @@ class KnabenTrackerTests(unittest.TestCase):
 
 class RuTrackerTests(unittest.TestCase):
     def test_it_searches_every_category_without_a_login(self):
-        with patch.object(knaben, "search", return_value=[film("Memórias do Cárcere")]) as search, \
-             patch.object(rutracker, "_login", side_effect=AssertionError("no login")):
+        with patch.object(knaben, "search", return_value=[film("Memórias do Cárcere")]) as search:
             results = SearchSession([RuTrackerProvider()], ["Memórias do Cárcere"]).run()
         self.assertEqual(len(results), 1)
         self.assertEqual((search.call_args.args[1:], search.call_args.kwargs), ((), {"tracker": "rutracker"}))
@@ -86,7 +85,7 @@ class RuTrackerTests(unittest.TestCase):
         from torrent_finder.ui import table
         with patch.object(knaben, "search", return_value=[]):
             results = SearchSession([RuTrackerProvider()], ["Mahjong Horoki"]).run()
-        page = rutracker.browser_search_url("Mahjong Horoki")
+        page = browser_search_url("Mahjong Horoki")
         self.assertEqual(table.empty_search(results), table.EmptySearch(links=(page,)))
         self.assertIn("o opens it on rutracker.org", table.empty_reason_line(table.empty_search(results)))
         self.assertTrue(any(page in notice for notice in results.notices))
@@ -112,12 +111,7 @@ class RuTrackerTests(unittest.TestCase):
         with patch.object(knaben.requests, "get", side_effect=requests.ConnectionError("down")):
             results = SearchSession([RuTrackerProvider()], ["Saki"]).run()
         empty = table.empty_search(results)
-        self.assertEqual((empty.kind, empty.links), ("failed", (rutracker.browser_search_url("Saki"),)))
-
-    def test_the_direct_engine_comes_back_with_one_switch(self):
-        self.assertEqual([e.name for e in RuTrackerProvider().engines], ["RuTracker"])
-        with patch.object(rutracker, "SITE_BLOCKED", False):
-            self.assertEqual([e.name for e in RuTrackerProvider().engines], ["RuTracker", "rutracker.org"])
+        self.assertEqual((empty.kind, empty.links), ("failed", (browser_search_url("Saki"),)))
 
 
 class BackupEngineTests(unittest.TestCase):

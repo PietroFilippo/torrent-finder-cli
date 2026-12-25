@@ -1,3 +1,4 @@
+import json
 import io
 import tempfile
 import unittest
@@ -228,17 +229,28 @@ class BackupTests(IsolatedState):
             backup.read_backup(target)
 
     def test_separate_credential_transfer_excludes_env_and_preserves_on_failure(self):
-        credentials.save_credentials({"RUTRACKER_USERNAME": "saved-user", "RUTRACKER_PASSWORD": "saved-pass"})
+        credentials.save_credentials({"MADOKAMI_USERNAME": "saved-user", "MADOKAMI_PASSWORD": "saved-pass"})
         path = self.root / "secrets.json"
-        with patch.dict("os.environ", {"RUTRACKER_PASSWORD": "environment-secret"}):
+        with patch.dict("os.environ", {"MADOKAMI_PASSWORD": "environment-secret"}):
             backup.export_credentials(path)
         self.assertNotIn("environment-secret", path.read_text())
         values = backup.read_backup(path, credentials=True)
         credentials.import_file_values(values, replace=True)
         old = credentials._CRED_FILE.read_bytes()
         with patch.object(credentials.os, "replace", side_effect=OSError("failure")), self.assertRaises(OSError):
-            credentials.import_file_values({"RUTRACKER_PASSWORD": "new"}, replace=True)
+            credentials.import_file_values({"MADOKAMI_PASSWORD": "new"}, replace=True)
         self.assertEqual(credentials._CRED_FILE.read_bytes(), old)
+
+    def test_a_backup_with_a_login_the_app_dropped_still_imports(self):
+        path = self.root / "old-secrets.json"
+        path.write_text(json.dumps({"format": "torrent-finder-credentials", "version": 1, "data": {
+            "RUTRACKER_USERNAME": "old", "RUTRACKER_PASSWORD": "old-secret", "TMDB_API_KEY": "key"}}))
+        values = backup.read_backup(path, credentials=True)
+        self.assertEqual(values, {"TMDB_API_KEY": "key"})
+        credentials.import_file_values({**values, "RUTRACKER_PASSWORD": "old-secret"}, replace=True)
+        self.assertEqual(credentials.export_file_values(), {"TMDB_API_KEY": "key"})
+        with self.assertRaises(ValueError):
+            credentials.import_file_values({"UNKNOWN": "x"})
 
     def test_import_preview_cancel_is_read_only(self):
         self.initial()

@@ -13,8 +13,8 @@ import requests
 from rich.console import Console
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
-from torrent_finder import acquisition, credential_registry, knaben, rutracker, torznab
-from torrent_finder.providers.rutracker_provider import RuTrackerProvider
+from torrent_finder import acquisition, credential_registry, knaben, torznab
+from torrent_finder.providers.rutracker_provider import RuTrackerProvider, browser_search_url
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_session import SearchSession
 
@@ -222,12 +222,11 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(self.engines(False), ["RuTracker"])
         self.assertEqual(self.engines(True), ["RuTracker", "Jackett/Prowlarr"])
 
-    def test_a_search_never_asks_the_blocked_site(self):
+    def test_the_feeds_rows_join_the_listing(self):
         rows = [torznab.SearchResult(name="Mahjong Hourouki", info_hash="a" * 40, source="Jackett/Prowlarr")]
         with patch.object(torznab, "configured", return_value=True), \
              patch.object(torznab, "search", return_value=rows), \
-             patch.object(knaben, "search", return_value=[]), \
-             patch.object(rutracker, "search", side_effect=AssertionError("the site is not asked")):
+             patch.object(knaben, "search", return_value=[]):
             results = SearchSession([RuTrackerProvider()], ["Mahjong Hourouki"]).run()
         self.assertEqual([r.name for r in results], ["Mahjong Hourouki"])
 
@@ -239,18 +238,10 @@ class ProviderTests(unittest.TestCase):
              patch.object(knaben, "search", return_value=[]):
             provider = RuTrackerProvider()
             results = SearchSession([provider], ["Mahjong"]).run()
-        self.assertTrue(any(rutracker.browser_search_url("Mahjong") in notice for notice in results.notices))
+        self.assertTrue(any(browser_search_url("Mahjong") in notice for notice in results.notices))
         shown = [*results.notices, provider.search_note, *(e.description for e in provider.engines),
                  *(tip.text for tip in tips.iter_tips()), *(spec.name for spec in listed_credentials())]
         self.assertEqual([text for text in shown if re.search("jackett|prowlarr", text, re.I)], [])
-
-    def test_only_the_problems_a_browser_solves_get_a_link(self):
-        rejected = rutracker._login_error("rejected")
-        with patch.object(rutracker, "_get_session", side_effect=rejected):
-            with self.assertRaises(SearchError) as caught:
-                rutracker.search("x")
-        self.assertNotIn("browser", str(caught.exception))
-        self.assertIn("nm=Mahjong+H%C5%8Dr%C5%8Dki", rutracker.browser_search_url("Mahjong Hōrōki"))
 
 
 class CredentialTests(unittest.TestCase):

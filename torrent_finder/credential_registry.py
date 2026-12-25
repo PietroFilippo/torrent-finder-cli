@@ -76,8 +76,8 @@ class CredentialSpec:
     limit: str = ""
     howto: tuple[str, ...] = ()
     tip: str = ""
-    # Nothing uses this login while its site refuses programs: it is listed only
-    # when something is saved, so that it can still be changed or removed.
+    # Of little use to new users for now (ADR-0037): listed only when something
+    # is saved, so that it can still be changed or removed.
     listed_when_saved: bool = False
 
     def is_listed(self) -> bool:
@@ -107,7 +107,7 @@ class CredentialSpec:
 
         ``name`` stays English: other screens match it against engine names.
         """
-        if self.name in {"qBittorrent WebUI", "OpenSubtitles.com", "RuTracker", "Online-Fix"}:
+        if self.name in {"qBittorrent WebUI", "OpenSubtitles.com", "Online-Fix"}:
             return self.name  # proper names, including in the pseudo-locale
         return t(self.name)
 
@@ -188,15 +188,6 @@ def _verify_jimaku(values: Mapping[str, str | None]) -> VerificationResult:
     from torrent_finder.jimaku import validate_key
 
     return validate_key(_required_value(values, "JIMAKU_API_KEY"))
-
-
-def _verify_rutracker(values: Mapping[str, str | None]) -> VerificationResult:
-    from torrent_finder import rutracker
-
-    return rutracker.test_credentials(
-        _required_value(values, "RUTRACKER_USERNAME"),
-        _required_value(values, "RUTRACKER_PASSWORD"),
-    )
 
 
 def _verify_torznab(values: Mapping[str, str | None]) -> VerificationResult:
@@ -293,22 +284,6 @@ CREDENTIAL_REGISTRY: tuple[CredentialSpec, ...] = (
         name=N_("Jimaku (anime)"),
         fields=(CredentialField("JIMAKU_API_KEY", N_("API key"), secret=True),),
         verifier=_verify_jimaku,
-    ),
-    CredentialSpec(
-        id="rutracker",
-        category=N_("Search provider logins"),
-        icon="🧲",
-        name="RuTracker",  # i18n: ignore (a name)
-        fields=(
-            CredentialField("RUTRACKER_USERNAME", N_("Username")),
-            CredentialField("RUTRACKER_PASSWORD", N_("Password"), secret=True),
-        ),
-        verifier=_verify_rutracker,
-        limit=N_(
-            "Not used now: rutracker.org blocks programs, and the app searches RuTracker's torrents "
-            "without a login. You can remove it."
-        ),
-        listed_when_saved=True,
     ),
     CredentialSpec(
         id="torznab",
@@ -428,6 +403,12 @@ _CREDENTIALS_BY_ID = _build_credential_index()
 def get_credential_spec(credential_id: str) -> CredentialSpec | None:
     """Return a registry entry by its stable id."""
     return _CREDENTIALS_BY_ID.get(credential_id)
+
+
+# Logins earlier versions saved and nothing uses any more. A password isn't kept
+# for nothing: the credential file drops them, and a backup that holds them still
+# imports. RuTracker's went after v0.14.0: its site refuses programs, logged in or not.
+RETIRED_CREDENTIALS = ("RUTRACKER_USERNAME", "RUTRACKER_PASSWORD")
 
 
 def credential_file_keys() -> dict[str, str]:

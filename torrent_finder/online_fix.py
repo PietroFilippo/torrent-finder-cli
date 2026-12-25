@@ -1,13 +1,12 @@
 """Online-Fix.me search client — login + HTML scrape (no official API).
 
 online-fix.me hosts "online fixes" — co-op / multiplayer cracks (Steam emulators
-like Goldberg / OnlineFix) bundled with games. Unlike RuTracker it needs no login
+like Goldberg / OnlineFix) bundled with games. It needs no login
 (see below), and it never exposes a public magnet: games are distributed as
 **.torrent files on online-fix's own (private) tracker**, plus password-protected
 multi-part archives (the archive password is always ``online-fix.me``).
 
-So this module mirrors ``rutracker.py`` in shape but stops one step short of a
-magnet, because there is no public info hash to feed the existing download
+So this module stops one step short of a magnet, because there is no public info hash to feed the existing download
 pipeline:
 
   1. scrape the public DLE search listing for game posts (title + post URL) with
@@ -125,8 +124,7 @@ def _do_login(session: requests.Session, username: str, password: str) -> None:
     to the login form as a hidden field, then submits to ``/``. We replicate that
     exactly — GET homepage (session cookies) → GET authtoken → POST the form with
     ``login_name`` / ``login_password`` / ``login=submit`` plus the token field.
-    Without the token DLE silently refuses the login. UTF-8 throughout (unlike
-    RuTracker's cp1251). Raises ``requests.RequestException`` on a network error.
+    Without the token DLE silently refuses the login. UTF-8 throughout. Raises ``requests.RequestException`` on a network error.
     """
     session.get(_BASE + "/", timeout=25)
     data = {"login_name": username, "login_password": password, "login": "submit"}

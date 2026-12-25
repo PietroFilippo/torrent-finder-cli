@@ -394,8 +394,8 @@ def _print_skipped(count: int) -> None:
 def _batch_copy_magnets(results: list, idxs: list[int]) -> None:
     """Copy the selection's magnet links to the clipboard.
 
-    Online-Fix and Madokami entries have no magnet and are skipped; RuTracker
-    and FitGirl magnets are resolved on demand (so this can take a moment);
+    Online-Fix and Madokami entries have no magnet and are skipped;
+    FitGirl magnets are resolved on demand (so this can take a moment);
     one that couldn't be fetched is listed with its page.
     """
     magnets: list[str] = []
@@ -458,8 +458,8 @@ def _batch_aria2(provider, results: list, idxs: list[int]) -> str:
     """Download every selected torrent that has a magnet with one aria2c process.
 
     The client-free batch path (parallel, single process). Online-Fix and
-    Madokami entries have no magnet and are skipped; RuTracker and FitGirl
-    magnets are resolved on demand.
+    Madokami entries have no magnet and are skipped; FitGirl magnets are
+    resolved on demand.
     """
     from torrent_finder.downloader import download_many_with_aria2
     from torrent_finder.ui.prompts import download_dir_ready

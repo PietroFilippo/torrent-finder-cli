@@ -36,21 +36,16 @@ class MagnetForContractTests(unittest.TestCase):
             self.main._magnet_for({"name": "Manga", "source": "Madokami"})
         )
 
-    def test_magnet_for_rutracker_resolves_lazy_hash_from_topic_id(self):
-        resolved = "b" * 40
-        with patch("torrent_finder.rutracker.resolve_info_hash", return_value=resolved) as resolve:
-            magnet = self.main._magnet_for(
-                SearchResult(
-                    name="Ru Result",
-                    info_hash="123",
-                    source="RuTracker",
-                    handle={"rt_topic_id": "987"},
-                )
-            )
-
-        resolve.assert_called_once_with("987")
-        self.assertTrue(magnet.startswith("magnet:?xt=urn:btih:" + resolved))
-        self.assertIn("&dn=Ru%20Result&", magnet)
+    def test_an_old_rutracker_row_never_becomes_a_magnet_of_its_topic_number(self):
+        from torrent_finder import acquisition
+        row = SearchResult(name="Ru Result", info_hash="123", source="RuTracker", handle={"rt_topic_id": "987"},
+                           page_url="https://rutracker.org/forum/viewtopic.php?t=987")
+        magnet, reason = acquisition.for_result(row).magnet_or_reason(row)
+        self.assertIsNone(magnet)
+        self.assertIn("open its page: https://rutracker.org/forum/viewtopic.php?t=987", reason)
+        self.assertIsNone(self.main._magnet_for(row))
+        row.info_hash = "b" * 40  # fetched while the login worked
+        self.assertIn("btih:" + "b" * 40, self.main._magnet_for(row))
 
     def test_magnet_for_fitgirl_resolves_lazy_hash_from_post_url(self):
         resolved = "c" * 40

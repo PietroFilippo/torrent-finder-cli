@@ -2117,7 +2117,7 @@ def batch_download_menu(count: int, copyable: int) -> "str | None":
             hint=("" if copyable > 0 else t("no magnet links in this selection")),
             description=(
                 t("Copy the magnets to your clipboard. Online-Fix / Madokami / book library / F-Droid entries have "
-                "no magnet and are skipped; RuTracker / FitGirl links are resolved on demand.")
+                "no magnet and are skipped; FitGirl links are resolved on demand.")
             ),
         ),
         SelectItem(
@@ -2160,7 +2160,7 @@ def _provider_note(provider) -> str:
 
 
 def _provider_group_menu(group, focus=None) -> object | None:
-    """Submenu for a provider group (e.g. Software → Desktop / Mobile / RuTracker).
+    """Submenu for a provider group (e.g. Software → Desktop / Mobile).
 
     Returns the chosen child provider, or None to go back to the provider list.
     Mirrors the main screen: F opens a child's filter menu, Esc/Back returns None.
@@ -2578,7 +2578,7 @@ def provider_select_prompt(
                        description=t("Bookmarks, alternate titles, topic discovery, backup and more.")),
             SelectItem(t("Credentials"), value="__credentials__", hint=_credentials_hint(),
                        description=t("Manage subtitle logins (OpenSubtitles / Addic7ed / Jimaku), search-provider "
-                                   "logins (RuTracker / Online-Fix / Madokami), and the optional TMDB / IGDB "
+                                   "logins (Online-Fix / Madokami), and the optional TMDB / IGDB "
                                    "creator-search upgrades."),
                        inspect=inspector.credentials),
             SelectItem(t("Download folder"), value="__download_dir__", hint=_folder_hint(get_download_dir()),
