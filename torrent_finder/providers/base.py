@@ -159,9 +159,12 @@ class SearchEngine:
     available: Callable[[], bool] | None = None
     # Shown in Filters & engines while this engine is highlighted.
     description: str = ""
-    # The same search on the source's own site, which **o** opens when this
-    # engine found nothing: the site may hold what the app doesn't list.
+    # The same search on the source's own site, which **o** opens when nothing
+    # was found: the site may hold what the app doesn't list.
     browse_fn: Callable[[str], str] | None = None
+    # The app gets only part of the site's listings (RuTracker's, from an index):
+    # the link is offered beside results too.
+    partial: bool = False
 
     @property
     def available_modes(self) -> tuple[str, ...]:
@@ -287,6 +290,7 @@ class BaseProvider(ABC):
         if self.backs_up_with_rutracker:
             self.engines.append(SearchEngine(
                 "RuTracker", "🧲", self._search_rutracker_listing, enabled=False, emergency_fallback=True,  # i18n: ignore — service/engine identity
+                browse_fn=knaben.rutracker_search_url, partial=True,
                 description=_RUTRACKER_BACKUP))
         if self.torznab_categories:
             from torrent_finder import torznab

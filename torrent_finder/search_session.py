@@ -290,7 +290,8 @@ class SearchSession:
             browse_url = page.page_url
             hint = t("{site} lists “{name}”, but the app can't get its torrent. Open its page in your browser: {url}",
                      site=urlsplit(browse_url).netloc, name=page.name, url=browse_url)
-        elif not rows and not browse_url and task.engine.browse_fn and status not in {"interrupted", "skipped"}:
+        elif (task.engine.browse_fn and not browse_url and (task.engine.partial or not rows)
+              and status not in {"interrupted", "skipped"}):
             # The typed title's search, once for all its spellings.
             browse_url = task.engine.browse_fn(typed)
             hint = hint or t("{site} may have more than the app lists. Search it in your browser: {url}",
@@ -308,7 +309,7 @@ class SearchSession:
                              cached=sum(bool(r.get("apibay_cached_at")) for r in rows),
                              requests=trace.requests, attempt=task.diagnostic.attempt + 1,
                              filters="; ".join(descriptions), hint=hint, browse_url=browse_url,
-                             is_listing=page is not None)
+                             is_listing=page is not None, partial=task.engine.partial)
         return rows, more, diagnostic
 
     def _commit(self, task, outcome):

@@ -190,13 +190,14 @@ General Manga's Madokami without a login.
   series, music, books, software and games. rutracker.org shows Cloudflare's
   browser check to programs, and the app does not get around it. Its torrents
   are searched through Knaben's index instead: no login, and new uploads show up
-  within hours. The index is not complete: in a check against RuTracker's own
-  lists it had about six in ten of the film and series torrents, more of the
-  recent ones than of the old. Many names are in Russian, usually with the original title beside
-  it. The few torrents Knaben lists without a hash can't be downloaded here: when
-  a search finds nothing else, the notices name one and **o** opens its page.
-  Otherwise **o** opens the search on rutracker.org; with several titles, each
-  **o** opens the next one.
+  within hours. Many names are in Russian, usually with the original title
+  beside it. The index is not complete: in a check against RuTracker's own lists
+  it had about six in ten of the film and series torrents, more of the recent
+  ones than of the old. So **o** opens the same search on rutracker.org in your
+  browser, whether or not there are results; with several titles, each **o**
+  opens the next one. A few
+  torrents are listed without a hash and can't be downloaded here: when a search
+  finds nothing else, the notices name one and **o** opens its page.
 - **Anime** searches Nyaa's English-translated category by default
   ([other categories](#anime-and-manga-sources)).
 - **General Manga** searches Nyaa Literature and The Pirate Bay's Comics, and
@@ -374,9 +375,9 @@ were left out and how to add them: General Manga's Nyaa (Raw) (type `raw`
 after the title) and Nyaa (Non-English) (type the language), its Madokami
 engine (off, or no login saved), and Mobile's F-Droid. Madokami, FitGirl,
 Online-Fix and RuTracker point to their category's General or Desktop
-search, unless that provider was part of the same search. For films and
-RuTracker, **o** opens the same search on archive.org or rutracker.org, which may
-have more than the app lists.
+search, unless that provider was part of the same search. **o** opens the same
+search on archive.org (films) and rutracker.org (wherever RuTracker was asked),
+which may have more than the app lists.
 
 **Language words after a title.** Typing a language after the title
 (`Berserk português`) applies that language preset to the search, also searches

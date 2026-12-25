@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from html import unescape
 from typing import Iterable
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from urllib.parse import parse_qsl, quote_plus, urlencode, urlsplit
 
 import requests
 
@@ -32,6 +32,12 @@ _INFO_HASH = re.compile(r"[0-9a-fA-F]{40}\Z")
 
 
 RUTRACKER = "rutracker"  # Knaben's id for RuTracker.org
+
+
+def rutracker_search_url(query: str) -> str:
+    """The same search on rutracker.org, for a browser: the site refuses
+    programs, and Knaben lists about six in ten of its torrents."""
+    return f"https://rutracker.org/forum/tracker.php?nm={quote_plus(query)}"
 
 
 def _announce_urls(magnet) -> list[str]:

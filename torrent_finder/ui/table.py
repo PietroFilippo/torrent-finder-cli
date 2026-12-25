@@ -315,7 +315,7 @@ RESULT_EXTRA_KEYS = (("←/→", N_("previous / next page")), ("0-9", N_("jump t
                      ("Home/End", N_("first / last result")), ("PgUp/PgDn", N_("move a page of rows")),
                      ("d", N_("download the picked results")), ("n", N_("search notices and diagnostics")),
                      ("r", N_("retry failed sources")), ("m", N_("load more results")),
-                     ("o", N_("open the same search in your browser, when nothing was found")),
+                     ("o", N_("open the same search in your browser: RuTracker's always, others when nothing was found")),
                      ("[/]", N_("scroll the details (with i)")), ("Esc", N_("back")), ("Ctrl+C", N_("back")))
 
 
@@ -671,6 +671,15 @@ def empty_search(results) -> EmptySearch:
                        links)
 
 
+def site_links(results) -> tuple:
+    """The searches **o** opens in the browser. With results, only those of sites
+    the app gets just a part of; without any, every one EmptySearch names."""
+    session = getattr(results, "session", None)
+    if not results or session is None:
+        return empty_search(results).links
+    return tuple(dict.fromkeys(d.browse_url for d in session.diagnostics if d.partial and d.browse_url))
+
+
 def empty_reason_line(outcome: EmptySearch) -> str:
     """The table's line for an empty search that *outcome* explains ("" when "no results" is true)."""
     shown = " ".join(outcome.reasons[:_REASONS_SHOWN])
@@ -920,7 +929,10 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
             retry_label = t("r retry ({count})", count=failures) if failures else t("r retry")
             controls = Text(theme.MARGIN, no_wrap=True, overflow="ellipsis")
             keys = t("n diagnostics • {retry} • m more", retry=retry_label)
-            if empty.links:  # the one thing left to do comes first
+            links = site_links(results)
+            if results and links:
+                keys += " • " + t("o more on {site}", site=urlsplit(links[0]).netloc)
+            elif links:  # the one thing left to do comes first
                 keys = t("o open in your browser") + " • " + keys
             for i, segment in enumerate(theme.parse_footer(keys).keys):
                 if i:
@@ -1180,8 +1192,8 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                     stop_event.clear()
                     ticker_thread = threading.Thread(target=ticker, daemon=True)
                     ticker_thread.start()
-                elif key in ("o", "O") and empty_search(results).links:
-                    links = empty_search(results).links
+                elif key in ("o", "O") and site_links(results):
+                    links = site_links(results)
                     link = links[opened % len(links)]  # several titles or sites: the next one each time
                     opened += 1
                     if open_in_browser(link):
@@ -1190,7 +1202,7 @@ def interactive_select(results: list[dict], note: str = "", *, initial_order: st
                                     else t("Opened in your browser."))
                         feedback_style = theme.GOOD
                     else:
-                        feedback, feedback_style = t("Could not open the browser; open the link below yourself."), theme.BAD
+                        feedback, feedback_style = t("Could not open the browser. Open it yourself: {url}", url=link), theme.BAD
                 elif key == "?":
                     num_buffer = ""
                     stop_event.set()

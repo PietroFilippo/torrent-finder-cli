@@ -14,7 +14,7 @@ from rich.console import Console
 
 import isolation  # noqa: F401  # redirected settings and the shared test baseline
 from torrent_finder import acquisition, credential_registry, knaben, torznab
-from torrent_finder.providers.rutracker_provider import RuTrackerProvider, browser_search_url
+from torrent_finder.providers.rutracker_provider import RuTrackerProvider
 from torrent_finder.search_errors import SearchError
 from torrent_finder.search_session import SearchSession
 
@@ -238,7 +238,7 @@ class ProviderTests(unittest.TestCase):
              patch.object(knaben, "search", return_value=[]):
             provider = RuTrackerProvider()
             results = SearchSession([provider], ["Mahjong"]).run()
-        self.assertTrue(any(browser_search_url("Mahjong") in notice for notice in results.notices))
+        self.assertTrue(any(knaben.rutracker_search_url("Mahjong") in notice for notice in results.notices))
         shown = [*results.notices, provider.search_note, *(e.description for e in provider.engines),
                  *(tip.text for tip in tips.iter_tips()), *(spec.name for spec in listed_credentials())]
         self.assertEqual([text for text in shown if re.search("jackett|prowlarr", text, re.I)], [])

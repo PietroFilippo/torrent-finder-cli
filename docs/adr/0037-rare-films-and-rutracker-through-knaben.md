@@ -60,7 +60,8 @@ searched on 2026-12-23, by title and by title with year:
   results saved from the direct search point to their page. Checked first against
   RuTracker's own lists: Knaben has about 62% of its film and series torrents by
   hash (88% of this year's, 55 to 60% of those before 2019). The login found none
-  of the rest, since the site still refuses programs.
+  of the rest, since the site still refuses programs. The app can't tell which are
+  missing, so a RuTracker search opens on the site with **o** beside results too.
 - **APIBay is not sent titles in letters it can't read.** It ignores everything
   but Latin and Cyrillic, and answered a Japanese title with the day's 100 most
   popular torrents.
