@@ -15,8 +15,8 @@ searched on 2026-12-23, by title and by title with year:
 
 - The app's film engines found 70. YTS and Torrents-CSV added none; SolidTorrents
   and BT4G refused most requests, and Rutor added none.
-- Knaben lists RuTracker's torrents, current to the hour and nine in ten with a
-  hash, but marks all of them "unsafe". The app hides marked rows, so it never
+- Knaben lists RuTracker's torrents, current to a few hours and most with a hash,
+  but marks all of them "unsafe". The app hides marked rows, so it never
   showed them. Their virus scores are like those of the rows it does show.
 - Five of the 17 films an early run missed were there under their original title
   (*Memories of Prison* is *Memórias do Cárcere*).
@@ -53,8 +53,14 @@ searched on 2026-12-23, by title and by title with year:
   are still asked, since a torrent may be smaller or have subtitles.
 - **An empty search opens on archive.org** with **o**.
 - **Hidden until they work again**: Jackett/Prowlarr (engines, Credentials row,
-  hints) unless a feed is saved, and RuTracker's login and direct search
-  (`rutracker.SITE_BLOCKED`). To be removed if that doesn't change.
+  hints) unless a feed is saved. To be removed if that doesn't change.
+- **The RuTracker login and direct search are gone** (amended 2026-12-25). They
+  were hidden at first, but a login nothing uses is only a password on disk. The
+  credential file drops a saved one, older credential backups still import, and
+  results saved from the direct search point to their page. Checked first against
+  RuTracker's own lists: Knaben has about 62% of its film and series torrents by
+  hash (88% of this year's, 55 to 60% of those before 2019). The login found none
+  of the rest, since the site still refuses programs.
 - **APIBay is not sent titles in letters it can't read.** It ignores everything
   but Latin and Cyrillic, and answered a Japanese title with the day's 100 most
   popular torrents.
