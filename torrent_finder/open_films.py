@@ -27,7 +27,7 @@ import requests
 from torrent_finder.direct_download import Cancelled, NotTheFile, Resuming, name_limit, safe_filename, save_response
 from torrent_finder.i18n import t
 from torrent_finder.open_books import ARCHIVE, _ARCHIVE_SEARCH, _UA, _first
-from torrent_finder.result_view import movie_title_score, split_release_tags, split_year
+from torrent_finder.result_view import media_title, movie_title_score, split_release_tags, split_year, words
 from torrent_finder.search_control import search_request
 from torrent_finder.search_result import SearchResult
 
@@ -44,7 +44,6 @@ _PART = re.compile(r"(?<![^\W\d_])(?:(?:parte?|prt|pt|cd|dvd|dis[ck]|vol(?:ume)?
                    r"|\d ?(?:of|de) ?\d|[ _-][a-d]$")
 # What tells the parts of one film apart; not a year, "720p" or "x264".
 _NUMBER = re.compile(r"(?<![\dxh])\d{1,3}(?![\dp])|(?<=[ _-])[a-d]$")
-_MOST_COPIES = 15  # an item with more videos of one length is a series
 
 
 class FilmFile(NamedTuple):
@@ -163,13 +162,17 @@ def film_files(identifier: str) -> "list[FilmFile] | None":
     except (requests.RequestException, ValueError, AttributeError):
         return None
     videos: dict = {}  # each video once, by its name without the extension: the largest of its formats
+    closed = set()  # those the Archive doesn't give out
     for file in listed if isinstance(listed, list) else ():
         if not isinstance(file, dict):
             continue
         name, size = str(file.get("name") or ""), str(file.get("size") or "")
-        if _VIDEO.search(name) and size.isdigit() and int(size) and str(file.get("private")).lower() != "true":
+        if _VIDEO.search(name) and size.isdigit() and int(size):
             made_from = file.get("original") if file.get("source") == "derivative" else ""
             stem = os.path.splitext(str(made_from or name))[0].casefold()
+            if str(file.get("private")).lower() == "true":
+                closed.add(stem)
+                continue
             found = (int(size), _seconds(file.get("length")), name)
             videos[stem] = max(videos.get(stem, found), found)
     if not videos:
@@ -185,17 +188,28 @@ def film_files(identifier: str) -> "list[FilmFile] | None":
     timed = all(length for _size, length, _name in videos.values())
     weight = {stem: length if timed else size for stem, (size, length, _name) in videos.items()}
     film = max(videos, key=lambda stem: videos[stem][0])
-    parts = [stem for stem in videos if _PART.search(stem) and _NUMBER.sub("#", stem) == _NUMBER.sub("#", film)]
-    whole = sum(weight[stem] for stem in parts)
-    # Trailers and extras are much shorter than the film; anything else beside it is another film.
-    if len(parts) > 1 and sum(weight.values()) - whole <= whole * 0.3:
+
+    def shape(stem):
+        return re.sub(r"[ ._-]+", "", _NUMBER.sub("#", stem))
+
+    def title(stem):
+        return words(media_title(stem.replace("_", " ")))
+
+    def copy_of_film(stem):
+        # Another copy runs as long, within 2%, under the same title, or to the second when it is the only
+        # other video. Films, volumes and episodes can run as long too, under other titles or numbers.
+        apart = abs(weight[stem] - weight[film])
+        return (timed and (title(stem) == title(film) and apart <= weight[film] * 0.02 or len(others) == 1 and apart <= 1)
+                and (not numbers(stem) or not numbers(film) or numbers(stem) == numbers(film)))
+
+    parts = [stem for stem in videos if _PART.search(stem) and shape(stem) == shape(film)]
+    if parts and any(_PART.search(stem) and shape(stem) == shape(film) for stem in closed - videos.keys()):
+        return None  # a part is missing
+    # Trailers and extras are much shorter than any part; anything else beside them is a part or film too.
+    if len(parts) > 1 and all(weight[stem] <= min(weight[part] for part in parts) / 2 for stem in videos if stem not in parts):
         return [chosen(stem) for stem in sorted(parts, key=numbers)]
     others = [stem for stem in videos if stem != film and weight[stem] > weight[film] * 0.3]
-    # Another copy of the film runs as long, within 2% (two films of one item differed by 4%). Episodes
-    # can too, but their numbers differ.
-    if others and not (timed and len(others) < _MOST_COPIES and all(
-            abs(weight[stem] - weight[film]) <= weight[film] * 0.02
-            and (not numbers(stem) or not numbers(film) or numbers(stem) == numbers(film)) for stem in others)):
+    if not all(map(copy_of_film, others)):
         return None
     return [chosen(film)]
 

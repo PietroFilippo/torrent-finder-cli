@@ -52,7 +52,7 @@ searched on 2026-12-23, by title and by title with year:
   Amended 2026-12-26, after two reviews found items saved by half: parts are told by
   their names however they are written (`_part_1`, `_A`, `1of2`), several episodes or
   films without such names go to the page, and only a file of the size the Archive
-  lists counts as saved. Checked on 191 real items; 36 of 36 files sent that size.
+  lists counts as saved. Checked on some 580 real items; 36 of 36 files sent that size.
 - **The Archive's copy doesn't end the search**: RuTracker and the original title
   are still asked, since a torrent may be smaller or have subtitles.
 - **An empty search opens on archive.org** with **o**.

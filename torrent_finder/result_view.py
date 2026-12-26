@@ -676,15 +676,13 @@ def same_title(first: str, second: str) -> bool:
 
 
 def other_names(names, title: str, limit: int) -> "tuple[str, ...]":
-    """Up to *limit* of *names*, the original title first, that search for
-    something else than *title* does. Names in letters most releases don't use go
-    last ("七人の侍"), but the original title is always among them."""
+    """Up to *limit* of *names* that search for something else than *title* does:
+    the first, which is the original title, then those in Latin letters, which
+    most releases use."""
     kept: list[str] = []
-    for name in sorted(names, key=lambda name: not re.search(r"[A-Za-z]", name)):
+    for name in names[:1] + sorted(names[1:], key=lambda name: not re.search(r"[A-Za-z]", name)):
         if name and not any(same_spelling(name, other) for other in (title, *kept)):
             kept.append(name)
-    if names and names[0] in kept[limit:]:
-        kept[limit - 1] = names[0]
     return tuple(kept[:limit])
 
 
