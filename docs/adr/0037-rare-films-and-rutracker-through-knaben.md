@@ -49,11 +49,16 @@ searched on 2026-12-23, by title and by title with year:
 - **A pick downloads the item's largest video**, or every part of a film stored in
   parts. An item of several different films is left to its page. A dropped
   connection is resumed, and a film the disk can't hold is refused before it starts.
+  Amended 2026-12-26, after two reviews found items saved by half: parts are told by
+  their names however they are written (`_part_1`, `_A`, `1of2`), several episodes or
+  films without such names go to the page, and only a file of the size the Archive
+  lists counts as saved. Checked on 191 real items; 36 of 36 files sent that size.
 - **The Archive's copy doesn't end the search**: RuTracker and the original title
   are still asked, since a torrent may be smaller or have subtitles.
 - **An empty search opens on archive.org** with **o**.
 - **Hidden until they work again**: Jackett/Prowlarr (engines, Credentials row,
-  hints) unless a feed is saved. To be removed if that doesn't change.
+  hints) unless a feed is saved. The engine stays in the provider, unlisted, so a
+  saved mode isn't lost. To be removed if that doesn't change.
 - **The RuTracker login and direct search are gone** (amended 2026-12-25). They
   were hidden at first, but a login nothing uses is only a password on disk. The
   credential file drops a saved one, older credential backups still import, and

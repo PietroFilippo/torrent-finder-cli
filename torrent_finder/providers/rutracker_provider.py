@@ -34,16 +34,16 @@ class RuTrackerProvider(BaseProvider):
     supports_episode_picker = False
 
     def _init_engines(self) -> list[SearchEngine]:
-        engines = [SearchEngine("RuTracker", "🧲", self._search_rutracker_listing, enabled=True,  # i18n: ignore — service/engine identity, including external category values
-                                browse_fn=knaben.rutracker_search_url, partial=True,
-                                description=N_("RuTracker's torrents, from Knaben's index: no login. The few it lists "
-                                               "without a hash can only be opened in your browser."))]
-        if torznab.configured():
-            engines.append(SearchEngine(torznab.SOURCE, "🔌", self._search_torznab, enabled=True,
-                                        available=torznab.configured, off_hint=self._torznab_hint,
-                                        description=N_("Everything your own Jackett or Prowlarr feed searches: its "
-                                                       "Torznab address and API key are in Credentials.")))
-        return engines
+        return [
+            SearchEngine("RuTracker", "🧲", self._search_rutracker_listing, enabled=True,  # i18n: ignore — service/engine identity, including external category values
+                         browse_fn=knaben.rutracker_search_url, partial=True,
+                         description=N_("RuTracker's torrents, from Knaben's index: no login. The few it lists "
+                                        "without a hash can only be opened in your browser.")),
+            SearchEngine(torznab.SOURCE, "🔌", self._search_torznab, enabled=True, hidden=True,
+                         available=torznab.configured, off_hint=self._torznab_hint,
+                         description=N_("Everything your own Jackett or Prowlarr feed searches: its "
+                                        "Torznab address and API key are in Credentials.")),
+        ]
 
     def _torznab_hint(self) -> str:
         return t("Jackett/Prowlarr is off: turn it on in Filters & engines to search your feed too.")

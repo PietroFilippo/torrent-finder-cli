@@ -99,7 +99,7 @@ def safe_filename(name: str, fallback: str = "download", limit: int = _MAX_NAME)
     return name
 
 
-def _name_limit(dest_dir: str) -> int:
+def name_limit(dest_dir: str) -> int:
     """How long a name may be in *dest_dir* for the whole path to stay usable."""
     room = _PATH_LIMIT - len(os.path.abspath(dest_dir)) - 1 - _SUFFIX if _PATH_LIMIT else _MAX_NAME
     return min(_MAX_NAME, room) if room >= 20 else _MAX_NAME
@@ -124,12 +124,13 @@ _RESUME_DELAYS = (1, 2, 5, 10, 20, 30, 60, 60, 60)
 class Resuming:
     """A download of many gigabytes, for ``save_response``: when the connection
     drops, or ends early, the rest is asked for from where it stopped. Every
-    byte received starts the count of failures over. Raises
+    byte received starts the count of failures over. *size* is the file's, as
+    its listing gives it: anything else is ``NotTheFile``. Raises
     ``requests.RequestException`` when the file is refused or can't be
     resumed, and ``Cancelled`` when *cancel_event* fires while waiting."""
 
-    def __init__(self, url: str, headers: dict, cancel_event=None, timeout: int = 60) -> None:
-        self._url, self._cancel, self._timeout = url, cancel_event, timeout
+    def __init__(self, url: str, headers: dict, cancel_event=None, timeout: int = 60, *, size: int) -> None:
+        self._url, self._cancel, self._timeout, self._size = url, cancel_event, timeout, size
         self._headers = {**headers, "Accept-Encoding": "identity"}  # byte counts must be the file's
         self._response = requests.get(url, headers=self._headers, timeout=timeout, stream=True)
         try:
@@ -138,6 +139,9 @@ class Resuming:
             self._response.close()
             raise
         self.headers = self._response.headers
+        if self.headers.get("Content-Length", str(size)) != str(size):
+            self._response.close()
+            raise NotTheFile(_not_the_file())
 
     def __enter__(self) -> "Resuming":
         return self
@@ -150,18 +154,14 @@ class Resuming:
         same_file = {"If-Range": self.headers["ETag"]} if self.headers.get("ETag") else {}
         response = requests.get(self._url, headers={**self._headers, "Range": f"bytes={done}-", **same_file},
                                 timeout=self._timeout, stream=True)
-        if response.status_code == 206 and str(response.headers.get("Content-Range", "")).startswith(f"bytes {done}-"):
+        if response.status_code == 206 and response.headers.get("Content-Range") == f"bytes {done}-{self._size - 1}/{self._size}":
             return response
         response.close()
-        if response.status_code == 200:  # the whole file again: it changed, or the server can't resume
+        if response.status_code in (200, 206):  # it changed, or the server can't resume
             raise NotTheFile(_not_the_file())
         raise requests.HTTPError(response=response)
 
     def iter_content(self, chunk_size: int = 65536):
-        try:
-            total = int(self.headers.get("Content-Length", ""))
-        except ValueError:
-            total = None
         done = failures = 0
         while True:
             problem = requests.ConnectionError("the connection closed early")  # i18n: ignore — caught by the callers
@@ -169,13 +169,15 @@ class Resuming:
                 for chunk in self._response.iter_content(chunk_size):
                     done, failures = done + len(chunk), 0
                     yield chunk
-                if total is None or done >= total:
+                if done == self._size:
                     return
+                if done > self._size:
+                    raise NotTheFile(_not_the_file())
             except requests.RequestException as error:
                 problem = error
             self._response.close()
             while True:
-                if not done or total is None or failures >= len(_RESUME_DELAYS):
+                if failures >= len(_RESUME_DELAYS):
                     raise problem
                 wait = _RESUME_DELAYS[failures]
                 failures += 1
@@ -201,7 +203,7 @@ def save_response(resp, dest_dir: str, filename: str, cancel_event=None, progres
     saved) when the body is empty, is a web page although *filename* isn't one,
     or doesn't begin with *starts_with* (e.g. ``b"d"`` for a ``.torrent``).
     """
-    filename = safe_filename(filename, limit=_name_limit(dest_dir))
+    filename = safe_filename(filename, limit=name_limit(dest_dir))
     dest = os.path.join(dest_dir, filename)
     if os.path.dirname(os.path.abspath(dest)) != os.path.abspath(dest_dir):
         raise OSError(t("Refusing to save outside the download folder: {filename}", filename=filename))

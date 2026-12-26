@@ -145,7 +145,7 @@ def engines_line(provider) -> Text:
     """
     effective = {engine.name for engine in provider.effective_engines}
     parts, off = [], []
-    for engine in provider.engines:
+    for engine in provider.listed_engines:
         state = "On" if engine.name in effective else "Auto" if engine.mode == "auto" else ""  # i18n: ignore — engine identity
         if state:
             parts.append(Text.assemble(engine.name + " ", (t(state, ctx="engine mode"), theme.state_style(state))))
@@ -860,7 +860,7 @@ def filter_menu(provider, on_save=None) -> None:
             enabled=False,
             is_action=True,
         ))
-        for engine in provider.engines:
+        for engine in provider.listed_engines:
             items.append(SelectItem(
                 label=engine.name,
                 value=("engine", engine),
@@ -2088,7 +2088,7 @@ def batch_download_menu(count: int, copyable: int) -> "str | None":
             description=(
                 t("Hand every selected torrent to your desktop client at once — it "
                 "queues and downloads them in parallel. Press Esc mid-run to stop.")
-                + ("\n" + t("Direct downloads (Madokami, book libraries, F-Droid) among them run in the background "
+                + ("\n" + t("Direct downloads (Madokami, book libraries, Internet Archive films, F-Droid) among them run in the background "
                             "instead: Downloads follows them.") if _background_enabled() else "")
             ),
         ),

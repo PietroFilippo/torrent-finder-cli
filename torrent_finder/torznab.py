@@ -199,12 +199,9 @@ def search(query: str, categories: "tuple[int, ...]" = ()) -> list[SearchResult]
 
 
 def _category_hint() -> str:
-    """Advice for an empty search where the category engine did not run."""
-    if configured():
-        return t("Jackett/Prowlarr is off here: turn it on in Filters & engines to search your feed (such as "
-                 "RuTracker) in this category too.")
-    return t("RuTracker can be searched here too, through your own Jackett or Prowlarr: save its Torznab feed "
-             "in Credentials → Jackett / Prowlarr.")
+    """Advice for an empty search where the category engine is Off."""
+    return t("Jackett/Prowlarr is off here: turn it on in Filters & engines to search your feed (such as "
+             "RuTracker) in this category too.")
 
 
 def category_engine(categories: "tuple[int, ...]"):
@@ -215,7 +212,7 @@ def category_engine(categories: "tuple[int, ...]"):
     def search_categories(query: str) -> list[SearchResult]:
         return search(query, tuple(categories))
 
-    return SearchEngine(SOURCE, "🔌", search_categories, enabled=True, available=configured,
+    return SearchEngine(SOURCE, "🔌", search_categories, enabled=True, available=configured, hidden=True,
                         off_hint=_category_hint, description=_CATEGORY_HELP)
 
 

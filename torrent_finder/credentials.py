@@ -104,6 +104,10 @@ def _migrate_legacy_file() -> None:
         _write_file(merged)
 
 
+def _without_retired(data: dict) -> dict:
+    return {key: value for key, value in data.items() if key not in _RETIRED_KEYS}
+
+
 def _load_file() -> dict:
     """The gitignored JSON file, read again only when another window has saved it;
     tolerates a missing/broken file."""
@@ -117,7 +121,7 @@ def _load_file() -> dict:
                     _file_version = store._file_signature(str(_CRED_FILE))
                     data = _read_credentials(_CRED_FILE) if _CRED_FILE.exists() else {}
                     if _RETIRED_KEYS & data.keys():  # logins nothing uses any more leave the file
-                        data = {key: value for key, value in data.items() if key not in _RETIRED_KEYS}
+                        data = _without_retired(data)
                         try:
                             _write_file(data)
                             _file_version = store._file_signature(str(_CRED_FILE))
@@ -203,7 +207,7 @@ def save_credentials(updates: dict) -> None:
     with _transaction():
         _migrate_legacy_file()
         # A read/parse failure must abort, never overwrite other saved entries.
-        data = _read_credentials(_CRED_FILE) if _CRED_FILE.exists() else {}
+        data = _without_retired(_read_credentials(_CRED_FILE)) if _CRED_FILE.exists() else {}
         for env_key, value in updates.items():
             fkey = _file_key(env_key)
             if value is None or not str(value).strip():

@@ -96,7 +96,7 @@ class RenderLanguageTests(unittest.TestCase):
         description = "Manga from public trackers (Nyaa Literature + Apibay Comics), plus Madokami once its login is saved."
         engine = SearchEngine("Nyaa", "", lambda query: [], description=description)
         engine.set_mode("on")
-        provider = SimpleNamespace(slug="anime", engines=[engine], active_presets=[preset], preferred_presets=[])
+        provider = SimpleNamespace(slug="anime", listed_engines=[engine], active_presets=[preset], preferred_presets=[])
         lines = "\n".join(line.plain for line in inspector.provider(provider))
         self.assertIn("Sempre", lines)
         self.assertIn("Com legendas", lines)

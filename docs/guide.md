@@ -406,8 +406,8 @@ For those, Movies & Series does more by itself:
   - If the connection drops, the download goes on from where it stopped. Stopping
     it yourself starts over next time, except for finished parts.
   - A film stored in parts is saved as all its parts, in a folder of its own.
-  - An item that holds several different films can't be picked: the app gives you
-    its page.
+  - An item that holds several different films, or episodes that aren't clearly
+    numbered parts, can't be picked: the app gives you its page.
   - Users upload these films and the Archive removes some, so one can disappear.
 
 The Archive holds home videos and clips too. Type the year with a short or common
@@ -644,7 +644,7 @@ resize it is refilled at the next key.
 | n | Notices and search diagnostics |
 | r | Retry failed sources |
 | m | Load more |
-| o | When a site blocked the app and nothing was found: open the search in your browser |
+| o | Open the search in your browser: on rutracker.org whenever the app asked RuTracker, on other sites when nothing was found |
 | d | Download the ticked results |
 | Esc | Back |
 
@@ -1211,6 +1211,8 @@ What each one does (the variables are listed in the
   longer gets RuTracker past Cloudflare's check.
 - **RuTracker** needs no login ([RuTracker](#providers-and-sources)). One saved by
   an older version is deleted from the credentials file, since nothing uses it.
+  Copies early versions left in other folders are never changed: on Windows, look
+  in `%LOCALAPPDATA%\torrent-finder-cli\`.
 - **Madokami**: an account is required; the whole site is behind a login.
 - **Online-Fix**: optional; search and download work without it.
 - **TMDB**: a free v3 API key (themoviedb.org → Settings → API) makes Movies &

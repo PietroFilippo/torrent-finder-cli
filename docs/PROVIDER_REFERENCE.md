@@ -16,9 +16,10 @@ A **provider** is a category or dedicated source selected in the app. An
 engine; those are not independent catalogs.
 
 - **On:** searched normally. **Auto:** a fallback for when the On engines
-  return no raw rows (Books and Mobile also when no raw row is the title; see
-  their sections). **Off:** not searched by default. The only engine Auto by
-  default is Mobile's APIBay; Knaben is On everywhere and can be set to Auto.
+  return no raw rows (Movies & Series, Anime, General Manga, Books and Mobile
+  also when no raw row is the title; see their sections). **Off:** not searched
+  by default. Auto by default are Mobile's APIBay and RuTracker, wherever it backs
+  up another category; Knaben is On everywhere and can be set to Auto.
   Required or preferred presets, and a preset word typed after the title, can
   add engines to a search, even engines saved Off.
 - Each provider received 32 queries: 24 titles, products or artists, seven

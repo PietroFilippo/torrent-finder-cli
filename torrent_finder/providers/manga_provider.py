@@ -86,6 +86,7 @@ class MangaProvider(BaseProvider):
     # An English or alternate title the sources don't use ("Yokohama Shopping
     # Log") is retried under AniList's titles when nothing matched.
     backs_up_with_rutracker = True
+    auto_needs_relevant_rows = True
     looks_up_aliases = True
     alias_catalog = "manga"
 

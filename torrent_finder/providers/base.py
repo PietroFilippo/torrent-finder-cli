@@ -157,6 +157,8 @@ class SearchEngine:
     # False while the engine cannot search (e.g. no login saved): it is then
     # treated as Off for that search, quietly, instead of failing every time.
     available: Callable[[], bool] | None = None
+    # Not mentioned anywhere while it can't search (Jackett/Prowlarr, ADR-0037).
+    hidden: bool = False
     # Shown in Filters & engines while this engine is highlighted.
     description: str = ""
     # The same search on the source's own site, which **o** opens when nothing
@@ -233,7 +235,7 @@ class BaseProvider(ABC):
     creator_facets: list = []
     apibay_cache_enabled: bool = True
     prefer_title_matches: bool = False
-    # With prefer_title_matches: Auto fallbacks also run when On engines returned
+    # Auto fallbacks also run when On engines returned
     # rows but none matches the title (title_relevance >= relevant_title_score).
     auto_needs_relevant_rows: bool = False
     relevant_title_score: int = 1
@@ -294,8 +296,7 @@ class BaseProvider(ABC):
                 description=_RUTRACKER_BACKUP))
         if self.torznab_categories:
             from torrent_finder import torznab
-            if torznab.configured():  # hidden otherwise (ADR-0037)
-                self.engines.append(torznab.category_engine(self.torznab_categories))
+            self.engines.append(torznab.category_engine(self.torznab_categories))
         from functools import partial
         for engine in self.engines:
             method = getattr(engine.search_fn, "__name__", "")
@@ -372,9 +373,11 @@ class BaseProvider(ABC):
 
     def _search_apibay(self, query: str) -> list[SearchResult]:
         """Search APIBay live, then use its last successful rows on empties."""
-        if not _apibay_reads(query):
+        def reads(text):  # the title: "七人の侍 1080p" is no more readable for its tag
+            return _apibay_reads(split_release_tags(self.typed_split(text)[0])[0])
+        if not reads(query):
             query = plain_spelling(query) or query  # full-width "ＡＫＩＲＡ" is "AKIRA"
-            if not _apibay_reads(query):
+            if not reads(query):
                 mark_skipped(t("Not searched: APIBay reads only Latin and Cyrillic letters. Try the title in those."))
                 return []
         try:
@@ -712,6 +715,11 @@ class BaseProvider(ABC):
         }
 
     @property
+    def listed_engines(self) -> list[SearchEngine]:
+        """The engines to show and search: all but a hidden one that can't search now."""
+        return [e for e in self.engines if not e.hidden or e.available is None or e.available()]
+
+    @property
     def effective_engines(self) -> list[SearchEngine]:
         """Primary engines for the current presets, without changing saved modes.
         An engine that cannot search now (no login saved) is left out."""
@@ -813,8 +821,9 @@ class BaseProvider(ABC):
         """Whether a row that names the work makes its other names needless."""
         return True
 
-    def settles(self, row, query: str) -> bool:
-        """Whether a title match is good enough to leave the Auto engines alone."""
+    def settles(self, row, title: str, query: str) -> bool:
+        """Whether a row matching *title*, a spelling of the typed *query* or the
+        query itself, is good enough to leave the Auto engines alone."""
         return True
 
     def lookup_authors(self, query: str) -> tuple:

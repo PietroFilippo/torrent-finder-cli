@@ -109,12 +109,12 @@ def search(query: str, categories: Iterable[int] = (), *, page: int = 1, tracker
     pages: list[SearchResult] = []
     seen: set[tuple[str, str]] = set()
     for row in hits:
-        if not isinstance(row, dict):
+        if not isinstance(row, dict) or tracker and row.get("trackerId", tracker) != tracker:
             continue
         raw_hash = row.get("hash")
         info_hash = str(raw_hash or "").strip().lower()
         if not _INFO_HASH.fullmatch(info_hash):
-            if tracker and str(row.get("details") or "").startswith("https://") and isinstance(row.get("title"), str):
+            if tracker and str(row.get("details") or "").startswith("https://rutracker.org/") and isinstance(row.get("title"), str):
                 pages.append(SearchResult(name=unescape(row["title"]), info_hash="", source="Knaben",  # i18n: ignore — source identity
                                           page_url=row["details"], extra={"page_only": True}))
             continue

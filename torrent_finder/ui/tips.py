@@ -214,7 +214,7 @@ TIP_CATEGORIES: tuple[TipCategory, ...] = (
             Tip(N_("Switch Subtitle Source to off when you want VLC to launch without attached subtitles."), ("subtitles", "off", "streaming")),
             Tip(N_("Search several subtitle languages at once: type e.g. eng, por or pt-BR; the first one found becomes the primary track."), ("subtitles", "language", "multi")),
             Tip(N_("Want Brazilian Portuguese specifically? Enter pt-BR; OpenSubtitles treats it separately from European Portuguese."), ("subtitles", "language", "portuguese")),
-            Tip(N_("Manage OpenSubtitles, Addic7ed, Jimaku, RuTracker, Online-Fix, Madokami, TMDB, IGDB and qBittorrent logins in-app: Credentials on the Select Provider screen."), ("subtitles", "credentials", "provider")),
+            Tip(N_("Manage OpenSubtitles, Addic7ed, Jimaku, Online-Fix, Madokami, TMDB, IGDB and qBittorrent logins in-app: Credentials on the Select Provider screen."), ("subtitles", "credentials", "provider")),
             Tip(N_("OpenSubtitles.com credentials greatly improve subtitle matches; add them under Credentials."), ("subtitles", "credentials", "opensubtitles")),
             Tip(N_("Addic7ed signs in with your numeric user ID (the number at the end of your profile link), not your username; saving it in Credentials checks whether it was accepted."), ("subtitles", "credentials", "addic7ed")),
             Tip(N_("For anime, a Jimaku API key enables a dedicated fansub lookup that runs before the general subtitle providers."), ("subtitles", "anime", "jimaku")),

@@ -158,10 +158,10 @@ def provider(target) -> list[Text]:
         return lines
 
     lines = [heading(t("Engines"))]
-    names = max((cell_len(engine.name) for engine in target.engines), default=0) + 2
+    names = max((cell_len(engine.name) for engine in target.listed_engines), default=0) + 2
     modes_width = max(cell_len(t(word)) for word in (N_("On", ctx="engine mode"), N_("Auto", ctx="engine mode"),
                                                   N_("Off", ctx="engine mode"))) + 2
-    for engine in target.engines:
+    for engine in target.listed_engines:
         mode = {"on": "On", "auto": "Auto"}.get(engine.mode, "Off")  # i18n: ignore — state identities
         line = Text("  " + _column(engine.name, max(_LABEL, names)))
         line.append_text(_state(mode))

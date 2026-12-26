@@ -117,7 +117,7 @@ class HomeDetailsTests(unittest.TestCase):
         engines = [SimpleNamespace(name="Nyaa", mode="on", description="Anime categories. More."),
                    SimpleNamespace(name="SolidTorrents", mode="off", description=""),
                    SimpleNamespace(name="Knaben", mode="auto", description="")]
-        provider = SimpleNamespace(slug="anime", engines=engines, active_presets=[],
+        provider = SimpleNamespace(slug="anime", listed_engines=engines, active_presets=[],
                                    preferred_presets=[SimpleNamespace(name="1080p")])
         state.add_history_entry("frieren", "anime")
         state.add_history_entry("dune", "movies")

@@ -172,17 +172,19 @@ class MovieProvider(BaseProvider):
     def names_work(self, row, title: str, query: str) -> bool:
         """A title match. With a year typed, the row's year must be that one, give
         or take one, and a row without a year must be the exact title: neither the
-        1978 "The Deer Hunter" nor "The Deer Hunter 1080p" is "The Deer 1974"."""
+        1978 "The Deer Hunter" nor "The Deer Hunter 1080p" is "The Deer 1974". Of
+        several typed years the last is the release: "2001 A Space Odyssey 1968"."""
         score = self.title_relevance(row, title)
-        typed, listed = (set(map(int, _YEARS.findall(text))) for text in (query, row.name))
+        *titled, typed = map(int, _YEARS.findall(query) or [0])
+        listed = [year for year in map(int, _YEARS.findall(row.name)) if year not in titled]
         if not typed or not listed:
             return score >= (3 if typed else 1)
-        return score >= 1 and any(abs(a - b) <= 1 for a in typed for b in listed)
+        return score >= 1 and any(abs(typed - year) <= 1 for year in listed)
 
-    def settles(self, row, query: str) -> bool:
+    def settles(self, row, title: str, query: str) -> bool:
         """The right film, with someone sharing it. The Archive's copy doesn't
         count: a torrent of it is worth asking RuTracker for."""
-        return self.names_work(row, query, query) and row.seeders > 0
+        return self.names_work(row, title, query) and row.seeders > 0
 
     def ends_lookup(self, row) -> bool:
         return row.source != open_books.ARCHIVE  # likewise for a torrent under the original title

@@ -227,14 +227,14 @@ def _batch_queue_direct(provider, results: list, idxs: list[int]):
         fetch = acquisition.for_result(result).background_fetch(
             result, acquisition.batch_download_dir(result, selection, get_download_dir()))
         if fetch is not None:  # a Madokami folder needs its picker: the handoff lists it for a manual grab
-            by_source.setdefault(result.get("source") or "", []).append(fetch)
+            category = provider_for_result(result, provider).slug  # the Internet Archive has books and films
+            by_source.setdefault((result.get("source") or "", category), []).append(fetch)
             index_of[id(fetch)] = gi
     queued: list = []
     running: list = []
-    for source, fetches in by_source.items():
+    for (source, category), fetches in by_source.items():
         try:
-            done, already = acquisition.queue_background(
-                fetches, source, provider_for_result(results[index_of[id(fetches[0])]], provider).slug)
+            done, already = acquisition.queue_background(fetches, source, category)
         except acquisition.QueueFailure as failure:
             # What was queued before the failure stays queued; the rest go to the handoff.
             from torrent_finder.ui import chrome as frames
@@ -254,7 +254,7 @@ def _batch_queue_direct(provider, results: list, idxs: list[int]):
     manager = downloads.current()
     if manager is not None:
         handled = {id(fetch) for fetch in queued + running}
-        running += [fetch for source, fetches in by_source.items() for fetch in fetches
+        running += [fetch for (source, _category), fetches in by_source.items() for fetch in fetches
                     if id(fetch) not in handled and manager.has_direct(source, fetch.key, fetch.folder)]
     taken = {index_of[id(fetch)] for fetch in queued + running}  # never downloaded again here
     lines = ([tn("{n} direct download queued in Downloads", "{n} direct downloads queued in Downloads", len(queued))]
