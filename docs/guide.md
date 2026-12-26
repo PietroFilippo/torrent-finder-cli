@@ -225,9 +225,9 @@ Each engine is **On**, **Auto** or **Off**, saved per provider:
 - **On** engines are searched every time, in parallel; results are merged and
   duplicates (the same info hash) removed.
 - **Auto** engines run only when the On engines return no rows at all. Movies &
-  Series, Anime, Books and Mobile also run them when no row is the requested
-  title, and Movies & Series when nobody shares it. Rows your own filters remove
-  later never trigger Auto.
+  Series, Anime, General Manga, Books and Mobile also run them when no row is the
+  requested title, and Movies & Series when nobody shares it. Rows your own
+  filters remove later never trigger Auto.
 - **Off** engines are skipped, unless an active preset, or a preset word typed
   after the title, needs them for that search.
 

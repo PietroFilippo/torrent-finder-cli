@@ -260,7 +260,7 @@ def import_file_values(values: dict, *, replace=False) -> None:
         raise ValueError(t("Invalid credential backup"))
     with _transaction():
         _migrate_legacy_file()
-        current = _read_credentials(_CRED_FILE) if _CRED_FILE.exists() else {}
+        current = _without_retired(_read_credentials(_CRED_FILE)) if _CRED_FILE.exists() else {}
         data = {} if replace else current
         data.update({_file_key(key): value for key, value in values.items()})
         _write_file(data)

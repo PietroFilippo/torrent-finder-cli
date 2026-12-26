@@ -39,7 +39,7 @@ def film(name, number=1, seeders=5, source="Knaben"):
 
 
 HIT = {"title": "Мемуары / Memórias do Cárcere [1984, DVDRip]", "hash": "A" * 40, "seeders": 4, "peers": 1,
-       "bytes": 1400, "tracker": "RuTracker.org", "details": "https://rutracker.org/forum/viewtopic.php?t=1",
+       "bytes": 1400, "tracker": "RuTracker.org", "trackerId": "rutracker", "details": "https://rutracker.org/forum/viewtopic.php?t=1",
        "magnetUrl": f"magnet:?xt=urn:btih:{'A' * 40}&tr=http%3A%2F%2Fbt4.t-ru.org%2Fann%3Fmagnet&tr=javascript:x"}
 
 
@@ -247,6 +247,31 @@ class OriginalTitleTests(unittest.TestCase):
                 results = SearchSession([provider], ["The Vanishing 1993", "The Vanishing 1988"]).run()
         self.assertEqual(results[0]["matched_queries"], ["The Vanishing 1988"])
 
+    def test_a_film_and_its_remake_share_an_original_title(self):
+        old, new = film("La Belle et la Bête (1946)", 1), film("La Belle et la Bête (2014)", 2)
+        titles = ["Beauty and the Beast 1946", "Beauty and the Beast 2014"]
+        for typed in (titles, titles[::-1]):
+            with self.subTest(first=typed[0]), patch.object(MovieProvider, "looks_up_aliases", True), \
+                 patch.object(MovieProvider, "backs_up_with_rutracker", True), \
+                 patch.object(movies, "film_names", return_value=("La Belle et la Bête",)):
+                provider = MovieProvider()
+                for engine in provider.engines:
+                    rows = {"Knaben": [old], "RuTracker": [new]}.get(engine.name, [])
+                    engine.search_fn = lambda q, rows=rows: rows if q == "La Belle et la Bête" else []
+                results = SearchSession([provider], typed).run()
+                self.assertEqual({row.name: row["matched_queries"] for row in results},
+                                 {old.name: [titles[0]], new.name: [titles[1]]})
+
+    def test_the_original_title_is_searched_whatever_the_other_spellings(self):
+        results, _lookup = self.search("Seven Samurai 1954", {"七人の侍": [film("七人の侍 (1954)")]},
+                                       ("七人の侍", "Os Sete Samurais", "Les Sept Samouraïs"))
+        self.assertEqual([row.name for row in results], ["七人の侍 (1954)"])
+
+    def test_the_archives_films_of_another_year_stay_out_of_a_retry(self):
+        other = SearchResult(name="Drive (2011)", info_hash="archive:x", source="Internet Archive")
+        results, _lookup = self.search("Drive 2002", {"Drive": [other]}, (), "Internet Archive")
+        self.assertEqual(list(results), [])
+
     def test_a_number_in_the_title_is_not_its_year(self):
         provider = MovieProvider()
         for query, name, right in (("2001 A Space Odyssey 1968", "2001 A Space Odyssey (2010)", False),
@@ -282,15 +307,15 @@ class FilmNamesTests(unittest.TestCase):
              patch.object(wikidata.requests, "get", side_effect=pages) as get:
             return movies.film_names(query), get
 
-    def test_the_original_title_comes_first_and_other_alphabets_last(self):
+    def test_the_original_title_comes_first(self):
         names, get = self.wikidata("The Deer 1974", Q1=entity([("en", "The Deer")], [("en", "Gavaznha")], ["گوزنها"], [1974]))
-        self.assertEqual(names, ("Gavaznha", "گوزنها"))
+        self.assertEqual(names, ("گوزنها", "Gavaznha"))
         self.assertTrue(get.call_args_list[0].kwargs["params"]["srsearch"].startswith("the deer haswbstatement:P31="))
 
     def test_the_original_title_is_kept_among_many_others(self):
         found = {"results": [{"media_type": "movie", "id": 1, "title": "Seven Samurai", "original_title": "七人の侍", "release_date": "1954-04-26"}]}
         others = {"titles": [{"title": name} for name in ("Os Sete Samurais", "Les Sept Samouraïs", "I sette samurai")]}
-        for more, names in ((others, ("Os Sete Samurais", "Les Sept Samouraïs", "七人の侍")), (CatalogError("TMDB", "down"), ("七人の侍",))):
+        for more, names in ((others, ("七人の侍", "Os Sete Samurais", "Les Sept Samouraïs")), (CatalogError("TMDB", "down"), ("七人の侍",))):
             with self.subTest(names=names), patch.object(tmdb, "_fetch", side_effect=[found, more]):
                 self.assertEqual(tmdb.film_names("Seven Samurai", 1954), names)
 
@@ -337,7 +362,7 @@ class FilmNamesTests(unittest.TestCase):
                  answer({"titles": [{"title": "Majan Horoki"}, {"title": "麻雀放浪記 リマスター"}]})]
         with patch.object(credentials, "get_credential", return_value="key"), \
              patch.object(tmdb.requests, "get", side_effect=pages):
-            self.assertEqual(movies.film_names("Mahjong Horoki"), ("Majan Horoki", "麻雀放浪記"))
+            self.assertEqual(movies.film_names("Mahjong Horoki"), ("麻雀放浪記", "Majan Horoki"))
 
 
 class PirateBayLettersTests(unittest.TestCase):
@@ -466,14 +491,23 @@ class OpenFilmTests(unittest.TestCase):
                        (("Alpha Part 1.mkv", 3000), ("Alpha Part 2.mkv", 3000), ("Bravo.mkv", 5400)),
                        (("Getter Robo - 01.mkv", 1313), ("Getter Robo - 02.mkv", 1313)),  # episodes run alike
                        (("Alpha.mkv", ""), ("Bravo.mkv", "")),
+                       (("Banned Vol. I.mp4", 3626), ("Banned Vol. II.mp4", 3598)),  # these two are real items too
+                       (("Aadmi (1968) Hindi.mp4", 9922), ("Bahu Begum (1967) Hindi.mp4", 9929)),
+                       (*((f"The Invisible Man, Episode {n} (1984).mp4", 1600) for n in range(1, 6)), ("Episode 6, Final (1984).mp4", 1600)),
                        tuple((f"MythBusters - {chr(97 + n) * 5}.mp4", 2951) for n in range(20))):
             with self.subTest(videos=videos[:2]):
                 self.assertIsNone(self.files(None, *(self.video(name, 900, length) for name, length in videos)))
 
+    def test_a_film_with_a_part_the_archive_keeps_private_is_left_to_its_page(self):
+        closed = {**self.video("Film 2of3.mp4", 900, 3000), "private": "true"}
+        self.assertIsNone(self.files(self.video("Film 1of3.mp4", 900, 3000), closed, self.video("Film 3of3.mp4", 900, 3000)))
+        self.assertIsNone(self.files(self.video("Film 1of3.mp4", 900, 3000), closed))
+
     def test_of_a_films_copies_the_largest_is_saved(self):
-        found = self.files(*(self.video(name, size, 5413) for name, size in (
-            ("Jennifer.1978.1080p.AAC.x264.mkv", 6801), ("Jennifer.1978.1080p.DTS.x264.mkv", 7772), ("Nice Girl (1978)_799743347445.mp4", 364))))
-        self.assertEqual([file.size for file in found], [7772])
+        for other in ("Jennifer_1978_1080p_AAC.mkv", "Nice Girl (1978)_799743347445.mp4"):  # one film's two titles
+            with self.subTest(other=other):
+                found = self.files(self.video(other, 6801, 5413), self.video("Jennifer.1978.1080p.DTS.x264.mkv", 7772, 5413.4))
+                self.assertEqual([file.size for file in found], [7772])
 
     def test_a_pick_saves_the_film_under_its_listed_name(self):
         row = self.search("Detour", self.item("Detour 1/2", "1945"))[0][0]

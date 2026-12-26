@@ -109,14 +109,17 @@ def search(query: str, categories: Iterable[int] = (), *, page: int = 1, tracker
     pages: list[SearchResult] = []
     seen: set[tuple[str, str]] = set()
     for row in hits:
-        if not isinstance(row, dict) or tracker and row.get("trackerId", tracker) != tracker:
+        if not isinstance(row, dict) or tracker and row.get("trackerId") != tracker:
             continue
+        page = str(row.get("details") or "")
+        if not page.startswith(("https://rutracker.org/",) if tracker else ("https://", "http://")):
+            page = ""
         raw_hash = row.get("hash")
         info_hash = str(raw_hash or "").strip().lower()
         if not _INFO_HASH.fullmatch(info_hash):
-            if tracker and str(row.get("details") or "").startswith("https://rutracker.org/") and isinstance(row.get("title"), str):
+            if tracker and page and isinstance(row.get("title"), str):
                 pages.append(SearchResult(name=unescape(row["title"]), info_hash="", source="Knaben",  # i18n: ignore — source identity
-                                          page_url=row["details"], extra={"page_only": True}))
+                                          page_url=page, extra={"page_only": True}))
             continue
 
         raw_title = row.get("title")
@@ -137,14 +140,7 @@ def search(query: str, categories: Iterable[int] = (), *, page: int = 1, tracker
             leechers=row.get("peers", 0),
             size=row.get("bytes", 0),
             source="Knaben",  # i18n: ignore — source identity
-            page_url=(
-                row.get("details")
-                if (
-                    isinstance(row.get("details"), str)
-                    and row["details"].startswith(("https://", "http://"))
-                )
-                else ""
-            ),
+            page_url=page,
             # The tracker's own upload time (compared with Nyaa's and The Pirate
             # Bay's, 2026-12-22); lastSeen is when Knaben last checked.
             uploaded_at=row.get("date") or 0,

@@ -100,6 +100,8 @@ class SearchSession:
         self.groups = []
         # Other spellings searched because a title found nothing: spelling -> typed query.
         self.alias_of = {}
+        # The same for further typed titles it names too (a film and its remake): spelling -> typed queries.
+        self._also_names = {}
         self.notes = []
         # The user ended the latest action (Enter or Esc) before every source answered.
         self.stopped_by_user = False
@@ -189,6 +191,10 @@ class SearchSession:
     def can_load_more(self):
         return bool(self._page_candidates())
 
+    def _typed_for(self, query) -> list:
+        """The typed titles *query* is searched for: itself, or those it is another spelling of."""
+        return [self.alias_of.get(query, query), *self._also_names.get(query, ())]
+
     def _auto_ready(self):
         ready = []
         for group in range(len(self.groups)):
@@ -200,12 +206,11 @@ class SearchSession:
                 continue
             provider, query = self.groups[group]
             if provider.auto_needs_relevant_rows:
-                typed = self.alias_of.get(query, query)
-                authors = self.work_authors.get(typed, ())
-                answered = any(self._score(provider.title_relevance, row, query, authors)
-                               >= provider.relevant_title_score
-                               and self._score(lambda row, query, _authors: provider.settles(row, query, typed), row, query)
-                               for t in primary for row in t.rows)
+                authors = self.work_authors.get(self.alias_of.get(query, query), ())
+                answered = all(any(self._score(provider.title_relevance, row, query, authors)
+                                   >= provider.relevant_title_score
+                                   and self._score(lambda row, query, _authors: provider.settles(row, query, typed), row, query)
+                                   for t in primary for row in t.rows) for typed in self._typed_for(query))
                 reason = t("On engines returned rows matching the title; Auto was not needed.")
             else:
                 answered = any(t.rows for t in primary)
@@ -241,8 +246,9 @@ class SearchSession:
                 if query in self.alias_of and rows:
                     # APIBay retries a title with its longest word. For a name the user didn't type that
                     # only adds noise: "Record of a Wandering Mahjong Player" listed The Wandering Earth.
-                    rows = [r for r in rows if r.source != "Apibay"  # i18n: ignore — source identity
-                            or self._score(provider.title_relevance, r, query) >= 1]
+                    # The Archive has every film called "Drive", also when "Drive 2002" was typed.
+                    rows = [r for r in rows if r.source not in ("Apibay", "Internet Archive")  # i18n: ignore — source identities
+                            or any(self._names_work(provider, r, query, title) for title in self._typed_for(query))]
                     listed = rows
                 fetched = datetime.now(timezone.utc).isoformat()
                 for row in rows:
@@ -343,7 +349,7 @@ class SearchSession:
                                           provider_order[item[1][0].slug], item[0]))
         for group, (provider, query) in groups:
             # Rows found under another spelling belong to the title that was typed.
-            origin = self.alias_of.get(query, query)
+            origin, *others = self._typed_for(query)
             candidates = [r for t in self.tasks if t.group == group for r in t.rows]
             try:
                 rows = provider._filter_search_results(candidates, query, self.cli_filters, self.result_filter)
@@ -355,6 +361,8 @@ class SearchSession:
             for raw in rows:
                 row = SearchResult.from_mapping(dict(raw))
                 key = result_identity(row)
+                origins = [title for title in (origin, *others) if self._names_work(provider, row, query, title)] if others else []
+                origins = origins or [origin]
                 if key in merged:
                     existing = merged[key]
                     # The presets of the provider the listing is credited to decide, not another's.
@@ -365,25 +373,25 @@ class SearchSession:
                     # A saved APIBay row's seeders are as old as the cache: a live row wins.
                     stale = existing.get("apibay_cached_at") and not row.get("apibay_cached_at")
                     if own and gain > 0 or stale and gain >= 0:
-                        origins = {field: existing[field] for field in ("matched_providers", "matched_queries", "provider_slug", "provider_label", "from_work") if field in existing}
+                        credit = {field: existing[field] for field in ("matched_providers", "matched_queries", "provider_slug", "provider_label", "from_work") if field in existing}
                         existing.extra.pop("apibay_cached_at", None)  # the row brings its own, if saved
                         existing.update(dict(row))
-                        existing.update(origins)
+                        existing.update(credit)
                         if self.combined:
                             existing["preference_score"] = judge.preference_score(row)
-                    for field, value in (("matched_providers", provider.slug), ("matched_queries", origin)):
+                    for field, value in (("matched_providers", provider.slug), *(("matched_queries", title) for title in origins)):
                         if field in existing and value not in existing[field]:
                             existing[field].append(value)
                     continue
                 if self.combined or len(self.queries) > 1 or self.work_titles:
-                    row["matched_queries"] = [origin]
+                    row["matched_queries"] = origins
                     row["matched_providers"] = [provider.slug]
                 if self.combined:
                     row["provider_slug"] = provider.slug
                     row["provider_label"] = provider_label(provider)
                     row["preference_score"] = provider.preference_score(row)
                 if len(self.queries) > 1 or self.work_titles:
-                    row["from_work"] = self.work_titles.get(origin, origin)
+                    row["from_work"] = self.work_titles.get(origins[0], origins[0])
                 merged[key] = row
         ordered = list(merged.values())
         if not self.combined and self.providers:
@@ -403,13 +411,13 @@ class SearchSession:
             owners = {p.slug: p for p in self.providers}
 
             def title_rank(row, query):
-                typed_title = self.alias_of.get(query, query)
+                typed_titles = self._typed_for(query)
                 slug = row.get("provider_slug")
-                score = self._score(relevance.get(slug, fallback), row, query, self.work_authors.get(typed_title, ()))
+                score = self._score(relevance.get(slug, fallback), row, query, self.work_authors.get(typed_titles[0], ()))
                 owner = owners.get(slug, None if self.combined else self.providers[0])
                 # Under another spelling too, the typed year tells the film ("The Deer" for "The Deer 1974").
-                return score - (typed_title != query and score > 0 and owner is not None
-                                and not self._names_work(owner, row, query, typed_title))
+                return score - (query in self.alias_of and score > 0 and owner is not None
+                                and not any(self._names_work(owner, row, query, title) for title in typed_titles))
 
             # Equally good titles: releases carrying the tags typed with the
             # title first ("Finding Nemo pt-br"), then preferred presets.
@@ -681,6 +689,9 @@ class SearchSession:
             typed_word = self._split_typed(provider, query)[1]  # kept, so the typed preset still applies
             known = dict.fromkeys(alias for key in catalogs.get(query, ()) for alias in found.get(key, ()))
             aliases = [f"{alias} {typed_word}".strip() for alias in known]
+            for name in (*spellings, *aliases):
+                if (provider.slug, name) in searched and self.alias_of.get(name, query) != query:
+                    self._also_names.setdefault(name, {})[query] = None  # once, whatever the providers
             names = [name for name in dict.fromkeys((*spellings, *aliases))
                      if (provider.slug, name) not in searched][:_MAX_OTHER_SPELLINGS]
             for name in names:

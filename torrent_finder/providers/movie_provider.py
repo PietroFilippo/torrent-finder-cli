@@ -14,7 +14,7 @@ from torrent_finder.providers.base import _MAX_QUERY_EXPANSIONS, BaseProvider, S
 from torrent_finder.result_view import movie_title_score, split_release_tags
 from torrent_finder.search_diagnostics import failure_mark, forget_failures, record_failure
 from torrent_finder.search_result import SearchResult
-from torrent_finder.search_control import search_request
+from torrent_finder.search_control import SharedResults, search_request
 from torrent_finder.resolvers import CreatorFacet, movies
 
 
@@ -26,6 +26,8 @@ YTS_API_BASES = (
 )
 
 
+# "Dune 1080p" is also searched as "Dune", the same search on archive.org: asked once.
+_archive_films = SharedResults(30.0)
 _YEARS = re.compile(r"\b(?:19|20)\d{2}\b")
 
 
@@ -219,7 +221,7 @@ class MovieProvider(BaseProvider):
         ]
 
     def _search_archive(self, query: str) -> list[SearchResult]:
-        return open_films.search(query)
+        return _archive_films.run(split_release_tags(query)[0], open_films.search)
 
     def _search_yts(self, query: str) -> list[SearchResult]:
         """Search the current YTS API, falling back to its prior API host."""
