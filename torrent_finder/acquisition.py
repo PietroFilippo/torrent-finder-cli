@@ -760,6 +760,7 @@ class BookAcquisition:
             return _background_pick(name, [self.background_fetch(result, get_download_dir())], self.source, result)
         _background_tip()
 
+        folder = get_download_dir()  # another window may change it meanwhile
         url, cancelled = _wait_with_esc(t("Resolving the download link from {site}…", site=self.source),
                                         self._resolve, result)
         if cancelled:
@@ -793,15 +794,15 @@ class BookAcquisition:
                 def _on_progress(done: int, total: int | None) -> None:
                     progress.update(task, completed=done, total=total)
 
-                dest = self._download(url, result, get_download_dir(), cancel_event, _on_progress)
+                dest = self._download(url, result, folder, cancel_event, _on_progress)
         except DirectDownloadError as error:
             reason = str(error)
         finally:
             stop_listener.set()
 
         if dest:
-            names = "\n".join(os.path.relpath(path, get_download_dir()) for path in _paths(dest))
-            body = (t("[success]✓ Saved to {value}[/success]\n[dim]{value2}[/dim]", value=escape(get_download_dir()), value2=escape(names)))
+            names = "\n".join(os.path.relpath(path, folder) for path in _paths(dest))
+            body = (t("[success]✓ Saved to {value}[/success]\n[dim]{value2}[/dim]", value=escape(folder), value2=escape(names)))
         elif cancel_event.is_set():
             body = t("[warning] Download cancelled.[/warning]")
         elif reason:

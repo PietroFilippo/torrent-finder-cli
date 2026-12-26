@@ -291,7 +291,7 @@ class SecondRoundSolTests(unittest.TestCase):
 
     def provider(self):
         engines = [SimpleNamespace(name="Nyaa", mode="on", description="")]
-        return SimpleNamespace(slug="anime", engines=engines, active_presets=[], preferred_presets=[])
+        return SimpleNamespace(slug="anime", listed_engines=engines, active_presets=[], preferred_presets=[])
 
     def test_unreadable_stats_leave_the_rest_of_the_pane(self):
         from torrent_finder.ui import inspector

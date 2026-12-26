@@ -95,7 +95,10 @@ def film_names(title: str, year: "int | None" = None, limit: int = 3) -> "tuple[
         original = item.get("original_title") or item.get("original_name") or ""
         names = [original, work.title]
         if not re.search(r"[A-Za-z]", original):
-            more = _fetch(f"/{item['media_type']}/{item['id']}/alternative_titles")
+            try:
+                more = _fetch(f"/{item['media_type']}/{item['id']}/alternative_titles")
+            except CatalogError:
+                more = {}  # the original title is known already
             names += [row.get("title") or "" for row in more.get("titles") or more.get("results") or []
                       if re.search(r"[A-Za-z]", row.get("title") or "")]
         return other_names(names, title, limit)

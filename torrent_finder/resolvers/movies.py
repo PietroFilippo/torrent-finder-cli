@@ -11,11 +11,10 @@ same backend — the Entity id produced by one is consumed by the same one.
 
 # i18n: converted
 
-import re
-
 from torrent_finder import credentials
 from torrent_finder.resolvers import tmdb, wikidata
 from torrent_finder.resolvers.failures import CatalogError
+from torrent_finder.result_view import split_year
 
 
 def _use_tmdb() -> bool:
@@ -31,8 +30,7 @@ def film_names(query: str, limit: int = 3) -> "tuple[str, ...]":
     saved, knows more obscure films; what it lacks, or a failure there, goes to
     Wikidata. () when neither knows the film; a CatalogError when neither answered.
     """
-    match = re.search(r"\s\(?((?:19|20)\d{2})\)?$", query)
-    title, year = (query[:match.start()].strip(), int(match.group(1))) if match else (query, None)
+    title, year = split_year(query)
     if _use_tmdb():
         try:
             if names := tmdb.film_names(title, year, limit):

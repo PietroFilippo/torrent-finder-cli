@@ -60,7 +60,13 @@ class KnabenTrackerTests(unittest.TestCase):
         self.assertEqual([(row.info_hash, bool(row.get("page_only"))) for row in rows], [("a" * 40, False), ("", True)])
         self.assertEqual(len(self.search("Arşın mal alan", (2_000_000,), hits=(bare, HIT))[0]), 1)
 
-    def test_an_ordinary_search_leaves_marked_rows_out(self):
+    def test_only_rutrackers_own_rows_and_pages_count(self):
+        other = {**HIT, "trackerId": "1337x", "hash": "C" * 40}
+        elsewhere = {**HIT, "hash": None, "details": "https://rutracker.example/topic"}
+        rows, _asked = self.search("x", tracker=knaben.RUTRACKER, hits=(other, elsewhere, {**HIT, "hash": None, "details": "https://[bad"}))
+        self.assertEqual(list(rows), [])
+
+    def test_an_ordinary_search_asks_for_no_marked_rows(self):
         rows, asked = self.search("Dune", (2_000_000,))
         self.assertEqual((asked["c"], "unsafe" in asked, "t" in asked), (["2000000"], False, False))
         self.assertIsNone(rows[0].get("trackers"))
@@ -146,13 +152,8 @@ class BackupEngineTests(unittest.TestCase):
         return SearchSession([provider], [query]).run(), backup.search_fn
 
     def test_it_is_auto_and_only_where_downloads_are_not_programs(self):
-        # isolation.py switches the setting off for other tests; the source says what ships.
-        import inspect
-        for provider_class, backed in ((MovieProvider, True), (AnimeProvider, True), (MangaProvider, True),
-                                       (BookProvider, True), (GameProvider, False), (SoftwareProvider, False),
-                                       (MobileProvider, False)):
-            with self.subTest(provider=provider_class.__name__):
-                self.assertEqual("backs_up_with_rutracker = True" in inspect.getsource(provider_class), backed)
+        self.assertEqual(isolation.ASKS_RUTRACKER, {"AnimeProvider", "BookProvider", "MangaProvider", "MovieProvider"})
+        self.assertFalse(any(p.backs_up_with_rutracker for p in (GameProvider, SoftwareProvider, MobileProvider)))
         with patch.object(MovieProvider, "backs_up_with_rutracker", True):
             engine = next(e for e in MovieProvider().engines if e.name == "RuTracker")
         self.assertEqual(engine.mode, "auto")
@@ -182,15 +183,36 @@ class BackupEngineTests(unittest.TestCase):
                 self.assertEqual(results[0].name, "Gavaznha / The Deer [1974, DVDRip]")
 
 
+    def test_manga_asks_it_when_the_other_rows_are_other_works(self):
+        found = film("Silver Spoon Vol 01", 2)
+        results, backup = self.search("Silver Spoon", on=[film("Wonder Woman - The Silver Age")], listing=[found],
+                                      provider_class=MangaProvider)
+        backup.assert_called_once()
+        self.assertIn(found.name, [row.name for row in results])
+
+    def test_the_typed_year_counts_under_another_spelling_too(self):
+        with patch.object(MovieProvider, "looks_up_aliases", True), patch.object(movies, "film_names", return_value=("Gavaznha",)):
+            results, backup = self.search("The Deer 1974", on=[film("Gavaznha (2010)", 1, 900)], listing=[film("Gavaznha (1974)", 2, 3)])
+        self.assertIn("Gavaznha", [call.args[0] for call in backup.call_args_list])  # 2010's film is no answer
+        self.assertEqual(results[0].name, "Gavaznha (1974)")
+
+    def test_beside_results_the_link_is_the_search_not_one_page(self):
+        from torrent_finder.ui import table
+        page = SearchResult(name="The Deer (1974)", info_hash="", source="Knaben", page_url="https://rutracker.org/forum/viewtopic.php?t=2",
+                            extra={"page_only": True})
+        results, _backup = self.search("The Deer 1974", on=[film("The.Deer.Hunter.1978.1080p")], listing=[page])
+        self.assertEqual(table.site_links(results), (knaben.rutracker_search_url("The Deer 1974"),))
+
+
 class OriginalTitleTests(unittest.TestCase):
-    def search(self, query, found, names=("Memórias do Cárcere",)):
-        """Search films where the sources hold *found* {query: rows}; the names' lookup is stubbed."""
+    def search(self, query, found, names=("Memórias do Cárcere",), source="Knaben"):
+        """Search films where *source* holds *found* {query: rows}; the names' lookup is stubbed."""
         with patch.object(MovieProvider, "looks_up_aliases", True), \
              patch.object(movies, "film_names", return_value=names) as lookup:
             provider = MovieProvider()
             for engine in provider.engines:
-                engine.search_fn = lambda q, name=engine.name: list(found.get(q, [])) if name == "Knaben" else []
-            return SearchSession([provider], [query]).run(), lookup
+                engine.search_fn = lambda q, name=engine.name: list(found.get(q, [])) if name == source else []
+            return SearchSession([provider], [query] if isinstance(query, str) else query).run(), lookup
 
     def test_a_film_nobody_lists_is_searched_by_its_original_title(self):
         results, lookup = self.search("Memories of Prison (1984)",
@@ -202,9 +224,9 @@ class OriginalTitleTests(unittest.TestCase):
     def test_rows_without_the_other_name_are_not_listed(self):
         """TMDB's "Record of a Wandering Mahjong Player" listed 52 rows of The Wandering Earth."""
         name = "Record of a Wandering Mahjong Player"
-        results, _lookup = self.search("Mahjong Horoki", {name: [film("The.Wandering.Earth.2019.1080p", source="Apibay")]}, (name,))
+        results, _lookup = self.search("Mahjong Horoki", {name: [film("The.Wandering.Earth.2019.1080p", source="Apibay")]}, (name,), "Apibay")
         self.assertEqual(list(results), [])
-        self.assertEqual({d.status for d in results.session.diagnostics if d.engine == "Knaben"}, {"empty"})
+        self.assertEqual({d.status for d in results.session.diagnostics if d.engine == "Apibay"}, {"empty"})
 
     def test_the_archives_copy_does_not_stop_the_search_for_a_torrent(self):
         copy = SearchResult(name="Memories of Prison (1984)", info_hash="archive:x", source="Internet Archive")
@@ -214,6 +236,24 @@ class OriginalTitleTests(unittest.TestCase):
         self.assertEqual({row.source for row in results}, {"Internet Archive", "Knaben"})
         self.assertTrue(any(notice.startswith("Only the Internet Archive has") for notice in results.notices), results.notices)
         self.assertFalse(any("Nothing matched" in notice for notice in results.notices))
+
+    def test_films_of_two_years_keep_their_own_names(self):
+        with patch.object(movies, "film_names") as names:
+            names.side_effect = lambda title, _limit: ("Spoorloos",) if title.endswith("1988") else ()
+            with patch.object(MovieProvider, "looks_up_aliases", True):
+                provider = MovieProvider()
+                for engine in provider.engines:
+                    engine.search_fn = lambda q, name=engine.name: [film("Spoorloos (1988)")] if (name, q) == ("Knaben", "Spoorloos") else []
+                results = SearchSession([provider], ["The Vanishing 1993", "The Vanishing 1988"]).run()
+        self.assertEqual(results[0]["matched_queries"], ["The Vanishing 1988"])
+
+    def test_a_number_in_the_title_is_not_its_year(self):
+        provider = MovieProvider()
+        for query, name, right in (("2001 A Space Odyssey 1968", "2001 A Space Odyssey (2010)", False),
+                                   ("2001 A Space Odyssey 1968", "2001.A.Space.Odyssey.1968.1080p", True),
+                                   ("1917 2019", "1917.2019.1080p", True), ("Blade Runner 2049", "Blade Runner 2049 (2017)", True)):
+            with self.subTest(query=query, name=name):
+                self.assertEqual(provider.names_work(film(name), query, query), right)
 
     def test_another_years_film_does_not_count_as_found(self):
         other = film("The.Deer.Hunter.1978.1080p")
@@ -246,6 +286,13 @@ class FilmNamesTests(unittest.TestCase):
         names, get = self.wikidata("The Deer 1974", Q1=entity([("en", "The Deer")], [("en", "Gavaznha")], ["گوزنها"], [1974]))
         self.assertEqual(names, ("Gavaznha", "گوزنها"))
         self.assertTrue(get.call_args_list[0].kwargs["params"]["srsearch"].startswith("the deer haswbstatement:P31="))
+
+    def test_the_original_title_is_kept_among_many_others(self):
+        found = {"results": [{"media_type": "movie", "id": 1, "title": "Seven Samurai", "original_title": "七人の侍", "release_date": "1954-04-26"}]}
+        others = {"titles": [{"title": name} for name in ("Os Sete Samurais", "Les Sept Samouraïs", "I sette samurai")]}
+        for more, names in ((others, ("Os Sete Samurais", "Les Sept Samouraïs", "七人の侍")), (CatalogError("TMDB", "down"), ("七人の侍",))):
+            with self.subTest(names=names), patch.object(tmdb, "_fetch", side_effect=[found, more]):
+                self.assertEqual(tmdb.film_names("Seven Samurai", 1954), names)
 
     def test_the_typed_year_picks_the_film(self):
         films = dict(Q1=entity([("en", "The Deer")], (), ["Olen"], [2010]),
@@ -308,7 +355,7 @@ class PirateBayLettersTests(unittest.TestCase):
         return results, get, saved
 
     def test_titles_it_cannot_read_are_not_sent(self):
-        for query in ("麻雀放浪記", "七人の侍 1954", "기생충", "Αγγελόπουλος", "《寄生虫》"):
+        for query in ("麻雀放浪記", "七人の侍 1954", "七人の侍 1080p", "기생충 pt-br", "기생충", "Αγγελόπουλος", "《寄生虫》"):
             with self.subTest(query=query):
                 results, get, saved = self.search(query)
                 self.assertEqual(list(results), [])
@@ -322,9 +369,7 @@ class PirateBayLettersTests(unittest.TestCase):
                             ("Seven Samurai 七人の侍", "Seven Samurai 七人の侍")):
             with self.subTest(query=query):
                 _results, get, _saved = self.search(query)
-                self.assertIn(sent, get.call_args_list[0].kwargs["params"] if isinstance(
-                    get.call_args_list[0].kwargs["params"], str) and sent.isascii() else sent)
-                self.assertTrue(get.called)
+                self.assertEqual(parse_qs(get.call_args_list[0].kwargs["params"])["q"], [sent])
 
 
 class OpenFilmTests(unittest.TestCase):
@@ -359,6 +404,19 @@ class OpenFilmTests(unittest.TestCase):
         self.assertEqual([row.name for row in self.search("Drive", *docs)[0]],
                          ["The Drive (2002)", "Drive (2011)", "Midnight Drive (1950)"])
 
+    def test_a_year_is_told_from_a_number_in_the_title(self):
+        for query, item in (("1917 2019", self.item("1917", "2019")), ("Death Race 2000", self.item("Death Race 2000 1975", "1975")),
+                            ("Blade Runner 2049", self.item("Blade Runner 2049 (2017)", "2017")),
+                            ("Stephen King's It 1990", self.item("Stephen King's IT! (1990) [2023 Restoration]", "1990"))):
+            with self.subTest(query=query):
+                self.assertEqual(len(self.search(query, item)[0]), 1)
+        self.assertEqual(self.search("1917 2019", self.item("1917", "2019"))[0][0].name, "1917 (2019)")
+
+    def test_exact_titles_are_not_crowded_out_by_popular_ones(self):
+        docs = [self.item(f"Rachel{n} and the Stranger", "1948", "feature_films") for n in range(30)] + [self.item("The Stranger (1964)")]
+        rows = self.search("The Stranger", *docs)[0]
+        self.assertEqual((len(rows), rows[0].name), (25, "The Stranger (1964)"))
+
     def test_apostrophes_and_symbols_are_asked_for_as_titles_write_them(self):
         self.assertTrue(self.search("Eight Hours Don’t Make a Day")[1].startswith(
             'title:"eight" AND title:"hours" AND (title:"don\'t" OR title:"don’t" OR title:"dont" OR title:"don") AND title:"make"'))
@@ -392,8 +450,30 @@ class OpenFilmTests(unittest.TestCase):
                            self.video("Satantango (1994) Bluray Part 1.mp4", 90, 3000, "derivative"))
         self.assertEqual([file.name for file in found], [f"Satantango (1994) Bluray Part {n}.mkv" for n in (1, 2, 10)])
 
+    def test_parts_are_recognised_however_they_are_named(self):
+        """Real items the app saved half of, or left to their page (council, 2026-12-26)."""
+        for first, second in (("Shield_for_Murder_1954_part_1.mp4", "Shield_for_Murder_1954_part_2.mp4"),
+                              ("Great_God_Gold_1935_A.mkv", "Great_God_Gold_1935_B.mkv"), ("A Fita Branca prt.1.avi", "A Fita Branca prt.2.avi"),
+                              ("Film cd1.avi", "Film CD2.mkv"), ("Film 1of2.avi", "Film 2of2.avi"), ("Disc 1/VIDEO.mkv", "Disc 2/VIDEO.mkv"),
+                              ("Show S01E12.mkv", "Show S02E01.mkv")):
+            with self.subTest(first=first):
+                found = self.files(self.video(second, 910, 2113), self.video(first, 900, 2100), self.video("trailer.mp4", 9, 90),
+                                   {**self.video(first.rsplit(".", 1)[0] + "_512kb.mp4", 300, 2100, "derivative"), "original": first})
+                self.assertEqual([file.name for file in found], [first, second])
+
     def test_an_item_of_several_films_is_left_to_its_page(self):
-        self.assertIsNone(self.files(self.video("1. Green Snake.mp4", 900, 5934), self.video("2. Dragon Inn.mp4", 700, 6173)))
+        for videos in ((("1. Green Snake.mp4", 5934), ("2. Dragon Inn.mp4", 6173)),
+                       (("Alpha Part 1.mkv", 3000), ("Alpha Part 2.mkv", 3000), ("Bravo.mkv", 5400)),
+                       (("Getter Robo - 01.mkv", 1313), ("Getter Robo - 02.mkv", 1313)),  # episodes run alike
+                       (("Alpha.mkv", ""), ("Bravo.mkv", "")),
+                       tuple((f"MythBusters - {chr(97 + n) * 5}.mp4", 2951) for n in range(20))):
+            with self.subTest(videos=videos[:2]):
+                self.assertIsNone(self.files(None, *(self.video(name, 900, length) for name, length in videos)))
+
+    def test_of_a_films_copies_the_largest_is_saved(self):
+        found = self.files(*(self.video(name, size, 5413) for name, size in (
+            ("Jennifer.1978.1080p.AAC.x264.mkv", 6801), ("Jennifer.1978.1080p.DTS.x264.mkv", 7772), ("Nice Girl (1978)_799743347445.mp4", 364))))
+        self.assertEqual([file.size for file in found], [7772])
 
     def test_a_pick_saves_the_film_under_its_listed_name(self):
         row = self.search("Detour", self.item("Detour 1/2", "1945"))[0][0]
@@ -422,8 +502,9 @@ class OpenFilmTests(unittest.TestCase):
 class FilmServer:
     """archive.org for one file: each connection ends after *drops* bytes."""
 
-    def __init__(self, body, drops=(), etag='"1"', refuse=()):
+    def __init__(self, body, drops=(), etag='"1"', refuse=(), headers=None):
         self.body, self.drops, self.etag, self.refuse, self.asked = body, list(drops), etag, list(refuse), []
+        self.headers = headers or {}  # replaces what an honest server says; None leaves one out
 
     def get(self, url, headers=None, timeout=None, stream=False):
         start = int(headers["Range"][6:-1]) if "Range" in headers else 0
@@ -433,7 +514,8 @@ class FilmServer:
             page.status_code = self.refuse.pop(0)
         rest = self.body[start:]
         page.headers = {"Content-Length": str(len(rest)), "ETag": self.etag,
-                        "Content-Range": f"bytes {start}-{len(self.body) - 1}/{len(self.body)}"}
+                        "Content-Range": f"bytes {start}-{len(self.body) - 1}/{len(self.body)}", **self.headers}
+        page.headers = {name: value for name, value in page.headers.items() if value is not None}
         page.raise_for_status.side_effect = None
         sent = rest[:self.drops.pop(0)] if self.drops else rest
 
@@ -449,8 +531,8 @@ class FilmServer:
 class FilmDownloadTests(unittest.TestCase):
     BODY = bytes(range(256)) * 40
 
-    def download(self, server, names=("film.MKV",), cancel=None, free=10 ** 12):
-        folder = tempfile.mkdtemp()
+    def download(self, server, names=("film.MKV",), cancel=None, free=10 ** 12, folder=None):
+        folder = folder or tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, True)
         files = [open_films.FilmFile(name, f"https://archive.org/{name}", len(self.BODY)) for name in names]
         self.progress = []
@@ -480,6 +562,23 @@ class FilmDownloadTests(unittest.TestCase):
         self.assertEqual(self.download(server), ([], []))
         self.assertEqual(len(server.asked), 2)
 
+    def test_only_a_file_of_the_listed_size_is_saved(self):
+        """A short answer without its length counted as the whole film (council, 2026-12-26)."""
+        body = self.BODY
+        saved, _left = self.download(FilmServer(body, drops=(0, 1000), headers={"Content-Length": None}))
+        with open(saved[0], "rb") as file:
+            self.assertEqual(file.read(), body)
+        for server in (FilmServer(body, headers={"Content-Length": "3"}), FilmServer(body + b"x", headers={"Content-Length": None}),
+                       FilmServer(body, drops=(1000,), headers={"Content-Range": f"bytes 1000-{len(body)}/{len(body) + 1}"})):
+            self.assertEqual(self.download(server), ([], []))
+
+    def test_a_disk_that_fills_up_is_named_as_the_reason(self):
+        import errno
+        from torrent_finder.downloads import DirectDownloadError
+        with patch.object(open_films, "save_response", side_effect=OSError(errno.ENOSPC, "No space left on device")), \
+             self.assertRaisesRegex(DirectDownloadError, "No space left"):
+            self.download(FilmServer(self.BODY))
+
     def test_cancelling_while_it_waits_stops_at_once(self):
         cancel = threading.Event()
         server = FilmServer(self.BODY, drops=(1000,))
@@ -492,6 +591,18 @@ class FilmDownloadTests(unittest.TestCase):
         self.assertEqual(left, ["Detour (1945)/F Part 1.mkv", "Detour (1945)/F Part 2.mkv"])
         self.assertEqual(len(saved), 2)
         self.assertEqual(self.progress[-1], (2 * len(self.BODY), 2 * len(self.BODY)))
+
+    def test_an_interrupted_film_in_parts_gets_only_what_is_missing(self):
+        """Parts told apart by their folder, or by the end of a long name, counted as one another (council, 2026-12-26)."""
+        for names in (("Disc 1/VIDEO.mkv", "Disc 2/VIDEO.mkv"), (f"{'x' * 230} 1.mkv", f"{'x' * 230} 2.mkv")):
+            with self.subTest(names=names[0][-12:]):
+                folder = tempfile.mkdtemp()
+                saved, left = self.download(FilmServer(self.BODY), names=names, folder=folder)
+                self.assertEqual((len(set(saved)), len(left)), (2, 2))
+                os.remove(saved[1])
+                server = FilmServer(self.BODY)
+                self.assertEqual(self.download(server, names=names, folder=folder), (saved, left))
+                self.assertEqual(len(server.asked), 1)
 
     def test_a_film_that_does_not_fit_says_so_before_it_starts(self):
         from torrent_finder.downloads import DirectDownloadError

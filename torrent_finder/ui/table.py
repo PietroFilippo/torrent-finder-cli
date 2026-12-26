@@ -677,7 +677,7 @@ def site_links(results) -> tuple:
     session = getattr(results, "session", None)
     if not results or session is None:
         return empty_search(results).links
-    return tuple(dict.fromkeys(d.browse_url for d in session.diagnostics if d.partial and d.browse_url))
+    return tuple(dict.fromkeys(d.site_search for d in session.diagnostics if d.site_search))
 
 
 def empty_reason_line(outcome: EmptySearch) -> str:

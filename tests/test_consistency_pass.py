@@ -54,7 +54,7 @@ class FilterStatusTests(unittest.TestCase):
     def test_the_header_counts_engine_modes_and_presets_as_they_change(self):
         movie = MovieProvider()
         seen = captured(lambda: prompts.filter_menu(movie))
-        on = sum(engine.mode == "on" for engine in movie.engines)
+        on = sum(engine.mode == "on" for engine in movie.listed_engines)
         self.assertTrue(seen["status"]().startswith(f"{on} on"))
         preset_row = next(item for item in seen["items"] if item.toggle_states == ("Off", "Require", "Prefer"))
         preset_row.toggle_state = "Prefer"

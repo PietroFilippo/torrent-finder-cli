@@ -104,6 +104,7 @@ AnimeProvider.looks_up_aliases = False
 MadokamiProvider.looks_up_aliases = False
 MovieProvider.looks_up_aliases = False
 # Nor does a test expect the Auto engine that asks RuTracker's listings; its own tests turn it on.
+ASKS_RUTRACKER = {name for name, provider in vars().copy().items() if getattr(provider, "backs_up_with_rutracker", False)}
 for _provider in (AnimeProvider, BookProvider, MangaProvider, MovieProvider):
     _provider.backs_up_with_rutracker = False
 

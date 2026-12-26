@@ -291,6 +291,15 @@ def split_release_tags(query: str) -> tuple[str, tuple[str, ...]]:
     return (title or query), tags
 
 
+def split_year(query: str) -> "tuple[str, int | None]":
+    """A film's title and the release year typed after it: "The Deer (1974)" →
+    ("The Deer", 1974). A year still to come belongs to the title: "Blade Runner 2049"."""
+    match = re.search(r"\s\(?((?:18|19|20)\d{2})\)?$", query)
+    if not match or int(match.group(1)) > datetime.now().year + 1:
+        return query, None
+    return query[:match.start()].strip(), int(match.group(1))
+
+
 # Tags that name the same thing: "Dune 4k" asks for the 2160p releases too.
 _SAME_TAGS = tuple(map(frozenset, (("4k", "uhd", "2160p"), ("x265", "h265", "hevc"), ("x264", "h264", "avc"))))
 
@@ -667,12 +676,15 @@ def same_title(first: str, second: str) -> bool:
 
 
 def other_names(names, title: str, limit: int) -> "tuple[str, ...]":
-    """Up to *limit* of *names* that search for something else than *title* does.
-    Names in letters most releases don't use go last ("七人の侍")."""
+    """Up to *limit* of *names*, the original title first, that search for
+    something else than *title* does. Names in letters most releases don't use go
+    last ("七人の侍"), but the original title is always among them."""
     kept: list[str] = []
     for name in sorted(names, key=lambda name: not re.search(r"[A-Za-z]", name)):
         if name and not any(same_spelling(name, other) for other in (title, *kept)):
             kept.append(name)
+    if names and names[0] in kept[limit:]:
+        kept[limit - 1] = names[0]
     return tuple(kept[:limit])
 
 

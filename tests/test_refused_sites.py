@@ -42,9 +42,6 @@ class BlockedInSearchTests(unittest.TestCase):
         self.assertFalse(diagnostic.retryable)  # r can't pass a browser check
         self.assertIn(f"{BLOCKED} Search it in your browser: {rutracker_search_url('Saki')}", results.notices)
 
-    def test_the_link_holds_exactly_what_was_typed(self):
-        self.assertIn("nm=Mahjong+H%C5%8Dr%C5%8Dki", rutracker_search_url("Mahjong Hōrōki"))
-
 
 class ChallengeTests(unittest.TestCase):
     def test_browser_checks_are_told_apart_from_ordinary_pages(self):

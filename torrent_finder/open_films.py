@@ -24,10 +24,10 @@ from urllib.parse import quote, urlencode
 
 import requests
 
-from torrent_finder.direct_download import Cancelled, Resuming, safe_filename, save_response
+from torrent_finder.direct_download import Cancelled, NotTheFile, Resuming, name_limit, safe_filename, save_response
 from torrent_finder.i18n import t
 from torrent_finder.open_books import ARCHIVE, _ARCHIVE_SEARCH, _UA, _first
-from torrent_finder.result_view import movie_title_score, split_release_tags
+from torrent_finder.result_view import movie_title_score, split_release_tags, split_year
 from torrent_finder.search_control import search_request
 from torrent_finder.search_result import SearchResult
 
@@ -39,8 +39,12 @@ _COMMUNITY = "collection:(opensource_movies OR opensource)"  # i18n: ignore — 
 _VIDEOS = "mediatype:movies AND NOT access-restricted-item:true"  # i18n: ignore — query syntax
 _YEAR = re.compile(r"\b(?:18|19|20)\d{2}\b")
 _VIDEO = re.compile(r"\.(mkv|mp4|m4v|avi|mpe?g|mov|webm|ogv|ts|m2ts)$", re.I)
-# The number of a part: "Bluray Part 1.mkv", "CD2", "S01E03", "Episode 4".
-_PART = re.compile(r"\b(part|pt|cd|dis[ck]|vol(?:ume)?|episode|ep|s\d+[ ._-]?e|e)[ ._-]*(\d+)", re.I)
+# A name that says it is a part: "Bluray Part 1", "Film_cd2", "S01E03", "prt.1", "1 of 2", "Film_1935_A".
+_PART = re.compile(r"(?<![^\W\d_])(?:(?:parte?|prt|pt|cd|dvd|dis[ck]|vol(?:ume)?|episode|ep)[ ._-]*|(?:s\d{1,2}[ ._-]?)?e)\d"
+                   r"|\d ?(?:of|de) ?\d|[ _-][a-d]$")
+# What tells the parts of one film apart; not a year, "720p" or "x264".
+_NUMBER = re.compile(r"(?<![\dxh])\d{1,3}(?![\dp])|(?<=[ _-])[a-d]$")
+_MOST_COPIES = 15  # an item with more videos of one length is a series
 
 
 class FilmFile(NamedTuple):
@@ -79,14 +83,10 @@ def _without_article(title: str) -> str:
 
 
 def search(query: str) -> "list[SearchResult]":
-    """The Archive's films called *query*, most downloaded first. A year typed
-    after the title must be the film's, give or take one. A failed request
+    """The Archive's films called *query*, best titles first, then most
+    downloaded. A year typed after the title must be the film's, give or take one. A failed request
     raises (a retryable failure)."""
-    title = split_release_tags(query)[0].strip()
-    match = re.search(r"\s\(?((?:18|19|20)\d{2})\)?$", title)
-    year = int(match.group(1)) if match else None
-    if match:
-        title = title[:match.start()].strip()
+    title, year = split_year(split_release_tags(query)[0].strip())
     wanted = _title_words(title)
     if not wanted:
         return []
@@ -109,28 +109,33 @@ def search(query: str) -> "list[SearchResult]":
         from torrent_finder.search_diagnostics import record_failure
         record_failure(message=t("The Internet Archive's response did not contain a film list."))
         return []
-    rows = []
+    rows = []  # (title score, row)
     for item in items:
+        if not isinstance(item, dict):
+            continue
         identifier, listed = _first(item.get("identifier")), _first(item.get("title"))
         if not identifier or not listed:
             continue
-        # Most titles end in the film's year; the field may hold the upload's.
-        made = next(iter(_YEAR.findall(listed)[-1:]), "") or _first(item.get("year"))[:4]
-        if year and made.isdigit() and abs(int(made) - year) > 1:
+        # Most titles give the film's year, sometimes with a restoration's; the field may hold the upload's.
+        titled = [found for found in _YEAR.findall(listed) if found not in wanted]
+        made = _first(item.get("year"))[:4]
+        years = [int(found) for found in titled or [made] if found.isdigit()]
+        if year and years and all(abs(found - year) > 1 for found in years):
             continue
         collections = item.get("collection") or []
         curated = set(collections if isinstance(collections, list) else [collections]) & set(_FILM_COLLECTIONS)
         score = movie_title_score(_without_article(listed), _without_article(title))
         if score < (1 if year or curated else 2):
             continue
-        name = listed if not made or made in listed else f"{listed} ({made})"
+        name = listed if titled or not made else f"{listed} ({made})"
         size = item.get("item_size")  # the film with its smaller copies: tells equal names apart
-        rows.append(SearchResult(name=name, info_hash=f"archive:{identifier}",  # placeholder; the file is fetched directly
+        rows.append((score, SearchResult(name=name, info_hash=f"archive:{identifier}",  # placeholder; the file is fetched directly
                                  size=size if isinstance(size, int) else 0, source=ARCHIVE,
                                  page_url=f"https://archive.org/details/{quote(identifier)}",
                                  handle={"ia_item": identifier},
-                                 extra={"film_file": re.sub(r"[/\\]", "-", name)}))
-    return rows[:_MAX_FILMS]
+                                 extra={"film_file": re.sub(r"[/\\]", "-", name)})))
+    rows.sort(key=lambda scored: -scored[0])
+    return [row for _score, row in rows[:_MAX_FILMS]]
 
 
 # ── Downloading ──────────────────────────────────────────────────────────
@@ -150,54 +155,78 @@ def _seconds(value) -> float:
 def film_files(identifier: str) -> "list[FilmFile] | None":
     """What to download for an item: its largest video, or all the parts of a
     film stored in parts. None when the site doesn't answer, or when the item
-    holds several different films, where one would not be what was picked."""
+    holds several films or episodes, where one would not be what was picked."""
     try:
         response = requests.get(f"https://archive.org/metadata/{quote(identifier)}/files", headers=_UA, timeout=20)
         response.raise_for_status()
         listed = response.json().get("result")
     except (requests.RequestException, ValueError, AttributeError):
         return None
-    videos = []
+    videos: dict = {}  # each video once, by its name without the extension: the largest of its formats
     for file in listed if isinstance(listed, list) else ():
+        if not isinstance(file, dict):
+            continue
         name, size = str(file.get("name") or ""), str(file.get("size") or "")
         if _VIDEO.search(name) and size.isdigit() and int(size) and str(file.get("private")).lower() != "true":
-            videos.append((int(size), file.get("source") == "original", _seconds(file.get("length")), name))
+            made_from = file.get("original") if file.get("source") == "derivative" else ""
+            stem = os.path.splitext(str(made_from or name))[0].casefold()
+            found = (int(size), _seconds(file.get("length")), name)
+            videos[stem] = max(videos.get(stem, found), found)
     if not videos:
         return None
 
-    def chosen(size, name):
+    def numbers(stem):
+        return [int(number) if number.isdigit() else ord(number) for number in _NUMBER.findall(stem)]
+
+    def chosen(stem):
+        size, _length, name = videos[stem]
         return FilmFile(name, f"https://archive.org/download/{quote(identifier)}/{quote(name)}", size)
 
-    size, original, length, name = max(videos)
-    skeleton = _PART.sub(r"\1#", name)
-    parts = {} if skeleton == name else {
-        tuple(int(number) for _word, number in _PART.findall(other)): (other_size, other)
-        for other_size, _original, _length, other in sorted(videos) if _PART.sub(r"\1#", other) == skeleton}
-    if len(parts) > 1:
-        return [chosen(*parts[number]) for number in sorted(parts)]
-    for _size, original, other_length, _name in videos:
-        # The same film in another format runs as long, within 2% (two films of one item differed
-        # by 4%); a trailer is much shorter.
-        if original and other_length and length and other_length > length * 0.3 and abs(other_length - length) > length * 0.02:
-            return None
-    return [chosen(size, name)]
+    timed = all(length for _size, length, _name in videos.values())
+    weight = {stem: length if timed else size for stem, (size, length, _name) in videos.items()}
+    film = max(videos, key=lambda stem: videos[stem][0])
+    parts = [stem for stem in videos if _PART.search(stem) and _NUMBER.sub("#", stem) == _NUMBER.sub("#", film)]
+    whole = sum(weight[stem] for stem in parts)
+    # Trailers and extras are much shorter than the film; anything else beside it is another film.
+    if len(parts) > 1 and sum(weight.values()) - whole <= whole * 0.3:
+        return [chosen(stem) for stem in sorted(parts, key=numbers)]
+    others = [stem for stem in videos if stem != film and weight[stem] > weight[film] * 0.3]
+    # Another copy of the film runs as long, within 2% (two films of one item differed by 4%). Episodes
+    # can too, but their numbers differ.
+    if others and not (timed and len(others) < _MOST_COPIES and all(
+            abs(weight[stem] - weight[film]) <= weight[film] * 0.02
+            and (not numbers(stem) or not numbers(film) or numbers(stem) == numbers(film)) for stem in others)):
+        return None
+    return [chosen(film)]
+
+
+def _part_names(files: "list[FilmFile]", folder: str) -> "list[str]":
+    """A name of its own for each part: the Archive's, with its folders when only
+    they differ ("Disc 1/VIDEO.mkv"), or numbered when too long to stay apart."""
+    limit = name_limit(folder)
+    for named in (lambda number, name: name, lambda number, name: name.replace("/", " - "),
+                  lambda number, name: f"{number}. {name.rsplit('/', 1)[-1]}"):
+        names = [safe_filename(named(number, file.name), limit=limit) for number, file in enumerate(files, 1)]
+        if len({name.casefold() for name in names}) == len(names):
+            break
+    return names
 
 
 def download(files: "list[FilmFile]", folder: str, name: str, cancel_event=None, progress_cb=None) -> "list[str]":
     """Save *files* and return their paths: one film as *name* with the file's
     extension, parts under their own names in a folder called *name*, where a
     part already there is kept. [] when cancelled or refused, with no unfinished
-    file left. Raises DirectDownloadError when the disk can't hold them."""
+    file left. Raises DirectDownloadError when the disk can't hold or save them."""
     from torrent_finder.downloads import DirectDownloadError
     from torrent_finder.utils import format_size
     whole = sum(file.size for file in files)
     if len(files) > 1:
-        folder = os.path.join(folder, safe_filename(name))
+        folder = os.path.join(folder, safe_filename(name, limit=100))  # Windows paths end at 260
     saved: "list[str]" = []
     done = 0
     try:
         os.makedirs(folder, exist_ok=True)
-        wanted = [(file, os.path.join(folder, safe_filename(file.name))) for file in files]
+        wanted = [(file, os.path.join(folder, own)) for file, own in zip(files, _part_names(files, folder))]
         have = {path for file, path in wanted
                 if len(files) > 1 and os.path.isfile(path) and os.path.getsize(path) == file.size}
         needed, free = sum(file.size for file, path in wanted if path not in have), shutil.disk_usage(folder).free
@@ -208,12 +237,14 @@ def download(files: "list[FilmFile]", folder: str, name: str, cancel_event=None,
             if path in have:
                 saved.append(path)
             else:
-                filename = file.name if len(files) > 1 else f"{name}.{file.name.rsplit('.', 1)[-1].lower()}"
-                with Resuming(file.url, _UA, cancel_event) as response:
+                filename = os.path.basename(path) if len(files) > 1 else f"{name}.{file.name.rsplit('.', 1)[-1].lower()}"
+                with Resuming(file.url, _UA, cancel_event, size=file.size) as response:
                     saved.append(save_response(
                         response, folder, filename, cancel_event,
                         (lambda now, _total, before=done: progress_cb(before + now, whole)) if progress_cb else None))
             done += file.size
-    except (Cancelled, requests.RequestException, OSError):
+    except (Cancelled, requests.RequestException, NotTheFile):
         return []
+    except OSError as error:  # a disk that filled up meanwhile, a folder it may not write to
+        raise DirectDownloadError(error.strerror or str(error)) from error
     return saved

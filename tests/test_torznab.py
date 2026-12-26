@@ -238,8 +238,9 @@ class ProviderTests(unittest.TestCase):
              patch.object(knaben, "search", return_value=[]):
             provider = RuTrackerProvider()
             results = SearchSession([provider], ["Mahjong"]).run()
+            listed = provider.listed_engines
         self.assertTrue(any(knaben.rutracker_search_url("Mahjong") in notice for notice in results.notices))
-        shown = [*results.notices, provider.search_note, *(e.description for e in provider.engines),
+        shown = [*results.notices, provider.search_note, *(e.description for e in listed),
                  *(tip.text for tip in tips.iter_tips()), *(spec.name for spec in listed_credentials())]
         self.assertEqual([text for text in shown if re.search("jackett|prowlarr", text, re.I)], [])
 
@@ -287,7 +288,7 @@ class CategoryEngineTests(unittest.TestCase):
     def test_it_exists_only_with_a_feed(self):
         from torrent_finder.providers.movie_provider import MovieProvider
         with patch.object(torznab, "configured", return_value=False):
-            self.assertNotIn("Jackett/Prowlarr", [e.name for e in MovieProvider().engines])
+            self.assertNotIn("Jackett/Prowlarr", [e.name for e in MovieProvider().listed_engines])
         rows = [torznab.SearchResult(name="Mahjong Horoki (1984) DVDRip", info_hash="e" * 40,
                                      source="Jackett/Prowlarr")]
         with patch.object(torznab, "configured", return_value=True), \
@@ -300,6 +301,15 @@ class CategoryEngineTests(unittest.TestCase):
         self.assertEqual([r.name for r in results], ["Mahjong Horoki (1984) DVDRip"])
         self.assertEqual(search.call_args.args[1], (2000, 5000))
 
+    def test_building_the_providers_reads_no_logins_and_keeps_a_saved_off(self):
+        """Importing them rewrote the credentials file, and an engine left out forgot its Off (council, 2026-12-26)."""
+        from torrent_finder.providers.movie_provider import MovieProvider
+        from torrent_finder.state import apply_provider_state, provider_snapshot
+        with patch.object(torznab, "get_credential", side_effect=AssertionError("read while building")):
+            provider = MovieProvider()
+            apply_provider_state(provider, {"engine_modes": {"Jackett/Prowlarr": "off"}})
+            self.assertEqual(provider_snapshot(provider)["engine_modes"]["Jackett/Prowlarr"], "off")
+
     def test_rutracker_is_a_main_menu_row_not_software(self):
         from torrent_finder.providers import PROVIDER_MENU, SOFTWARE_GROUP, get_provider, group_for
         rutracker = get_provider("rutracker")
@@ -311,13 +321,12 @@ class CategoryEngineTests(unittest.TestCase):
         from torrent_finder.providers.movie_provider import MovieProvider
         from torrent_finder.ui import prompts
         seen = []
-        with patch.object(torznab, "configured", return_value=True):
-            provider = MovieProvider()
-        next(e for e in provider.engines if e.name == "Jackett/Prowlarr").available = lambda: False  # removed meanwhile
+        provider = MovieProvider()
+        next(e for e in provider.engines if e.name == "Nyaa").available = lambda: False
         with patch.object(prompts, "arrow_select", side_effect=lambda items, **kw: seen.extend(items)):
             prompts.filter_menu(provider)
         hints = {item.label: item.hint for item in seen if isinstance(item.value, tuple) and item.value[0] == "engine"}
-        self.assertEqual(hints["Jackett/Prowlarr"], "not searched now")
+        self.assertEqual(hints["Nyaa"], "not searched now")
         self.assertEqual(hints["Apibay"], "")
 
 

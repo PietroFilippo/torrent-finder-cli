@@ -118,7 +118,7 @@ class SearchSession:
         self.groups.append((provider, query))
         typed = provider.typed_preset(query)
         active = {e.name for e in provider.effective_engines} | set(typed.require_engines if typed else ())
-        for engine in provider.engines:
+        for engine in provider.listed_engines:
             if not self._is_available(engine):
                 status = "off"  # e.g. no login saved: not searched, and not a failure
             else:
@@ -199,11 +199,12 @@ class SearchSession:
             if any(t.diagnostic.status == "pending" for t in primary):
                 continue
             provider, query = self.groups[group]
-            if provider.prefer_title_matches and provider.auto_needs_relevant_rows:
-                authors = self.work_authors.get(self.alias_of.get(query, query), ())
+            if provider.auto_needs_relevant_rows:
+                typed = self.alias_of.get(query, query)
+                authors = self.work_authors.get(typed, ())
                 answered = any(self._score(provider.title_relevance, row, query, authors)
                                >= provider.relevant_title_score
-                               and self._score(lambda row, query, _authors: provider.settles(row, query), row, query)
+                               and self._score(lambda row, query, _authors: provider.settles(row, query, typed), row, query)
                                for t in primary for row in t.rows)
                 reason = t("On engines returned rows matching the title; Auto was not needed.")
             else:
@@ -309,7 +310,8 @@ class SearchSession:
                              cached=sum(bool(r.get("apibay_cached_at")) for r in rows),
                              requests=trace.requests, attempt=task.diagnostic.attempt + 1,
                              filters="; ".join(descriptions), hint=hint, browse_url=browse_url,
-                             is_listing=page is not None, partial=task.engine.partial)
+                             is_listing=page is not None,
+                             site_search=task.engine.browse_fn(typed) if task.engine.partial and status != "skipped" else "")
         return rows, more, diagnostic
 
     def _commit(self, task, outcome):
@@ -398,11 +400,20 @@ class SearchSession:
             relevance = {p.slug: p.title_relevance for p in self.providers}
             fallback = (self.providers[0].title_relevance if not self.combined
                         else lambda row, query, authors=(): title_score(row.name, query))
+            owners = {p.slug: p for p in self.providers}
+
+            def title_rank(row, query):
+                typed_title = self.alias_of.get(query, query)
+                slug = row.get("provider_slug")
+                score = self._score(relevance.get(slug, fallback), row, query, self.work_authors.get(typed_title, ()))
+                owner = owners.get(slug, None if self.combined else self.providers[0])
+                # Under another spelling too, the typed year tells the film ("The Deer" for "The Deer 1974").
+                return score - (typed_title != query and score > 0 and owner is not None
+                                and not self._names_work(owner, row, query, typed_title))
+
             # Equally good titles: releases carrying the tags typed with the
             # title first ("Finding Nemo pt-br"), then preferred presets.
-            ordered.sort(key=lambda r: (max(self._score(relevance.get(r.get("provider_slug"), fallback),
-                                                        r, q, self.work_authors.get(self.alias_of.get(q, q), ()))
-                                            for q in self.queries),
+            ordered.sort(key=lambda r: (max(title_rank(r, q) for q in self.queries),
                                         max(release_tag_hits(r.name, q) for q in self.queries) + typed_hits(r),
                                         r.get("preference_score", 0)), reverse=True)
         elif any(typed.values()):
@@ -632,17 +643,21 @@ class SearchSession:
             if matches:
                 archive_only.add(query)
             wanted.append((provider, query, spellings))
-        lookups = {}
+        lookups, catalogs = {}, {}  # typed query -> the lookups that name its work
         for provider, query, _spellings in wanted:
             title = provider.typed_split(query)[0]  # "Berserk português": the catalog knows "Berserk"
             title = self._lookup_title(provider, title)
-            if provider.looks_up_aliases and len(lookups) < 3:
-                lookups.setdefault((provider.alias_catalog or provider.slug, title), provider)
+            key = (provider.alias_catalog or provider.slug, title)
+            if provider.looks_up_aliases and (key in lookups or len(lookups) < 3):
+                lookups.setdefault(key, provider)
+                catalogs.setdefault(query, []).append(key)
         found = {}
 
         def look_up():
             from torrent_finder.resolvers.titles import last_failure
             for (catalog, title), provider in lookups.items():
+                if control.stopped():
+                    return
                 try:
                     found[catalog, title] = tuple(provider.lookup_aliases(title))
                 except Exception:
@@ -660,15 +675,12 @@ class SearchSession:
                 thread.join(0.05)
         if control.stopped():
             return []
-        by_title = {}  # typed title -> names from every catalog that knew the work
-        for (_catalog, title), aliases in found.items():
-            known = by_title.setdefault(self._catalog_title(title), [])
-            known += [alias for alias in aliases if alias not in known]
         added = []
         searched = {(p.slug, q) for p, q in self.groups}
         for provider, query, spellings in wanted:
-            title, typed_word = self._split_typed(provider, query)  # kept, so the typed preset still applies
-            aliases = [f"{alias} {typed_word}".strip() for alias in by_title.get(self._catalog_title(title), ())]
+            typed_word = self._split_typed(provider, query)[1]  # kept, so the typed preset still applies
+            known = dict.fromkeys(alias for key in catalogs.get(query, ()) for alias in found.get(key, ()))
+            aliases = [f"{alias} {typed_word}".strip() for alias in known]
             names = [name for name in dict.fromkeys((*spellings, *aliases))
                      if (provider.slug, name) not in searched][:_MAX_OTHER_SPELLINGS]
             for name in names:
