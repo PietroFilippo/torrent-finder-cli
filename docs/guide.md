@@ -1211,8 +1211,10 @@ What each one does (the variables are listed in the
   longer gets RuTracker past Cloudflare's check.
 - **RuTracker** needs no login ([RuTracker](#providers-and-sources)). One saved by
   an older version is deleted from the credentials file, since nothing uses it.
-  Copies early versions left in other folders are never changed: on Windows, look
-  in `%LOCALAPPDATA%\torrent-finder-cli\`.
+  Copies early versions left in other folders are never changed. On Windows, look
+  in `%LOCALAPPDATA%\torrent-finder-cli\`, or, with Python from the Microsoft
+  Store, in `LocalCache\Local\torrent-finder-cli\` inside its folder in
+  `%LOCALAPPDATA%\Packages\`.
 - **Madokami**: an account is required; the whole site is behind a login.
 - **Online-Fix**: optional; search and download work without it.
 - **TMDB**: a free v3 API key (themoviedb.org → Settings → API) makes Movies &

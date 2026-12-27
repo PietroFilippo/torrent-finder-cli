@@ -415,8 +415,9 @@ class SearchSession:
                 slug = row.get("provider_slug")
                 score = self._score(relevance.get(slug, fallback), row, query, self.work_authors.get(typed_titles[0], ()))
                 owner = owners.get(slug, None if self.combined else self.providers[0])
-                # Under another spelling too, the typed year tells the film ("The Deer" for "The Deer 1974").
-                return score - (query in self.alias_of and score > 0 and owner is not None
+                # The typed year tells the film, under another spelling too: neither "The Deer (2010)"
+                # nor "The Deer Hunter 1080p" is "The Deer 1974".
+                return score - (score > 0 and owner is not None
                                 and not any(self._names_work(owner, row, query, title) for title in typed_titles))
 
             # Equally good titles: releases carrying the tags typed with the
