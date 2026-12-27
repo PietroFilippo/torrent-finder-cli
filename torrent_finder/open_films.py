@@ -40,8 +40,11 @@ _VIDEOS = "mediatype:movies AND NOT access-restricted-item:true"  # i18n: ignore
 _YEAR = re.compile(r"\b(?:18|19|20)\d{2}\b")
 _VIDEO = re.compile(r"\.(mkv|mp4|m4v|avi|mpe?g|mov|webm|ogv|ts|m2ts)$", re.I)
 # A name that says it is a part: "Bluray Part 1", "Film_cd2", "S01E03", "prt.1", "1 of 2", "Film_1935_A".
-_PART = re.compile(r"(?<![^\W\d_])(?:(?:parte?|prt|pt|cd|dvd|dis[ck]|vol(?:ume)?|episode|ep)[ ._-]*|(?:s\d{1,2}[ ._-]?)?e)\d"
+_PART_WORD = r"(?<![^\W\d_])(?:parte?|prt|pt|cd|dvd|dis[ck]|vol(?:ume)?|episode|ep)[ ._-]*"  # i18n: ignore — file-name match data
+_PART = re.compile(_PART_WORD + r"\d|(?<![^\W\d_])(?:s\d{1,2}[ ._-]?)?e\d"
                    r"|\d ?(?:of|de) ?\d|[ _-][a-d]$")
+# Which part, in digits or not: "Part II", "S01E1000".
+_WHICH = re.compile(_PART_WORD + r"([^\W_]+)|(?<![^\W\d_])s\d{1,2}[ ._-]?e(\d+)")
 # What tells the parts of one film apart; not a year, "720p" or "x264".
 _NUMBER = re.compile(r"(?<![\dxh])\d{1,3}(?![\dp])|(?<=[ _-])[a-d]$")
 
@@ -72,8 +75,10 @@ def _term(word: str) -> str:
 
 
 def _title_words(title: str) -> list:
-    """The words to ask for, without accents ("8½" stays: it is indexed so)."""
-    folded = "".join(c for c in unicodedata.normalize("NFD", title) if not unicodedata.combining(c))
+    """The words to ask for, Latin letters without accents. Other marks are part
+    of the letter, and the Archive knows no "コシラ" for "ゴジラ" ("8½" stays too)."""
+    plain = {c: unicodedata.normalize("NFD", c)[0] for c in unicodedata.normalize("NFC", title)}
+    folded = "".join(plain[c] if plain[c].isascii() else c for c in unicodedata.normalize("NFC", title))
     return re.findall(r"[^\W_]+(?:'[^\W_]+)*", folded.replace("’", "'").casefold())
 
 
@@ -192,22 +197,26 @@ def film_files(identifier: str) -> "list[FilmFile] | None":
     def shape(stem):
         return re.sub(r"[ ._-]+", "", _NUMBER.sub("#", stem))
 
-    def title(stem):
-        return words(media_title(stem.replace("_", " ")))
+    def title(stem):  # past the year too: "Che (2008) Part One"
+        return words(media_title(re.sub(r"(?<=\S)[ ._([-]+(?:18|19|20)\d\d\b", " ", stem.replace("_", " "))))
+
+    def differ(found, stem):  # what both names have, unalike
+        return bool(found(stem) and found(film) and found(stem) != found(film))
 
     def copy_of_film(stem):
         # Another copy runs as long, within 2%, under the same title, or to the second when it is the only
         # other video. Films, volumes and episodes can run as long too, under other titles or numbers.
         apart = abs(weight[stem] - weight[film])
         return (timed and (title(stem) == title(film) and apart <= weight[film] * 0.02 or len(others) == 1 and apart <= 1)
-                and (not numbers(stem) or not numbers(film) or numbers(stem) == numbers(film)))
+                and not differ(numbers, stem) and not differ(_WHICH.findall, stem))
 
     parts = [stem for stem in videos if _PART.search(stem) and shape(stem) == shape(film)]
     if parts and any(_PART.search(stem) and shape(stem) == shape(film) for stem in closed - videos.keys()):
         return None  # a part is missing
     # Trailers and extras are much shorter than any part; anything else beside them is a part or film too.
-    if len(parts) > 1 and all(weight[stem] <= min(weight[part] for part in parts) / 2 for stem in videos if stem not in parts):
-        return [chosen(stem) for stem in sorted(parts, key=numbers)]
+    if len(parts) > 1:
+        extras = all(weight[stem] <= min(weight[part] for part in parts) / 2 for stem in videos if stem not in parts)
+        return [chosen(stem) for stem in sorted(parts, key=numbers)] if extras else None
     others = [stem for stem in videos if stem != film and weight[stem] > weight[film] * 0.3]
     if not all(map(copy_of_film, others)):
         return None

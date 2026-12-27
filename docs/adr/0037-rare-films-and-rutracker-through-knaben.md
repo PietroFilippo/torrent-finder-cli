@@ -49,7 +49,7 @@ searched on 2026-12-23, by title and by title with year:
 - **A pick downloads the item's largest video**, or every part of a film stored in
   parts. An item of several different films is left to its page. A dropped
   connection is resumed, and a film the disk can't hold is refused before it starts.
-  Amended 2026-12-26, after two reviews found items saved by half: parts are told by
+  Amended 2026-12-26, after reviews found items saved by half: parts are told by
   their names however they are written (`_part_1`, `_A`, `1of2`), several episodes or
   films without such names go to the page, and only a file of the size the Archive
   lists counts as saved. Checked on some 580 real items; 36 of 36 files sent that size.

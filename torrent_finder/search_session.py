@@ -247,7 +247,7 @@ class SearchSession:
                     # APIBay retries a title with its longest word. For a name the user didn't type that
                     # only adds noise: "Record of a Wandering Mahjong Player" listed The Wandering Earth.
                     # The Archive has every film called "Drive", also when "Drive 2002" was typed.
-                    rows = [r for r in rows if r.source not in ("Apibay", "Internet Archive")  # i18n: ignore — source identities
+                    rows = [r for r in rows if r.source != "Apibay" and not r.get("film_file")  # i18n: ignore — source identity
                             or any(self._names_work(provider, r, query, title) for title in self._typed_for(query))]
                     listed = rows
                 fetched = datetime.now(timezone.utc).isoformat()
@@ -690,14 +690,20 @@ class SearchSession:
             known = dict.fromkeys(alias for key in catalogs.get(query, ()) for alias in found.get(key, ()))
             aliases = [f"{alias} {typed_word}".strip() for alias in known]
             for name in (*spellings, *aliases):
-                if (provider.slug, name) in searched and self.alias_of.get(name, query) != query:
-                    self._also_names.setdefault(name, {})[query] = None  # once, whatever the providers
+                if (provider.slug, name) not in searched or self.alias_of.get(name, name) == query:
+                    continue
+                self._also_names.setdefault(name, {})[query] = None
+                for task in self.tasks:  # an Auto engine another title didn't need may be needed for this one
+                    if (self.groups[task.group] == (provider, name) and task.diagnostic.status == "skipped"
+                            and not task.diagnostic.attempt):
+                        task.diagnostic = replace(task.diagnostic, status="auto", message="")
             names = [name for name in dict.fromkeys((*spellings, *aliases))
                      if (provider.slug, name) not in searched][:_MAX_OTHER_SPELLINGS]
             for name in names:
                 if name not in self.queries:
                     self.queries.append(name)
-                self.alias_of.setdefault(name, query)
+                if self.alias_of.setdefault(name, query) != query:  # another provider's, for another title
+                    self._also_names.setdefault(name, {})[query] = None
                 searched.add((provider.slug, name))
                 group = self._add_group(provider, name)
                 added += [t for t in self.tasks if t.group == group and t.diagnostic.status == "pending"]
