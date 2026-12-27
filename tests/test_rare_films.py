@@ -268,9 +268,29 @@ class OriginalTitleTests(unittest.TestCase):
         self.assertEqual([row.name for row in results], ["七人の侍 (1954)"])
 
     def test_the_archives_films_of_another_year_stay_out_of_a_retry(self):
-        other = SearchResult(name="Drive (2011)", info_hash="archive:x", source="Internet Archive")
+        other = SearchResult(name="Drive (2011)", info_hash="archive:x", source="Internet Archive", extra={"film_file": "Drive (2011)"})
         results, _lookup = self.search("Drive 2002", {"Drive": [other]}, (), "Internet Archive")
         self.assertEqual(list(results), [])
+
+    def test_a_book_found_by_its_second_author_stays(self):
+        """The Archive matches every author; its rows name the first."""
+        book = SearchResult(name="Principia mathematica (1910) — Whitehead, Alfred North [pdf, English]", info_hash="archive:p:pdf",
+                            source="Internet Archive", extra={"book_ext": "pdf"})
+        provider = BookProvider()
+        for engine in provider.engines:
+            engine.search_fn = lambda q, name=engine.name: [book] if (name, q) == ("Internet Archive", "Principia Mathematica Russell") else []
+        self.assertEqual(len(SearchSession([provider], ["Principia Mathematica Russell 1910"]).run()), 1)
+
+    def test_a_spelling_that_was_typed_too_answers_both_titles(self):
+        for typed in (["Drive", "Drive 2002"], ["Drive 2002", "Drive"]):
+            with self.subTest(typed=typed), patch.object(MovieProvider, "backs_up_with_rutracker", True):
+                provider = MovieProvider()
+                for engine in provider.engines:
+                    rows = {"Knaben": [film("Drive (2011)", 1)], "RuTracker": [film("Drive (2002)", 2)]}.get(engine.name, [])
+                    engine.search_fn = lambda q, rows=rows: rows if q == "Drive" else []
+                results = SearchSession([provider], typed).run()
+                self.assertEqual({row.name: sorted(row["matched_queries"]) for row in results},
+                                 {"Drive (2011)": ["Drive"], "Drive (2002)": ["Drive", "Drive 2002"]})
 
     def test_a_number_in_the_title_is_not_its_year(self):
         provider = MovieProvider()
@@ -447,6 +467,8 @@ class OpenFilmTests(unittest.TestCase):
             'title:"eight" AND title:"hours" AND (title:"don\'t" OR title:"don’t" OR title:"dont" OR title:"don") AND title:"make"'))
         self.assertTrue(self.search("8½")[1].startswith('title:"8½" AND'))
         self.assertTrue(self.search("Memórias")[1].startswith('title:"memorias" AND'))
+        self.assertTrue(self.search("ゴジラ")[1].startswith('title:"ゴジラ" AND'))  # its marks aren't accents: "コシラ" found nothing
+        self.assertTrue(self.search("Последний")[1].startswith('title:"последний" AND'))
         self.assertEqual(self.search("???"), ([], ""))
 
     def test_trouble_reported_with_http_200_is_a_failure(self):
@@ -493,6 +515,9 @@ class OpenFilmTests(unittest.TestCase):
                        (("Alpha.mkv", ""), ("Bravo.mkv", "")),
                        (("Banned Vol. I.mp4", 3626), ("Banned Vol. II.mp4", 3598)),  # these two are real items too
                        (("Aadmi (1968) Hindi.mp4", 9922), ("Bahu Begum (1967) Hindi.mp4", 9929)),
+                       (("Film Part 1.mkv", 5400), ("Film Part 2.mkv", 1200), ("Interview.mkv", 900)),
+                       (("Che (2008) Part One.mkv", 8066), ("Che (2008) Part Two.mkv", 8123)),
+                       tuple((f"Show S01E{1000 + n}.mp4", 1400) for n in range(3)),
                        (*((f"The Invisible Man, Episode {n} (1984).mp4", 1600) for n in range(1, 6)), ("Episode 6, Final (1984).mp4", 1600)),
                        tuple((f"MythBusters - {chr(97 + n) * 5}.mp4", 2951) for n in range(20))):
             with self.subTest(videos=videos[:2]):
