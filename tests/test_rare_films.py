@@ -196,6 +196,10 @@ class BackupEngineTests(unittest.TestCase):
         self.assertIn("Gavaznha", [call.args[0] for call in backup.call_args_list])  # 2010's film is no answer
         self.assertEqual(results[0].name, "Gavaznha (1974)")
 
+    def test_the_film_of_the_typed_year_comes_first(self):
+        rows = [film("The Deer Hunter (BDrip 1080p)", 1, 900), film("The Deer (Gavaznha) 1974", 2, 3)]
+        self.assertEqual(self.search("The Deer 1974", on=rows)[0][0].name, rows[1].name)
+
     def test_beside_results_the_link_is_the_search_not_one_page(self):
         from torrent_finder.ui import table
         page = SearchResult(name="The Deer (1974)", info_hash="", source="Knaben", page_url="https://rutracker.org/forum/viewtopic.php?t=2",
