@@ -7,8 +7,8 @@ shows. Run the app with `torrent-finder`, `python -m torrent_finder` or `torrent
 (Windows). An editable install keeps pointing at your clone, so `git pull`
 updates it.
 
-Start with [CONTEXT.md](../CONTEXT.md) for the domain vocabulary and a map of
-the code, and [the ADRs](adr/) for decisions with history.
+Start with [CONTEXT.md](../CONTEXT.md) for the domain vocabulary and
+[the ADRs](adr/) for decisions with history.
 
 ## Tests
 

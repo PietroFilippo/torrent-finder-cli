@@ -2,8 +2,8 @@
 
 The vocabulary this codebase is written in. Code comments point here
 (`torrent_session.py`, `providers/__init__.py`); decisions with history live in
-[docs/adr/](docs/adr/). The [code map](#code-map) at the end lists every module;
-user-facing behaviour is described in the [user guide](docs/guide.md).
+[docs/adr/](docs/adr/). User-facing behaviour is described in the
+[user guide](docs/guide.md).
 
 ## Provider
 
@@ -439,109 +439,41 @@ the selector and confirmation flow. See
 
 ## Terminal Layout
 
-Main and What's Next menus expose general quick actions, which contain bookmarks.
-`main._quick_actions_flow` receives an optional provider: search-specific actions
-choose a scope only when it is absent. A provider-bound entry keeps that scope.
-`_bookmarks_flow` shares reopening, saved searches, comparison and refresh across
-these entry points. Expanded result rows retain the normal background and use
-the cursor bar and bold for focus. Random tips (`arrow_select(tip=...)`, at
-most 180 characters) sit under the keys only when the window has rows to spare,
-so they never cost list rows. What's Next has unique case-insensitive letter
-shortcuts (M stays an alias of P, choose provider) and Tab for quick actions;
-its key bar names only what its rows do not show.
-
-`ui.prompts.download_complete_prompt` offers Continue or Back after actions from
-the download menu. Back (including Esc/Ctrl+C) returns to the same `TorrentSession`
-or batch selection; it never repeats a handoff. Summary text stays in the selector
-context so compact layouts retain it. `_batch_handoff` and `_batch_aria2` return
-the navigation choice to `_batch_flow`. A partial client handoff offers retry of
-failed or unattempted items only. Failed downloads keep their error output
-until acknowledged, then return to download options.
-
 A viewport is the terminal's current width and height, which may change while
 an interactive screen is open. `ui/layout.py` owns terminal-cell-aware
-cropping and marquee primitives. Selectable rows remain one physical line so
-cursor movement and height windowing are stable; contextual hints,
-descriptions, footers, result metadata and torrent info may wrap by terminal
-cells. `ui/keyboard.py` reads Windows console key events so a typed `à` is not
-mistaken for the prefix of a special key.
-
-The result table progressively removes columns as the viewport narrows and
-shows the selected result's full name and hidden fields below it. Selectors and the
-result table watch live size changes. Streaming headers reserve their measured
-wrapped height before subprocess output begins. See
-[ADR-0008](docs/adr/0008-responsive-terminal-layout.md).
-
-Every frame follows the Quiet layout of `ui/theme.py`: a header line naming the
-screen (continued on a second line when long) with an optional status on the
-right, two-cell margins, a cursor bar, aligned state and hint columns, and one
-key bar parsed from the footer string; prose in a footer is shown above the
-keys. Main-screen logs start at column 0. Short viewports drop the spacer lines.
-Windowed selectors show position in the header instead of extra “more
-above/below” rows and accept PgUp/PgDn/Home/End. Action-only menus scroll too.
-See [ADR-0020](docs/adr/0020-quiet-terminal-design.md). In the Athanor design,
-`ui/chrome.py` puts that content in a double-line frame whose top edge carries
-the header, with a message line above and a status line below; Simple shows
-announcements on a notice line above the keys. Windows under 30×8 draw one
-"Enlarge the window" line. Section headings stay with their first row.
-Screens ask `theme.view_height()` for their rows. See
-[ADR-0022](docs/adr/0022-athanor-design.md).
-Search notices collapse to one line in short windows; `n` opens a notice
-browser without resetting the result selection. Mixed results show provider
+cropping and marquee primitives. See
+[ADR-0008](docs/adr/0008-responsive-terminal-layout.md). Mixed results show provider
 labels and selected-row provenance even when columns collapse.
 
-A **theme** is a `theme.Palette`: one colour per fixed role (accent, sky,
-steel, deep, fill, good/warn/bad), belonging to a **design**: Athanor (framed,
-five colourways that add page, text, ink, frame and bar colours) or Simple. `theme.apply()` rebinds the roles and the
-consoles' markup styles; screens read roles at render time and name roles in
-markup, never colours. The appearance also has a focus style (cursor bar or
-filled row) and a density (compact keeps the short-window layout at every
-size via `theme.roomy`). Startup resolves `--theme`, `TORRENT_FINDER_THEME`,
-the saved `settings.appearance`, then Citrinitas; Settings › Appearance
-previews and saves. See [ADR-0021](docs/adr/0021-themes.md). Athanor's
+Every frame follows the Quiet layout of `ui/theme.py`. See
+[ADR-0020](docs/adr/0020-quiet-terminal-design.md). In the Athanor design,
+`ui/chrome.py` puts that content in a double-line frame whose top edge carries
+the header, with a message line above and a status line below.
+Screens ask `theme.view_height()` for their rows. See
+[ADR-0022](docs/adr/0022-athanor-design.md).
+
+A **theme** is a `theme.Palette`: one colour per fixed role, belonging to a
+**design**: Athanor or Simple. Screens read roles at render time and name roles in
+markup, never colours. See [ADR-0021](docs/adr/0021-themes.md). Athanor's
 **painting** is a separate saved choice, recoloured by the colourway; the
-terminal shows it, through the Windows Terminal profile or an exported image.
-The saved painting side chooses right (default), left or both sides, the last
-with a faded plate on the left: its usual companion (`paintings.FACING`) or the
-saved `appearance.companion` (`paintings.left_plate`), chosen with **L** in the
-painting list. Paintings are about a window's height in dots (1080) and drawn
-one dot per pixel. A **wide** work always goes
-across the window (`paintings.placed`). Edges toward the text dissolve into the
-page (`paintings.dissolve`); paintings are cropped and screened at build time.
-The profile's tab icon is a lantern in the palette's colours; the look's
-version (`terminal_profile.LOOK_VERSION`) ends every picture name, and a stale
-profile is redrawn at start. See
-[ADR-0031](docs/adr/0031-paintings-without-frames.md).
-Each design also keeps the profile's **font** and **text size** (bundled pixel
-fonts for Athanor, Windows' own for Simple; `terminal_profile.FONTS`). The
-profile is a fragment Windows Terminal re-reads whenever its settings.json
-changes; `terminal_profile.refresh()` updates that file's modification time
-after each write so open tabs follow at once. See
-[ADR-0026](docs/adr/0026-profile-fonts.md). Athanor's profile has a full or a plain
-look (no scheme, picture or font), and "Open from other tabs" makes the
-command started in another Windows Terminal tab hand over to a profile tab
-(`terminal_profile.open_tab`, `main._opened_in_profile_tab`). See
+terminal shows it, through the Windows Terminal profile or an exported image. See
+[ADR-0031](docs/adr/0031-paintings-without-frames.md) and, for the profile,
+[ADR-0026](docs/adr/0026-profile-fonts.md) and
 [ADR-0027](docs/adr/0027-profile-look-and-other-tabs.md).
 
-Rows may carry styled labels and hints; an `intro` summary sits under a
-header; `?` lists a screen's keys. A selector is a **work block**
+A selector is a **work block**
 (`selector.columns`): a list column as wide as its rows, from the first row,
 with its help, notices, rule and keys right under it; the rest of the window
 is left to the painting. From 120 columns a selector whose rows have help
-shows an **inspector pane** for the focused row (its help, then
-`SelectItem.inspect` lines; the main menu's come from `ui/inspector.py`) right
-beside the list. Rows kept for the longest help keep the keys steady while the
-focus moves. When the pane does not fit, the focused row's `inspect` lines
-follow its help, never costing list rows. See
+shows an **inspector pane** for the focused row. See
 [ADR-0032](docs/adr/0032-work-blocks.md), which amends
 [ADR-0023](docs/adr/0023-inspector-pane.md) and
-[ADR-0025](docs/adr/0025-tall-windows.md). The main menu groups CONTINUE (the newest
-search; a plain keyword search reopens the field with its query), SEARCH and
-TOOLS, with hints saying what each row will search, and a header status for
-the version, a pending update and this session's network verdict. Search
-progress has a line per provider (`SearchProgress.providers`); the focused
-result shows `result_details.release_tags` and, under Recommended order,
-`result_view.ranking_notes`.
+[ADR-0025](docs/adr/0025-tall-windows.md).
+
+Main and What's Next menus expose general quick actions, which contain bookmarks.
+After a download, Back returns to the same `TorrentSession`
+or batch selection; it never repeats a handoff. See
+[ADR-0018](docs/adr/0018-client-handoff-and-topic-discovery.md).
 
 ## Credentials
 
@@ -568,147 +500,11 @@ to the UI. See [ADR-0012](docs/adr/0012-stable-credentials-and-safe-updates.md).
 
 Updates run in the app's own terminal (see
 [ADR-0024](docs/adr/0024-in-place-updates.md)). A copy counts as a checkout only
-when `torrent_finder/` is at the top of its Git repository. `updates.run_update` runs each
-installer command hidden (`CREATE_NO_WINDOW` on Windows, a new session
-elsewhere), writes its output to update.log and parses it into stages for the
-display; Ctrl+C during a command only shows a note. pip and pipx installs run
-this Python's `pip install --upgrade --progress-bar raw`, whose `Progress <done>
-of <total>` lines give the download percentage, then `pipx upgrade` to refresh
-pipx's records and command; pipx alone updates when its venv has no pip or it
-tracks a file, URL or git source. A nonzero exit from the command that installs
-is a failure; pipx failing only to refresh after pip leaves the update in place
-with a note.
-
-On Windows the running launcher cannot be replaced but can be renamed. The
-update reads all metadata first, clears Python's metadata cache (which keeps the
-launcher zip open), renames in-use launchers to `<name>.exe.<8 hex>.old`, and
-refuses to start pip while any installed file is held open, because pip does
-not restore files it already moved when a later move fails. Launchers the
-installer did not replace are put back; moved ones still running go into the
-`moved_launchers` setting and are deleted at a later startup. A successful
-package or checkout update raises `RestartRequested` after a key press;
-`main()` records the session, flushes the store and starts the app again the
-way it was started (exec on POSIX; on Windows the old process waits for the new
-one). `consume_update_report` still reports results that versions before this
-recorded in update-status.json.
-
-`ui/update_progress.py` renders the stage, a bar (the download percentage and
-bytes while pip reports them, a pulse otherwise, full only on success), elapsed
-time and the detail text; binaries open Releases.
-`--preview-update [success|failure]` bypasses normal startup, settings loading,
-usage stats, and installers. `scripts/preview_update.py` exports a browser replay
-from the same renderer for visual QA. Neither preview changes update status or
-opens the application.
+when `torrent_finder/` is at the top of its Git repository.
 
 ## Languages
 
 The **interface language** translates what screens draw; the English text is
-the key. `i18n.t("Back")`, `i18n.tn("{n} result", "{n} results", count)`
-and `i18n.N_()` (marks text defined at import time) look a message up when
-a screen draws, never at import, so a run can switch language; a missing
-translation shows the English. A **context** (`ctx="engine mode"`) tells
-identical English apart: engine mode Off is *Nunca*, preset state Off is
-*Não*. Identity never sees a translation: comparisons, persisted values and
-lookups keep English or a key (a translated label would unmask the IP in
-`security.py`'s warning).
-
-**Catalogues** are the JSON files in `assets/locales/<code>/`, all merged;
-English needs none. Shipped: `en` and `pt-BR`; `qps` is a pseudo-locale for
-development that brackets, accents and pads every message. Startup resolves
-`--lang`, `TORRENT_FINDER_LANG`, the saved `settings.language` (`auto`, `en`
-or `pt-BR`), then the system's **display language** (not its regional
-format, which only suggests a language), then English. Tests run in English.
-`scripts/i18n.py` extracts messages, lists what a language lacks and runs
-the checks `tests/test_i18n.py` enforces; `docs/i18n/pt-BR.md` is the style
-guide. See [ADR-0028](docs/adr/0028-interface-languages.md).
-
-## Code map
-
-Everything lives in the `torrent_finder/` package; `torrent-finder` and
-`torrent` both map to `torrent_finder.main:main`. Paths are relative to the
-package. The sections above explain the concepts.
-
-**Entry and startup.** `__init__.py` (version from Git tags in a checkout,
-built version elsewhere). `main.py` (argparse and the top-level flows: search loop,
-quick actions, bookmarks, What's Next; `_available_facets` hides a creator facet
-whose credential is missing when it has no keyless fallback). `__main__.py`
-(`python -m torrent_finder` and the PyInstaller binary). `torrent.bat` (repo
-root, Windows launcher for a clone). `terminal_check.py` (plain-ASCII advisory
-for terminals without VT processing or `TERM=dumb`, with the `winget` and
-`VirtualTerminalLevel` fixes). `security.py` (network exposure warning through
-`ip-api.com`, or `ipinfo.io` when that fails). `constants.py` (shared console, trackers, `user_data_dir()`,
-`machine_state_dir()`, legacy-location discovery, `get_download_dir()`).
-`utils.py` (formatting, seed colours, the Esc listener, `build_magnet`).
-
-**Providers and search.** `providers/`: the registry with `ProviderGroup` and
-CLI choices (`__init__.py`), `base.py` (`BaseProvider`, `SearchEngine`, engine
-modes, preset query shaping, the APIBay, Nyaa RSS, Knaben and SolidTorrents
-calls, and the Nyaa/Knaben paging hooks),
-`movie_provider.py`, `game_provider.py`, `online_fix_provider.py`,
-`fitgirl_provider.py`, `software_provider.py`, `mobile_provider.py`,
-`rutracker_provider.py`, `anime_provider.py`, `manga_provider.py`,
-`madokami_provider.py`, `book_provider.py` (YTS lives in the movie provider),
-and `combined_provider.py`. A provider may set
-`nyaa_category`, `creator_facets`, `prefer_title_matches` with `title_relevance`,
-and `_sort_results` for ties (Books: Gutenberg, Libgen, torrents, then scans; Madokami: a series folder
-before its contents). Search runs in `search_session.py`, `search_control.py`
-(deadlines, Retry-After pauses), `search_diagnostics.py` and `search_errors.py`;
-rows are `search_result.py`; `search_profiles.py` holds named profiles. Source
-clients: `knaben.py`, `apibay_cache.py`, `nyaa.py` (catalog supplement),
-`fitgirl.py`, `online_fix.py` (RuTracker has no client: its provider and the
-`backs_up_with_rutracker` engines ask Knaben's listing;
-[ADR-0037](docs/adr/0037-rare-films-and-rutracker-through-knaben.md)), `torznab.py`
-(the user's Jackett/Prowlarr, an engine only while its feed is saved;
-[ADR-0035](docs/adr/0035-rutracker-through-jackett-or-prowlarr.md)),
-`madokami.py`, `libgen.py`
-(mirror failover, keyed download link, chunked download), `open_books.py`
-(Project Gutenberg's catalog file and the Internet Archive's library scans;
-[ADR-0036](docs/adr/0036-open-libraries-for-books.md)), `open_films.py` (the
-Archive's films: search rules, parts, resumed downloads), `fdroid.py`.
-Filtering and ranking: `filters.py`, `language_tags.py`, `name_rules.py`,
-`result_view.py`, `result_details.py` (listing metadata, filename hints,
-`release_tags`).
-
-**Resolvers.** `resolvers/__init__.py` re-exports the common types;
-`resolvers/types.py` defines `CreatorFacet`, `Entity` and `Work`; facets
-expose `search_entities(name)` and `list_works(entity, page)` → `(works,
-has_more)`. `failures.py` holds `CatalogError` and `WorkList`. `anilist.py` (anime director and studio, manga writer), `jikan.py`
-(manga magazines), `wikidata.py` (keyless movie and game fallback),
-`openlibrary.py` (authors, works by edition count), `tmdb.py`, `igdb.py`, and
-`movies.py` / `games.py`, which pick TMDB or IGDB when configured and Wikidata
-otherwise. `titles.py` and `topics.py` serve alternate titles and discovery;
-the package-level `creator_search.py` runs the picked works through the
-search session.
-
-**Acquisition and downloads.** `acquisition.py`, `torrent_session.py`,
-`torrent_meta.py` (file list through aria2c, episode numbers, video and
-subtitle classification, `match_subtitles_for`, `--select-file` ranges),
-`torrent_info.py` (source-page details for Nyaa, APIBay and YTS),
-`downloader.py` (aria2c, webtorrent, peerflix, VLC and quiet mode),
-`downloads.py` (session job manager), `aria2_rpc.py` (hidden aria2 engine),
-`direct_download.py` (safe names, `.part` files, numbered names), `unpack.py`,
-`qbittorrent.py`, `subtitles.py` (subliminal) and `jimaku.py`.
-
-**Persistence.** `store.py`, `state.py` (settings and history operations,
-including the migrations from boolean engine toggles and display-name keys),
-`stats.py`, `bookmarks.py`, `settings_backup.py`, `credentials.py` and
-`credential_registry.py`.
-
-**Appearance, languages, launcher and updates.** `paintings.py` (catalogue in
-`assets/paintings`, a dependency-free 1-bit PNG reader and writer, recolouring,
-export; `scripts/build_paintings.py` rebuilds the assets), `terminal_profile.py`,
-`i18n.py` (interface languages: lookup, catalogues in `assets/locales`,
-startup resolution, the `qps` pseudo-locale; `scripts/i18n.py` extracts and
-checks), `launcher_alias.py`, `updates.py`.
-
-**UI (`ui/`).** `__init__.py` marks the UI package. Frame and layout:
-`display.py` (alternate screen, flicker-free frames), `theme.py`, `chrome.py`,
-`layout.py`, `selector.py`, `inspector.py`,
-`keyboard.py` (Windows key events), `selection.py` (shared multi-select mechanics).
-Screens: `prompts.py` (menus, download method, confirmations, provider source
-menu), `table.py`, `result_filters.py`, `search_progress.py`,
-`search_diagnostics.py`, `streaming.py`, `appearance.py`, `history.py`,
-`stats.py`, `tips.py` and `tips_page.py`, `creator.py`, `titles.py`,
-`discovery.py`, `combined.py`, `name_rules.py`, `bookmarks.py`, `backup.py`,
-`credentials.py`, `qbittorrent.py`, `launcher.py`, `storage.py` (unreadable
-settings at startup), `downloads.py` (background jobs) and `update_progress.py`.
+the key. See [ADR-0028](docs/adr/0028-interface-languages.md) and
+[Translating](docs/development.md#translating); `docs/i18n/pt-BR.md` is the style
+guide.

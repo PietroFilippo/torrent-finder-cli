@@ -261,7 +261,7 @@ public swarm as untrusted.
 - [Release notes](https://github.com/PietroFilippo/torrent-finder-cli/tree/main/docs/releases/) for each version.
 - [Development](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/development.md): tests and live source checks;
   [releasing](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/docs/releasing.md).
-- [CONTEXT.md](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/CONTEXT.md) (domain model and code map) and the
+- [CONTEXT.md](https://github.com/PietroFilippo/torrent-finder-cli/blob/main/CONTEXT.md) (domain model) and the
   [architecture decision records](https://github.com/PietroFilippo/torrent-finder-cli/tree/main/docs/adr/).
 
 ## License and credits

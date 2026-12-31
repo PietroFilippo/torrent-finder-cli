@@ -36,37 +36,6 @@ engine; those are not independent catalogs.
 - The audit did not download content, verify magnets or files, check peers or
   test installs.
 
-## Changes since v0.8.1
-
-What changed and when; the sections below describe the result.
-
-- **v0.10.1 (2026-10-13): Knaben On by default** for Movies & Series, General
-  Games, Anime, General Manga and Books, beside the other engines (Desktop and
-  Mobile had it since v0.8.0). A saved Knaben Auto from before turns On once;
-  an Auto chosen afterwards is kept.
-- **v0.10.2 (2026-11-04): Madokami in General Manga**, and empty searches name
-  the sources they left out.
-- **v0.11.0:** a seed minimum no longer removes rows without a swarm (Madokami,
-  FitGirl, Online-Fix), and Madokami results are not reused after a login
-  change.
-- **v0.12.1 (2026-11-29): titles as releases spell them**
-  ([ADR-0033](adr/0033-other-spellings-retry.md)).
-- **2026-12-09 (after v0.12.2): sources re-checked live.** Libgen's `get.php`
-  rows, YTS's new address, SolidTorrents' numeric categories and seeders,
-  FitGirl's and Madokami's page checks, RuTracker as its own provider with
-  Jackett/Prowlarr in every category
-  ([ADR-0035](adr/0035-rutracker-through-jackett-or-prowlarr.md)), and
-  Podnapisi and TVsubtitles dropped from the subtitle sources.
-- **2026-12-22: open libraries in Books**, Project Gutenberg and the Internet
-  Archive's library scans. Titles match whatever their punctuation, presets match
-  whole tags, and Knaben rows carry their upload date.
-- **2026-12-23: o opens a refused search in the browser**, for RuTracker, Libgen,
-  FitGirl, Online-Fix and Madokami.
-- **v0.14.0 (2026-12-23): RuTracker through Knaben, and rare films**
-  ([ADR-0037](adr/0037-rare-films-and-rutracker-through-knaben.md)): original
-  titles, the Internet Archive's films, RuTracker as a backup engine.
-  Jackett/Prowlarr is hidden unless a feed is saved.
-
 ## Overview
 
 | Provider | Title-candidate queries, v0.7.0 defaults | Today |
@@ -487,5 +456,4 @@ Source documentation: [F-Droid APIs](https://f-droid.org/docs/All_our_APIs/),
 [Knaben v2](https://knaben.org/api/v2/).
 
 When a source or a default changes, edit the provider's section to say what is
-true now, date any new live check, and add a line under
-[Changes](#changes-since-v081). Leave the audit's files as they are.
+true now and date any new live check. Leave the audit's files as they are.
